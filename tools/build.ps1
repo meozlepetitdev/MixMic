@@ -93,6 +93,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Copy-Item -LiteralPath (Join-Path $source 'app.config') -Destination (Join-Path $runtime 'MixMic.exe.config') -Force
+# Remove an existing model folder so repeated local builds cannot nest model/model.
+$modelDestination = Join-Path $runtime 'model'
+if (Test-Path -LiteralPath $modelDestination) {
+    Remove-Item -LiteralPath $modelDestination -Recurse -Force
+}
 Copy-Item -LiteralPath (Join-Path $root 'model') -Destination (Join-Path $runtime 'model') -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $runtime 'LICENSE.txt') -Force
 Copy-Item -LiteralPath (Join-Path $root 'THIRD-PARTY-NOTICES.md') -Destination (Join-Path $runtime 'THIRD-PARTY-NOTICES.txt') -Force
