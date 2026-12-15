@@ -1,0 +1,5 @@
+/out/
+/dist/
+/build-tools/
+*.user
+*.suo

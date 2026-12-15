@@ -1,0 +1,860 @@
+# MixMic: 日本語. Translated by an AI; corrections are welcome on GitHub.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ja\n"
+
+msgid "Open MixMic"
+msgstr "MixMic を開く"
+
+msgid "Send music"
+msgstr "音楽を送る"
+
+msgid "Listen through MixMic"
+msgstr "MixMic でモニター"
+
+msgid "Mute the mic"
+msgstr "マイクをミュート"
+
+msgid "Quit"
+msgstr "終了"
+
+msgid "MixMic keeps running in the background"
+msgstr "MixMic はバックグラウンドで動作中です"
+
+msgid "Click its icon to reopen it; Quit is in its menu."
+msgstr "アイコンをクリックすると再表示します。終了はメニューにあります。"
+
+msgid "MixMic {0} is available"
+msgstr "MixMic {0} が利用できます"
+
+msgid "MixMic {0} is installed"
+msgstr "MixMic {0} をインストールしました"
+
+msgid "Your settings are kept."
+msgstr "設定はそのまま引き継がれます。"
+
+msgid "music on"
+msgstr "音楽送信中"
+
+msgid "music off"
+msgstr "音楽停止中"
+
+msgid " · mic muted"
+msgstr " · マイクミュート"
+
+msgid "USB Microphone"
+msgstr "USB マイク"
+
+msgid "Speakers"
+msgstr "スピーカー"
+
+msgid "Song title"
+msgstr "曲名"
+
+msgid "Artist"
+msgstr "アーティスト"
+
+msgid "Graphics card"
+msgstr "グラフィックカード"
+
+msgid "Headphones"
+msgstr "ヘッドホン"
+
+msgid "Device not found"
+msgstr "デバイスが見つかりません"
+
+msgid "Capture took too long to start"
+msgstr "キャプチャの開始に時間がかかりすぎました"
+
+msgid "Device not found: {0}"
+msgstr "デバイスが見つかりません: {0}"
+
+msgid "Low-latency output unstable"
+msgstr "低遅延出力が不安定です"
+
+msgid "Model missing: {0}"
+msgstr "モデルがありません: {0}"
+
+msgid "ONNX Runtime missing: Windows 11 24H2 required"
+msgstr "ONNX Runtime がありません: Windows 11 24H2 が必要です"
+
+msgid "ONNX Runtime too old"
+msgstr "ONNX Runtime が古すぎます"
+
+msgid "Unexpected model"
+msgstr "想定外のモデルです"
+
+msgid "CPU overloaded: filter paused"
+msgstr "CPU 過負荷: フィルターを一時停止"
+
+msgid "The VB-Cable input is already the mic output: choose another source"
+msgstr "VB-Cable の入力はマイク出力に使用中です。別のソースを選んでください"
+
+msgid "Capturing an app needs Windows 11: use the VB-Cable input"
+msgstr "アプリのキャプチャには Windows 11 が必要です。VB-Cable 入力を使ってください"
+
+msgid "Mic unavailable: {0}"
+msgstr "マイクを使用できません: {0}"
+
+msgid "Flat"
+msgstr "フラット"
+
+msgid "No correction"
+msgstr "補正なし"
+
+msgid "Removes sub-bass, cleaner once compressed"
+msgstr "超低音を除去、圧縮後もクリア"
+
+msgid "Bass"
+msgstr "低音"
+
+msgid "Fuller sound"
+msgstr "厚みのある音"
+
+msgid "Treble"
+msgstr "高音"
+
+msgid "More sparkle"
+msgstr "きらびやかに"
+
+msgid "Vocals"
+msgstr "ボーカル"
+
+msgid "Brings the song's vocals forward"
+msgstr "曲のボーカルを前に出す"
+
+msgid "Electro"
+msgstr "エレクトロ"
+
+msgid "Strong bass and treble"
+msgstr "低音と高音を強調"
+
+msgid "Rock"
+msgstr "ロック"
+
+msgid "Punchy guitars and drums"
+msgstr "パンチのあるギターとドラム"
+
+msgid "Soft"
+msgstr "ソフト"
+
+msgid "Less harsh, for long listening"
+msgstr "刺さりにくく、長時間の視聴向け"
+
+msgid "LRCLIB is busy: retrying soon"
+msgstr "LRCLIB が混雑中: まもなく再試行します"
+
+msgid "Can't reach LRCLIB"
+msgstr "LRCLIB に接続できません"
+
+msgid "LRCLIB isn't responding ({0})"
+msgstr "LRCLIB が応答しません ({0})"
+
+msgid "Windows is not responding"
+msgstr "Windows が応答しません"
+
+msgid "Virtual cable not found"
+msgstr "仮想ケーブルが見つかりません"
+
+msgid "Steam Streaming Microphone not found: use VB-Cable"
+msgstr "Steam Streaming Microphone が見つかりません。VB-Cable を使ってください"
+
+msgid "VB-Cable is not installed"
+msgstr "VB-Cable がインストールされていません"
+
+msgid "Start {0} to send its sound"
+msgstr "{0} を起動すると音声を送れます"
+
+msgid "Others can't hear the music"
+msgstr "他の人には音楽が聞こえていません"
+
+msgid "Waiting for sound"
+msgstr "音声を待っています"
+
+msgid "Music lowered while you speak"
+msgstr "話している間は音楽を下げます"
+
+msgid "Music sent with your voice"
+msgstr "音楽を声と一緒に送信中"
+
+msgid "No"
+msgstr "いいえ"
+
+msgid "Yes"
+msgstr "はい"
+
+msgid "Music"
+msgstr "音楽"
+
+msgid "Source"
+msgstr "ソース"
+
+msgid "Equalizer"
+msgstr "イコライザー"
+
+msgid "Listen"
+msgstr "モニター"
+
+msgid "Microphone"
+msgstr "マイク"
+
+msgid "Latency"
+msgstr "遅延"
+
+msgid "Performance"
+msgstr "パフォーマンス"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Lyrics"
+msgstr "歌詞"
+
+msgid "About"
+msgstr "情報"
+
+msgid "VB-Cable input"
+msgstr "VB-Cable 入力"
+
+msgid "Route an app to “CABLE Input” in Windows"
+msgstr "Windows でアプリの出力を「CABLE Input」にしてください"
+
+msgid "The app isn't running"
+msgstr "アプリが起動していません"
+
+msgid "Playing sound"
+msgstr "再生中"
+
+msgid "No sound yet"
+msgstr "まだ音声がありません"
+
+msgid " · playing now"
+msgstr " · 再生中"
+
+msgid "CHANGE"
+msgstr "変更"
+
+msgid "Music volume"
+msgstr "音楽の音量"
+
+msgid "Lower music when I speak"
+msgstr "話すときに音楽を下げる"
+
+msgid "Lowering amount"
+msgstr "下げる量"
+
+msgid "Off"
+msgstr "オフ"
+
+msgid "Only the chosen app is captured: not VRChat, not the rest of your PC."
+msgstr "選んだアプリだけをキャプチャします。VRChat や PC の他の音は含みません。"
+
+msgid "Already used as the mic output"
+msgstr "マイク出力として使用中"
+
+msgid "Route an app to “CABLE Input”"
+msgstr "アプリの出力を「CABLE Input」にしてください"
+
+msgid "Good to know"
+msgstr "ヒント"
+
+msgid "An app only appears once it plays sound."
+msgstr "アプリは音を鳴らすと表示されます。"
+
+msgid "A browser counts as one app: all of its tabs are sent."
+msgstr "ブラウザーは 1 つのアプリ扱いです。すべてのタブの音が送られます。"
+
+msgid "VB-Cable: Windows Settings › Sound › Volume mixer, set the app's output to “CABLE Input”."
+msgstr "VB-Cable: Windows の設定 › サウンド › 音量ミキサーで、アプリの出力を「CABLE Input」にします。"
+
+msgid "Custom"
+msgstr "カスタム"
+
+msgid "Mic"
+msgstr "マイク"
+
+msgid "Applied to the music you send. Your voice is never changed."
+msgstr "送信する音楽に適用されます。声は変更されません。"
+
+msgid "Level compensation: {0} dB"
+msgstr "レベル補正: {0} dB"
+
+msgid "Limiter: {0} dB"
+msgstr "リミッター: {0} dB"
+
+msgid "You hear the music exactly as it is sent"
+msgstr "送信されるとおりの音楽が聞こえます"
+
+msgid "Waiting: start playback"
+msgstr "待機中: 再生を開始してください"
+
+msgid "Hear what is sent while you adjust"
+msgstr "調整中に送信内容を聞く"
+
+msgid "Preview"
+msgstr "プレビュー"
+
+msgid "To hear what arrives on VB-Cable"
+msgstr "VB-Cable に届く音を聞くため"
+
+msgid "The source app drops to 1% and MixMic plays it instead"
+msgstr "ソースアプリの音量を 1% にし、代わりに MixMic が再生します"
+
+msgid "Source unavailable"
+msgstr "ソースを利用できません"
+
+msgid "The source app isn't running"
+msgstr "ソースアプリが起動していません"
+
+msgid "Active"
+msgstr "動作中"
+
+msgid "Active on {0}"
+msgstr "{0} で動作中"
+
+msgid "Listen to the source through MixMic"
+msgstr "ソースを MixMic で聞く"
+
+msgid "Listening volume"
+msgstr "モニター音量"
+
+msgid "Listening equalizer"
+msgstr "モニターのイコライザー"
+
+msgid "{0} · Equalizer tab, Listen"
+msgstr "{0} · イコライザータブ、モニター"
+
+msgid "Output"
+msgstr "出力"
+
+msgid "Windows default output"
+msgstr "Windows の既定の出力"
+
+msgid "Same output as the app"
+msgstr "アプリと同じ出力"
+
+msgid "Right now: {0}"
+msgstr "現在: {0}"
+
+msgid "Automatic"
+msgstr "自動"
+
+msgid "Synced lyrics"
+msgstr "同期歌詞"
+
+msgid "Turn on the search below. Only the song's title, artist and album are sent to lrclib.net."
+msgstr "下の検索をオンにしてください。lrclib.net に送られるのは曲名・アーティスト・アルバムだけです。"
+
+msgid "Nothing playing"
+msgstr "再生中の曲はありません"
+
+msgid "Lyrics follow apps that show their playback in Windows (Spotify, browsers…)."
+msgstr "歌詞は Windows に再生情報を表示するアプリ (Spotify、ブラウザーなど) に対応します。"
+
+msgid "Looking for lyrics…"
+msgstr "歌詞を検索中…"
+
+msgid "No lyrics for this song"
+msgstr "この曲の歌詞はありません"
+
+msgid "LRCLIB is a community database: anyone can add lyrics to it."
+msgstr "LRCLIB は共同編集のデータベースで、誰でも歌詞を追加できます。"
+
+msgid "♪  Instrumental"
+msgstr "♪  インストゥルメンタル"
+
+msgid "Lyrics unavailable"
+msgstr "歌詞を取得できません"
+
+msgid "Look up lyrics online"
+msgstr "歌詞をオンラインで検索"
+
+msgid "Free lrclib.net database: only the current song is sent"
+msgstr "無料の lrclib.net を使用。送るのは再生中の曲情報だけ"
+
+msgid "Singer's voice removed, in the mic and in your ears"
+msgstr "歌声を除去中 (マイクにも耳にも)"
+
+msgid "Removes the singer's voice so you can sing over it"
+msgstr "歌声を消して、上から歌えるようにします"
+
+msgid "Wrist player"
+msgstr "手首プレーヤー"
+
+msgid "In VR, look at your wrist; tap with your other hand"
+msgstr "VR で手首を見て、もう片方の手でタップ"
+
+msgid "Left"
+msgstr "左"
+
+msgid "Right"
+msgstr "右"
+
+msgid "Not synced"
+msgstr "非同期"
+
+msgid "Steam Link mic"
+msgstr "Steam Link マイク"
+
+msgid "Unplugged"
+msgstr "未接続"
+
+msgid "Requires the virtual cable output"
+msgstr "仮想ケーブル出力が必要です"
+
+msgid "Requires VB-Cable for the Steam Link mic"
+msgstr "Steam Link マイクには VB-Cable が必要です"
+
+msgid "Fans, keyboard and background noise"
+msgstr "ファン、キーボード、環境ノイズ"
+
+msgid "Starting"
+msgstr "起動中"
+
+msgid "On, 21 ms of latency"
+msgstr "オン、遅延 21 ms"
+
+msgid "Noise suppression"
+msgstr "ノイズ抑制"
+
+msgid "Steam Link mic (Quest)"
+msgstr "Steam Link マイク (Quest)"
+
+msgid "Your voice arrives through Steam Link"
+msgstr "声は Steam Link 経由で届きます"
+
+msgid "No sound from Steam Link"
+msgstr "Steam Link から音声がありません"
+
+msgid "Chosen mic"
+msgstr "選択したマイク"
+
+msgid "Input device"
+msgstr "入力デバイス"
+
+msgid "Microphone volume"
+msgstr "マイクの音量"
+
+msgid "Virtual cable output"
+msgstr "仮想ケーブル出力"
+
+msgid "In VRChat, choose “CABLE Output”"
+msgstr "VRChat で「CABLE Output」を選んでください"
+
+msgid "To filter the Steam Link mic"
+msgstr "Steam Link マイクにフィルターをかけるため"
+
+msgid "Voice path"
+msgstr "声の経路"
+
+msgid "Added latency: {0} ms"
+msgstr "追加遅延: {0} ms"
+
+msgid "No added latency"
+msgstr "追加遅延なし"
+
+msgid "Input"
+msgstr "入力"
+
+msgid "Noise removed"
+msgstr "ノイズ除去"
+
+msgid "No filter"
+msgstr "フィルターなし"
+
+msgid "Voice and music"
+msgstr "声と音楽"
+
+msgid "Voice"
+msgstr "声"
+
+msgid ", low latency"
+msgstr "、低遅延"
+
+msgid "VRChat mic"
+msgstr "VRChat のマイク"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "Per thread"
+msgstr "スレッド別"
+
+msgid "Memory"
+msgstr "メモリ"
+
+msgid "{0} / {1} GB"
+msgstr "{0} / {1} GB"
+
+msgid "Encode"
+msgstr "エンコード"
+
+msgid "Decode"
+msgstr "デコード"
+
+msgid "Copy"
+msgstr "コピー"
+
+msgid "{0}% power"
+msgstr "電力 {0}%"
+
+msgid "App"
+msgstr "アプリ"
+
+msgid "Closed"
+msgstr "終了済み"
+
+msgid "{0} GB"
+msgstr "{0} GB"
+
+msgid "{0} MB"
+msgstr "{0} MB"
+
+msgid "First reading"
+msgstr "初回測定"
+
+msgid "Start with Windows"
+msgstr "Windows と同時に起動"
+
+msgid "Starts minimized in the notification area"
+msgstr "通知領域に最小化して起動します"
+
+msgid "Close to the notification area"
+msgstr "閉じると通知領域へ"
+
+msgid "Close keeps MixMic running; quit from its icon"
+msgstr "閉じても MixMic は動作を続けます。終了はアイコンから"
+
+msgid "Close quits MixMic"
+msgstr "閉じると MixMic を終了します"
+
+msgid "Launch with SteamVR"
+msgstr "SteamVR と同時に起動"
+
+msgid "Opens and closes with SteamVR"
+msgstr "SteamVR と一緒に開いて閉じます"
+
+msgid "Available when SteamVR is running"
+msgstr "SteamVR の起動中に利用できます"
+
+msgid "Turn it off in VRChat, or the music gets filtered"
+msgstr "VRChat でオフにしてください。オンだと音楽が抑制されます"
+
+msgid "The music won't be filtered"
+msgstr "音楽は抑制されません"
+
+msgid "On"
+msgstr "オン"
+
+msgid "Choose it once in VRChat"
+msgstr "VRChat で一度だけ選択"
+
+msgid "Language"
+msgstr "言語"
+
+msgid "Version {0}"
+msgstr "バージョン {0}"
+
+msgid "Same as Windows"
+msgstr "Windows と同じ"
+
+msgid "Chosen manually"
+msgstr "手動で選択"
+
+msgid "Updates"
+msgstr "アップデート"
+
+msgid "Check automatically"
+msgstr "自動で確認"
+
+msgid "Once a day on GitHub; nothing installs without your OK"
+msgstr "1 日 1 回 GitHub を確認。許可なくインストールはしません"
+
+msgid "Project"
+msgstr "プロジェクト"
+
+msgid "Source code, releases and help"
+msgstr "ソースコード、リリース、ヘルプ"
+
+msgid "OPEN"
+msgstr "開く"
+
+msgid "Lyrics: LRCLIB  ·  Noise suppression: FastEnhancer  ·  MIT License"
+msgstr "歌詞: LRCLIB  ·  ノイズ抑制: FastEnhancer  ·  MIT ライセンス"
+
+msgid "MixMic is not affiliated with Valve, VRChat or Spotify."
+msgstr "MixMic は Valve、VRChat、Spotify とは無関係です。"
+
+msgid "Translations were made by an AI: corrections are welcome on GitHub."
+msgstr "翻訳は AI によるものです。GitHub での修正を歓迎します。"
+
+msgid "Installed version: {0}"
+msgstr "インストール済み: {0}"
+
+msgid "Looking for a new version…"
+msgstr "新しいバージョンを確認中…"
+
+msgid "MixMic is up to date"
+msgstr "MixMic は最新です"
+
+msgid "CHECK"
+msgstr "確認"
+
+msgid "Version {0} available"
+msgstr "バージョン {0} が利用可能"
+
+msgid "{0:0.0} MB · MixMic will restart by itself"
+msgstr "{0:0.0} MB · MixMic は自動で再起動します"
+
+msgid "INSTALL"
+msgstr "インストール"
+
+msgid "Downloading… {0}%"
+msgstr "ダウンロード中… {0}%"
+
+msgid "The archive is checked next"
+msgstr "このあとアーカイブを検証します"
+
+msgid "Installing…"
+msgstr "インストール中…"
+
+msgid "Update failed"
+msgstr "アップデートに失敗しました"
+
+msgid "RETRY"
+msgstr "再試行"
+
+msgid "Not checked yet"
+msgstr "未確認"
+
+msgid "MixMic restarts to switch language."
+msgstr "言語を切り替えるため MixMic を再起動します。"
+
+msgid "Windows ({0})"
+msgstr "Windows ({0})"
+
+msgid "For the virtual cable output"
+msgstr "仮想ケーブル出力用"
+
+msgid "Off: output in 10 ms blocks"
+msgstr "オフ: 10 ms 単位で出力"
+
+msgid "Unstable on this PC: back to normal mode"
+msgstr "この PC では不安定なため通常モードに戻しました"
+
+msgid "On: 2.7 ms blocks. If your voice crackles, choose No"
+msgstr "オン: 2.7 ms 単位。声が途切れる場合は「いいえ」を選択"
+
+msgid "Low-latency output"
+msgstr "低遅延出力"
+
+msgid "Windows audio output"
+msgstr "Windows の音声出力"
+
+msgid "Bluetooth: about 200 ms of audio delay"
+msgstr "Bluetooth: 約 200 ms の音声遅延"
+
+msgid "No Bluetooth delay"
+msgstr "Bluetooth の遅延なし"
+
+msgid "VB-Cable buffer"
+msgstr "VB-Cable のバッファー"
+
+msgid "1024 recommended, in the VB-Cable panel"
+msgstr "VB-Cable のパネルで 1024 を推奨"
+
+msgid "Already low"
+msgstr "すでに低い設定です"
+
+msgid "{0} samples ({1} ms)"
+msgstr "{0} サンプル ({1} ms)"
+
+msgid "Without the filter, “Steam Streaming Microphone” in VRChat gives the lowest latency."
+msgstr "フィルターなしなら、VRChat で「Steam Streaming Microphone」を選ぶと遅延が最小です。"
+
+msgid "Start MixMic with Windows?"
+msgstr "Windows と同時に MixMic を起動しますか?"
+
+msgid "It will start minimized next to the clock, ready for SteamVR."
+msgstr "時計の横に最小化して起動し、SteamVR に備えます。"
+
+msgid "You can change this later in Settings."
+msgstr "あとから設定で変更できます。"
+
+msgid "Can't reach GitHub"
+msgstr "GitHub に接続できません"
+
+msgid "GitHub isn't responding ({0})"
+msgstr "GitHub が応答しません ({0})"
+
+msgid "Unreadable answer from GitHub"
+msgstr "GitHub の応答を読み取れません"
+
+msgid "SHA-256 checksum not found"
+msgstr "SHA-256 チェックサムが見つかりません"
+
+msgid "Unreadable SHA-256 checksum"
+msgstr "SHA-256 チェックサムを読み取れません"
+
+msgid "Archive too large"
+msgstr "アーカイブが大きすぎます"
+
+msgid "Damaged archive: the SHA-256 checksum doesn't match"
+msgstr "アーカイブ破損: SHA-256 チェックサムが一致しません"
+
+msgid "Archive rejected: invalid path"
+msgstr "アーカイブ拒否: 無効なパス"
+
+msgid "Archive rejected: MixMic.exe missing"
+msgstr "アーカイブ拒否: MixMic.exe がありません"
+
+msgid "Archive rejected: unexpected version"
+msgstr "アーカイブ拒否: 想定外のバージョン"
+
+msgid "Archive rejected: different signature"
+msgstr "アーカイブ拒否: 署名が異なります"
+
+msgid "Protected folder: install the new version by hand"
+msgstr "保護されたフォルダー: 新しいバージョンを手動でインストールしてください"
+
+msgid "SteamVR not running"
+msgstr "SteamVR 停止中"
+
+msgid "SteamVR not found"
+msgstr "SteamVR が見つかりません"
+
+msgid "openvr_api.dll not loaded"
+msgstr "openvr_api.dll を読み込めません"
+
+msgid "SteamVR not ready ({0})"
+msgstr "SteamVR の準備ができていません ({0})"
+
+msgid "SteamVR connection: error {0}"
+msgstr "SteamVR 接続: エラー {0}"
+
+msgid "OpenVR interface missing ({0})"
+msgstr "OpenVR インターフェースがありません ({0})"
+
+msgid "panel creation: {0}"
+msgstr "パネルの作成: {0}"
+
+msgid "SteamVR connected"
+msgstr "SteamVR 接続中"
+
+msgid "MixMic wrist"
+msgstr "MixMic 手首"
+
+msgid "Lyrics: turn them on in MixMic, Lyrics tab"
+msgstr "歌詞: MixMic の歌詞タブでオンにしてください"
+
+msgid "{0} threads"
+msgstr "{0} スレッド"
+
+msgid "NO"
+msgstr "いいえ"
+
+msgid "YES"
+msgstr "はい"
+
+msgid "Music on"
+msgstr "音楽送信中"
+
+msgid "Music off"
+msgstr "音楽停止中"
+
+msgid "Player"
+msgstr "プレーヤー"
+
+msgid "General"
+msgstr "全般"
+
+msgid "Applied to what you hear through MixMic (Music › Listen)."
+msgstr "MixMic で聞く音に適用されます (音楽 › モニター)。"
+
+msgid "Click here, or Settings › About."
+msgstr "ここをクリックするか、設定 › 情報 を開いてください。"
+
+msgid "MixMic is running from inside the zip file, in a temporary folder that will be deleted.\n\nFirst extract the MixMic folder to a folder you will keep (for example Documents), then run MixMic.exe from there. Otherwise, starting with Windows and updates won't work.\n\nContinue anyway?"
+msgstr "MixMic は zip ファイルの中から、削除される一時フォルダーで実行されています。\n\nまず MixMic フォルダーを残しておくフォルダー (例: ドキュメント) に展開し、そこから MixMic.exe を起動してください。そうしないと、Windows と同時に起動する機能とアップデートが動作しません。\n\nこのまま続行しますか?"
+
+msgid "Voice changer"
+msgstr "ボイスチェンジャー"
+
+msgid "Deeper"
+msgstr "低く"
+
+msgid "Higher"
+msgstr "高く"
+
+msgid "Unrecognizable but natural voice"
+msgstr "自然なまま、誰の声か分からなくします"
+
+msgid "On, 23 ms of latency"
+msgstr "オン、遅延 23 ms"
+
+msgid "Flat pitch, like a machine"
+msgstr "機械のように一定の高さ"
+
+msgid "Pitch, in semitones"
+msgstr "ピッチ (半音)"
+
+msgid "Hear myself"
+msgstr "自分の声を聞く"
+
+msgid "Effects"
+msgstr "エフェクト"
+
+msgid "Robot voice"
+msgstr "ロボット声"
+
+msgid "Timbre, in %"
+msgstr "声質 (%)"
+
+msgid "Use headphones, or it will howl"
+msgstr "ハウリングを防ぐためヘッドホンを使用"
+
+msgid "Moving a slider switches to Manual. Hear myself stops outside this page."
+msgstr "スライダーを動かすと手動になります。自分の声を聞くはこのページ外で停止します。"
+
+msgid "Manual"
+msgstr "手動"
+
+msgid "Presets"
+msgstr "ããªã»ãã"
+
+msgid "Man"
+msgstr "ç·æ§"
+
+msgid "Woman"
+msgstr "å¥³æ§"
+
+msgid "Child"
+msgstr "å­ã©ã"
+
+msgid "Giant"
+msgstr "å·¨äºº"
+
+msgid "Monster"
+msgstr "ã¢ã³ã¹ã¿ã¼"
+
+msgid "Elf"
+msgstr "ã¨ã«ã"
+
+msgid "Robot"
+msgstr "ã­ããã"
+
+msgid "Android"
+msgstr "ã¢ã³ãã­ã¤ã"
+
+msgid "AI voice (experimental)"
+msgstr "AI ボイス（実験的）"
+
+msgid "Private model, on this PC only"
+msgstr "非公開モデル、この PC のみ"
+
+msgid "On, {0} ms of extra latency"
+msgstr "オン、追加遅延 {0} ms"
+
+msgid "Waiting for your voice"
+msgstr "声を待っています"

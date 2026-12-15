@@ -1,0 +1,860 @@
+# MixMic: 한국어. Translated by an AI; corrections are welcome on GitHub.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Open MixMic"
+msgstr "MixMic 열기"
+
+msgid "Send music"
+msgstr "음악 보내기"
+
+msgid "Listen through MixMic"
+msgstr "MixMic으로 모니터링"
+
+msgid "Mute the mic"
+msgstr "마이크 음소거"
+
+msgid "Quit"
+msgstr "종료"
+
+msgid "MixMic keeps running in the background"
+msgstr "MixMic이 백그라운드에서 계속 실행 중입니다"
+
+msgid "Click its icon to reopen it; Quit is in its menu."
+msgstr "아이콘을 클릭하면 다시 열립니다. 종료는 메뉴에 있습니다."
+
+msgid "MixMic {0} is available"
+msgstr "MixMic {0}을(를) 사용할 수 있습니다"
+
+msgid "MixMic {0} is installed"
+msgstr "MixMic {0}이(가) 설치되었습니다"
+
+msgid "Your settings are kept."
+msgstr "설정은 그대로 유지됩니다."
+
+msgid "music on"
+msgstr "음악 전송 중"
+
+msgid "music off"
+msgstr "음악 꺼짐"
+
+msgid " · mic muted"
+msgstr " · 마이크 음소거"
+
+msgid "USB Microphone"
+msgstr "USB 마이크"
+
+msgid "Speakers"
+msgstr "스피커"
+
+msgid "Song title"
+msgstr "곡 제목"
+
+msgid "Artist"
+msgstr "아티스트"
+
+msgid "Graphics card"
+msgstr "그래픽 카드"
+
+msgid "Headphones"
+msgstr "헤드폰"
+
+msgid "Device not found"
+msgstr "장치를 찾을 수 없음"
+
+msgid "Capture took too long to start"
+msgstr "캡처 시작이 너무 오래 걸렸습니다"
+
+msgid "Device not found: {0}"
+msgstr "장치를 찾을 수 없음: {0}"
+
+msgid "Low-latency output unstable"
+msgstr "저지연 출력이 불안정함"
+
+msgid "Model missing: {0}"
+msgstr "모델 없음: {0}"
+
+msgid "ONNX Runtime missing: Windows 11 24H2 required"
+msgstr "ONNX Runtime 없음: Windows 11 24H2 필요"
+
+msgid "ONNX Runtime too old"
+msgstr "ONNX Runtime이 너무 오래됨"
+
+msgid "Unexpected model"
+msgstr "예상치 못한 모델"
+
+msgid "CPU overloaded: filter paused"
+msgstr "CPU 과부하: 필터 일시 중지"
+
+msgid "The VB-Cable input is already the mic output: choose another source"
+msgstr "VB-Cable 입력이 이미 마이크 출력입니다. 다른 소스를 선택하세요"
+
+msgid "Capturing an app needs Windows 11: use the VB-Cable input"
+msgstr "앱 캡처에는 Windows 11이 필요합니다. VB-Cable 입력을 사용하세요"
+
+msgid "Mic unavailable: {0}"
+msgstr "마이크 사용 불가: {0}"
+
+msgid "Flat"
+msgstr "플랫"
+
+msgid "No correction"
+msgstr "보정 없음"
+
+msgid "Removes sub-bass, cleaner once compressed"
+msgstr "초저음 제거, 압축 후에도 깔끔함"
+
+msgid "Bass"
+msgstr "저음"
+
+msgid "Fuller sound"
+msgstr "더 풍성한 소리"
+
+msgid "Treble"
+msgstr "고음"
+
+msgid "More sparkle"
+msgstr "더 화사하게"
+
+msgid "Vocals"
+msgstr "보컬"
+
+msgid "Brings the song's vocals forward"
+msgstr "곡의 보컬을 앞으로"
+
+msgid "Electro"
+msgstr "일렉트로"
+
+msgid "Strong bass and treble"
+msgstr "강한 저음과 고음"
+
+msgid "Rock"
+msgstr "록"
+
+msgid "Punchy guitars and drums"
+msgstr "힘 있는 기타와 드럼"
+
+msgid "Soft"
+msgstr "부드럽게"
+
+msgid "Less harsh, for long listening"
+msgstr "덜 자극적, 오래 듣기용"
+
+msgid "LRCLIB is busy: retrying soon"
+msgstr "LRCLIB 사용량이 많음: 곧 다시 시도합니다"
+
+msgid "Can't reach LRCLIB"
+msgstr "LRCLIB에 연결할 수 없음"
+
+msgid "LRCLIB isn't responding ({0})"
+msgstr "LRCLIB가 응답하지 않음 ({0})"
+
+msgid "Windows is not responding"
+msgstr "Windows가 응답하지 않음"
+
+msgid "Virtual cable not found"
+msgstr "가상 케이블을 찾을 수 없음"
+
+msgid "Steam Streaming Microphone not found: use VB-Cable"
+msgstr "Steam Streaming Microphone 없음: VB-Cable을 사용하세요"
+
+msgid "VB-Cable is not installed"
+msgstr "VB-Cable이 설치되지 않음"
+
+msgid "Start {0} to send its sound"
+msgstr "{0}을(를) 실행하면 소리를 보낼 수 있습니다"
+
+msgid "Others can't hear the music"
+msgstr "다른 사람에게 음악이 들리지 않습니다"
+
+msgid "Waiting for sound"
+msgstr "소리를 기다리는 중"
+
+msgid "Music lowered while you speak"
+msgstr "말하는 동안 음악을 줄입니다"
+
+msgid "Music sent with your voice"
+msgstr "음악이 목소리와 함께 전송됨"
+
+msgid "No"
+msgstr "아니요"
+
+msgid "Yes"
+msgstr "예"
+
+msgid "Music"
+msgstr "음악"
+
+msgid "Source"
+msgstr "소스"
+
+msgid "Equalizer"
+msgstr "이퀄라이저"
+
+msgid "Listen"
+msgstr "모니터링"
+
+msgid "Microphone"
+msgstr "마이크"
+
+msgid "Latency"
+msgstr "지연 시간"
+
+msgid "Performance"
+msgstr "성능"
+
+msgid "Settings"
+msgstr "설정"
+
+msgid "Lyrics"
+msgstr "가사"
+
+msgid "About"
+msgstr "정보"
+
+msgid "VB-Cable input"
+msgstr "VB-Cable 입력"
+
+msgid "Route an app to “CABLE Input” in Windows"
+msgstr "Windows에서 앱 출력을 ‘CABLE Input’으로 지정하세요"
+
+msgid "The app isn't running"
+msgstr "앱이 실행 중이 아님"
+
+msgid "Playing sound"
+msgstr "소리 재생 중"
+
+msgid "No sound yet"
+msgstr "아직 소리 없음"
+
+msgid " · playing now"
+msgstr " · 지금 재생 중"
+
+msgid "CHANGE"
+msgstr "변경"
+
+msgid "Music volume"
+msgstr "음악 볼륨"
+
+msgid "Lower music when I speak"
+msgstr "말할 때 음악 줄이기"
+
+msgid "Lowering amount"
+msgstr "줄이는 정도"
+
+msgid "Off"
+msgstr "끔"
+
+msgid "Only the chosen app is captured: not VRChat, not the rest of your PC."
+msgstr "선택한 앱만 캡처합니다. VRChat이나 PC의 다른 소리는 포함되지 않습니다."
+
+msgid "Already used as the mic output"
+msgstr "이미 마이크 출력으로 사용 중"
+
+msgid "Route an app to “CABLE Input”"
+msgstr "앱 출력을 ‘CABLE Input’으로 지정하세요"
+
+msgid "Good to know"
+msgstr "알아 두기"
+
+msgid "An app only appears once it plays sound."
+msgstr "앱은 소리를 재생해야 목록에 나타납니다."
+
+msgid "A browser counts as one app: all of its tabs are sent."
+msgstr "브라우저는 하나의 앱으로 취급되어 모든 탭의 소리가 전송됩니다."
+
+msgid "VB-Cable: Windows Settings › Sound › Volume mixer, set the app's output to “CABLE Input”."
+msgstr "VB-Cable: Windows 설정 › 소리 › 볼륨 믹서에서 앱 출력을 ‘CABLE Input’으로 지정하세요."
+
+msgid "Custom"
+msgstr "사용자 지정"
+
+msgid "Mic"
+msgstr "마이크"
+
+msgid "Applied to the music you send. Your voice is never changed."
+msgstr "전송하는 음악에 적용됩니다. 목소리는 바뀌지 않습니다."
+
+msgid "Level compensation: {0} dB"
+msgstr "레벨 보정: {0} dB"
+
+msgid "Limiter: {0} dB"
+msgstr "리미터: {0} dB"
+
+msgid "You hear the music exactly as it is sent"
+msgstr "전송되는 그대로 음악을 듣습니다"
+
+msgid "Waiting: start playback"
+msgstr "대기 중: 재생을 시작하세요"
+
+msgid "Hear what is sent while you adjust"
+msgstr "조정하는 동안 전송되는 소리 듣기"
+
+msgid "Preview"
+msgstr "미리 듣기"
+
+msgid "To hear what arrives on VB-Cable"
+msgstr "VB-Cable로 들어오는 소리를 듣기 위해"
+
+msgid "The source app drops to 1% and MixMic plays it instead"
+msgstr "소스 앱 볼륨을 1%로 낮추고 대신 MixMic이 재생합니다"
+
+msgid "Source unavailable"
+msgstr "소스를 사용할 수 없음"
+
+msgid "The source app isn't running"
+msgstr "소스 앱이 실행 중이 아님"
+
+msgid "Active"
+msgstr "작동 중"
+
+msgid "Active on {0}"
+msgstr "{0}에서 작동 중"
+
+msgid "Listen to the source through MixMic"
+msgstr "MixMic으로 소스 듣기"
+
+msgid "Listening volume"
+msgstr "모니터링 볼륨"
+
+msgid "Listening equalizer"
+msgstr "모니터링 이퀄라이저"
+
+msgid "{0} · Equalizer tab, Listen"
+msgstr "{0} · 이퀄라이저 탭, 모니터링"
+
+msgid "Output"
+msgstr "출력"
+
+msgid "Windows default output"
+msgstr "Windows 기본 출력"
+
+msgid "Same output as the app"
+msgstr "앱과 같은 출력"
+
+msgid "Right now: {0}"
+msgstr "현재: {0}"
+
+msgid "Automatic"
+msgstr "자동"
+
+msgid "Synced lyrics"
+msgstr "싱크 가사"
+
+msgid "Turn on the search below. Only the song's title, artist and album are sent to lrclib.net."
+msgstr "아래에서 검색을 켜세요. lrclib.net에는 곡 제목, 아티스트, 앨범만 전송됩니다."
+
+msgid "Nothing playing"
+msgstr "재생 중인 곡 없음"
+
+msgid "Lyrics follow apps that show their playback in Windows (Spotify, browsers…)."
+msgstr "가사는 Windows에 재생 정보를 표시하는 앱(Spotify, 브라우저 등)을 따라갑니다."
+
+msgid "Looking for lyrics…"
+msgstr "가사 찾는 중…"
+
+msgid "No lyrics for this song"
+msgstr "이 곡의 가사가 없습니다"
+
+msgid "LRCLIB is a community database: anyone can add lyrics to it."
+msgstr "LRCLIB는 커뮤니티 데이터베이스로, 누구나 가사를 추가할 수 있습니다."
+
+msgid "♪  Instrumental"
+msgstr "♪  연주곡"
+
+msgid "Lyrics unavailable"
+msgstr "가사를 사용할 수 없음"
+
+msgid "Look up lyrics online"
+msgstr "온라인에서 가사 찾기"
+
+msgid "Free lrclib.net database: only the current song is sent"
+msgstr "무료 lrclib.net 데이터베이스: 현재 곡 정보만 전송"
+
+msgid "Singer's voice removed, in the mic and in your ears"
+msgstr "가수 목소리 제거됨, 마이크와 귀 모두"
+
+msgid "Removes the singer's voice so you can sing over it"
+msgstr "가수 목소리를 지워 따라 부를 수 있게 합니다"
+
+msgid "Wrist player"
+msgstr "손목 플레이어"
+
+msgid "In VR, look at your wrist; tap with your other hand"
+msgstr "VR에서 손목을 보고 다른 손으로 탭하세요"
+
+msgid "Left"
+msgstr "왼쪽"
+
+msgid "Right"
+msgstr "오른쪽"
+
+msgid "Not synced"
+msgstr "싱크 없음"
+
+msgid "Steam Link mic"
+msgstr "Steam Link 마이크"
+
+msgid "Unplugged"
+msgstr "연결 안 됨"
+
+msgid "Requires the virtual cable output"
+msgstr "가상 케이블 출력이 필요합니다"
+
+msgid "Requires VB-Cable for the Steam Link mic"
+msgstr "Steam Link 마이크에는 VB-Cable이 필요합니다"
+
+msgid "Fans, keyboard and background noise"
+msgstr "팬, 키보드, 배경 소음"
+
+msgid "Starting"
+msgstr "시작 중"
+
+msgid "On, 21 ms of latency"
+msgstr "켜짐, 지연 21 ms"
+
+msgid "Noise suppression"
+msgstr "소음 억제"
+
+msgid "Steam Link mic (Quest)"
+msgstr "Steam Link 마이크(Quest)"
+
+msgid "Your voice arrives through Steam Link"
+msgstr "목소리가 Steam Link를 통해 들어옵니다"
+
+msgid "No sound from Steam Link"
+msgstr "Steam Link에서 소리가 없음"
+
+msgid "Chosen mic"
+msgstr "선택한 마이크"
+
+msgid "Input device"
+msgstr "입력 장치"
+
+msgid "Microphone volume"
+msgstr "마이크 볼륨"
+
+msgid "Virtual cable output"
+msgstr "가상 케이블 출력"
+
+msgid "In VRChat, choose “CABLE Output”"
+msgstr "VRChat에서 ‘CABLE Output’을 선택하세요"
+
+msgid "To filter the Steam Link mic"
+msgstr "Steam Link 마이크를 필터링하려면"
+
+msgid "Voice path"
+msgstr "목소리 경로"
+
+msgid "Added latency: {0} ms"
+msgstr "추가 지연: {0} ms"
+
+msgid "No added latency"
+msgstr "추가 지연 없음"
+
+msgid "Input"
+msgstr "입력"
+
+msgid "Noise removed"
+msgstr "소음 제거"
+
+msgid "No filter"
+msgstr "필터 없음"
+
+msgid "Voice and music"
+msgstr "목소리와 음악"
+
+msgid "Voice"
+msgstr "목소리"
+
+msgid ", low latency"
+msgstr ", 저지연"
+
+msgid "VRChat mic"
+msgstr "VRChat 마이크"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "Per thread"
+msgstr "스레드별"
+
+msgid "Memory"
+msgstr "메모리"
+
+msgid "{0} / {1} GB"
+msgstr "{0} / {1} GB"
+
+msgid "Encode"
+msgstr "인코딩"
+
+msgid "Decode"
+msgstr "디코딩"
+
+msgid "Copy"
+msgstr "복사"
+
+msgid "{0}% power"
+msgstr "전력 {0}%"
+
+msgid "App"
+msgstr "앱"
+
+msgid "Closed"
+msgstr "닫힘"
+
+msgid "{0} GB"
+msgstr "{0} GB"
+
+msgid "{0} MB"
+msgstr "{0} MB"
+
+msgid "First reading"
+msgstr "첫 측정"
+
+msgid "Start with Windows"
+msgstr "Windows와 함께 시작"
+
+msgid "Starts minimized in the notification area"
+msgstr "알림 영역에 최소화된 상태로 시작합니다"
+
+msgid "Close to the notification area"
+msgstr "닫으면 알림 영역으로"
+
+msgid "Close keeps MixMic running; quit from its icon"
+msgstr "닫아도 MixMic은 계속 실행됩니다. 종료는 아이콘에서"
+
+msgid "Close quits MixMic"
+msgstr "닫으면 MixMic이 종료됩니다"
+
+msgid "Launch with SteamVR"
+msgstr "SteamVR과 함께 실행"
+
+msgid "Opens and closes with SteamVR"
+msgstr "SteamVR과 함께 열리고 닫힙니다"
+
+msgid "Available when SteamVR is running"
+msgstr "SteamVR 실행 중에 사용 가능"
+
+msgid "Turn it off in VRChat, or the music gets filtered"
+msgstr "VRChat에서 끄세요. 켜져 있으면 음악이 걸러집니다"
+
+msgid "The music won't be filtered"
+msgstr "음악이 걸러지지 않습니다"
+
+msgid "On"
+msgstr "켜짐"
+
+msgid "Choose it once in VRChat"
+msgstr "VRChat에서 한 번만 선택"
+
+msgid "Language"
+msgstr "언어"
+
+msgid "Version {0}"
+msgstr "버전 {0}"
+
+msgid "Same as Windows"
+msgstr "Windows와 동일"
+
+msgid "Chosen manually"
+msgstr "직접 선택함"
+
+msgid "Updates"
+msgstr "업데이트"
+
+msgid "Check automatically"
+msgstr "자동으로 확인"
+
+msgid "Once a day on GitHub; nothing installs without your OK"
+msgstr "하루 한 번 GitHub에서 확인. 허락 없이는 설치하지 않습니다"
+
+msgid "Project"
+msgstr "프로젝트"
+
+msgid "Source code, releases and help"
+msgstr "소스 코드, 릴리스, 도움말"
+
+msgid "OPEN"
+msgstr "열기"
+
+msgid "Lyrics: LRCLIB  ·  Noise suppression: FastEnhancer  ·  MIT License"
+msgstr "가사: LRCLIB  ·  소음 억제: FastEnhancer  ·  MIT 라이선스"
+
+msgid "MixMic is not affiliated with Valve, VRChat or Spotify."
+msgstr "MixMic은 Valve, VRChat, Spotify와 관련이 없습니다."
+
+msgid "Translations were made by an AI: corrections are welcome on GitHub."
+msgstr "번역은 AI가 했습니다. GitHub에서 수정을 환영합니다."
+
+msgid "Installed version: {0}"
+msgstr "설치된 버전: {0}"
+
+msgid "Looking for a new version…"
+msgstr "새 버전 확인 중…"
+
+msgid "MixMic is up to date"
+msgstr "MixMic이 최신 버전입니다"
+
+msgid "CHECK"
+msgstr "확인"
+
+msgid "Version {0} available"
+msgstr "버전 {0} 사용 가능"
+
+msgid "{0:0.0} MB · MixMic will restart by itself"
+msgstr "{0:0.0} MB · MixMic이 자동으로 다시 시작됩니다"
+
+msgid "INSTALL"
+msgstr "설치"
+
+msgid "Downloading… {0}%"
+msgstr "다운로드 중… {0}%"
+
+msgid "The archive is checked next"
+msgstr "다음으로 압축 파일을 검사합니다"
+
+msgid "Installing…"
+msgstr "설치 중…"
+
+msgid "Update failed"
+msgstr "업데이트 실패"
+
+msgid "RETRY"
+msgstr "다시 시도"
+
+msgid "Not checked yet"
+msgstr "아직 확인하지 않음"
+
+msgid "MixMic restarts to switch language."
+msgstr "언어를 바꾸려면 MixMic이 다시 시작됩니다."
+
+msgid "Windows ({0})"
+msgstr "Windows ({0})"
+
+msgid "For the virtual cable output"
+msgstr "가상 케이블 출력용"
+
+msgid "Off: output in 10 ms blocks"
+msgstr "꺼짐: 10 ms 블록으로 출력"
+
+msgid "Unstable on this PC: back to normal mode"
+msgstr "이 PC에서 불안정: 일반 모드로 돌아감"
+
+msgid "On: 2.7 ms blocks. If your voice crackles, choose No"
+msgstr "켜짐: 2.7 ms 블록. 목소리가 지직거리면 ‘아니요’를 선택"
+
+msgid "Low-latency output"
+msgstr "저지연 출력"
+
+msgid "Windows audio output"
+msgstr "Windows 오디오 출력"
+
+msgid "Bluetooth: about 200 ms of audio delay"
+msgstr "Bluetooth: 약 200 ms 소리 지연"
+
+msgid "No Bluetooth delay"
+msgstr "Bluetooth 지연 없음"
+
+msgid "VB-Cable buffer"
+msgstr "VB-Cable 버퍼"
+
+msgid "1024 recommended, in the VB-Cable panel"
+msgstr "VB-Cable 패널에서 1024 권장"
+
+msgid "Already low"
+msgstr "이미 낮음"
+
+msgid "{0} samples ({1} ms)"
+msgstr "{0} 샘플({1} ms)"
+
+msgid "Without the filter, “Steam Streaming Microphone” in VRChat gives the lowest latency."
+msgstr "필터 없이 VRChat에서 ‘Steam Streaming Microphone’을 쓰면 지연이 가장 낮습니다."
+
+msgid "Start MixMic with Windows?"
+msgstr "Windows와 함께 MixMic을 시작할까요?"
+
+msgid "It will start minimized next to the clock, ready for SteamVR."
+msgstr "시계 옆에 최소화된 상태로 시작해 SteamVR을 기다립니다."
+
+msgid "You can change this later in Settings."
+msgstr "나중에 설정에서 바꿀 수 있습니다."
+
+msgid "Can't reach GitHub"
+msgstr "GitHub에 연결할 수 없음"
+
+msgid "GitHub isn't responding ({0})"
+msgstr "GitHub가 응답하지 않음 ({0})"
+
+msgid "Unreadable answer from GitHub"
+msgstr "GitHub 응답을 읽을 수 없음"
+
+msgid "SHA-256 checksum not found"
+msgstr "SHA-256 체크섬을 찾을 수 없음"
+
+msgid "Unreadable SHA-256 checksum"
+msgstr "SHA-256 체크섬을 읽을 수 없음"
+
+msgid "Archive too large"
+msgstr "압축 파일이 너무 큼"
+
+msgid "Damaged archive: the SHA-256 checksum doesn't match"
+msgstr "손상된 압축 파일: SHA-256 체크섬 불일치"
+
+msgid "Archive rejected: invalid path"
+msgstr "압축 파일 거부: 잘못된 경로"
+
+msgid "Archive rejected: MixMic.exe missing"
+msgstr "압축 파일 거부: MixMic.exe 없음"
+
+msgid "Archive rejected: unexpected version"
+msgstr "압축 파일 거부: 예상치 못한 버전"
+
+msgid "Archive rejected: different signature"
+msgstr "압축 파일 거부: 다른 서명"
+
+msgid "Protected folder: install the new version by hand"
+msgstr "보호된 폴더: 새 버전을 직접 설치하세요"
+
+msgid "SteamVR not running"
+msgstr "SteamVR 꺼짐"
+
+msgid "SteamVR not found"
+msgstr "SteamVR을 찾을 수 없음"
+
+msgid "openvr_api.dll not loaded"
+msgstr "openvr_api.dll을 불러오지 못함"
+
+msgid "SteamVR not ready ({0})"
+msgstr "SteamVR 준비 안 됨 ({0})"
+
+msgid "SteamVR connection: error {0}"
+msgstr "SteamVR 연결: 오류 {0}"
+
+msgid "OpenVR interface missing ({0})"
+msgstr "OpenVR 인터페이스 없음 ({0})"
+
+msgid "panel creation: {0}"
+msgstr "패널 생성: {0}"
+
+msgid "SteamVR connected"
+msgstr "SteamVR 연결됨"
+
+msgid "MixMic wrist"
+msgstr "MixMic 손목"
+
+msgid "Lyrics: turn them on in MixMic, Lyrics tab"
+msgstr "가사: MixMic의 가사 탭에서 켜세요"
+
+msgid "{0} threads"
+msgstr "{0}개 스레드"
+
+msgid "NO"
+msgstr "아니요"
+
+msgid "YES"
+msgstr "예"
+
+msgid "Music on"
+msgstr "음악 전송 중"
+
+msgid "Music off"
+msgstr "음악 꺼짐"
+
+msgid "Player"
+msgstr "플레이어"
+
+msgid "General"
+msgstr "일반"
+
+msgid "Applied to what you hear through MixMic (Music › Listen)."
+msgstr "MixMic으로 듣는 소리에 적용됩니다(음악 › 모니터링)."
+
+msgid "Click here, or Settings › About."
+msgstr "여기를 클릭하거나 설정 › 정보로 이동하세요."
+
+msgid "MixMic is running from inside the zip file, in a temporary folder that will be deleted.\n\nFirst extract the MixMic folder to a folder you will keep (for example Documents), then run MixMic.exe from there. Otherwise, starting with Windows and updates won't work.\n\nContinue anyway?"
+msgstr "MixMic이 zip 파일 안의, 곧 삭제될 임시 폴더에서 실행 중입니다.\n\n먼저 MixMic 폴더를 계속 보관할 폴더(예: 문서)에 압축 해제한 다음, 그곳에서 MixMic.exe를 실행하세요. 그렇지 않으면 Windows와 함께 시작 기능과 업데이트가 작동하지 않습니다.\n\n그래도 계속하시겠습니까?"
+
+msgid "Voice changer"
+msgstr "음성 변조"
+
+msgid "Deeper"
+msgstr "낮게"
+
+msgid "Higher"
+msgstr "높게"
+
+msgid "Unrecognizable but natural voice"
+msgstr "자연스럽지만 알아볼 수 없는 목소리"
+
+msgid "On, 23 ms of latency"
+msgstr "켜짐, 지연 23 ms"
+
+msgid "Flat pitch, like a machine"
+msgstr "기계처럼 고정된 음높이"
+
+msgid "Pitch, in semitones"
+msgstr "음높이 (반음)"
+
+msgid "Hear myself"
+msgstr "내 목소리 듣기"
+
+msgid "Effects"
+msgstr "효과"
+
+msgid "Robot voice"
+msgstr "로봇 목소리"
+
+msgid "Timbre, in %"
+msgstr "음색 (%)"
+
+msgid "Use headphones, or it will howl"
+msgstr "하울링을 막으려면 헤드폰을 사용하세요"
+
+msgid "Moving a slider switches to Manual. Hear myself stops outside this page."
+msgstr "슬라이더를 움직이면 수동이 됩니다. 내 목소리 듣기는 이 페이지를 벗어나면 꺼집니다."
+
+msgid "Manual"
+msgstr "수동"
+
+msgid "Presets"
+msgstr "íë¦¬ì"
+
+msgid "Man"
+msgstr "ë¨ì±"
+
+msgid "Woman"
+msgstr "ì¬ì±"
+
+msgid "Child"
+msgstr "ì´ë¦°ì´"
+
+msgid "Giant"
+msgstr "ê±°ì¸"
+
+msgid "Monster"
+msgstr "ê´´ë¬¼"
+
+msgid "Elf"
+msgstr "ìì "
+
+msgid "Robot"
+msgstr "ë¡ë´"
+
+msgid "Android"
+msgstr "ìëë¡ì´ë"
+
+msgid "AI voice (experimental)"
+msgstr "AI 음성 (실험적)"
+
+msgid "Private model, on this PC only"
+msgstr "비공개 모델, 이 PC에서만"
+
+msgid "On, {0} ms of extra latency"
+msgstr "켜짐, 추가 지연 {0} ms"
+
+msgid "Waiting for your voice"
+msgstr "음성 대기 중"

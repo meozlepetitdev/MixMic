@@ -1,0 +1,860 @@
+# MixMic: 简体中文. Translated by an AI; corrections are welcome on GitHub.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_CN\n"
+
+msgid "Open MixMic"
+msgstr "打开 MixMic"
+
+msgid "Send music"
+msgstr "发送音乐"
+
+msgid "Listen through MixMic"
+msgstr "通过 MixMic 监听"
+
+msgid "Mute the mic"
+msgstr "麦克风静音"
+
+msgid "Quit"
+msgstr "退出"
+
+msgid "MixMic keeps running in the background"
+msgstr "MixMic 仍在后台运行"
+
+msgid "Click its icon to reopen it; Quit is in its menu."
+msgstr "点击图标即可重新打开；“退出”在其菜单中。"
+
+msgid "MixMic {0} is available"
+msgstr "MixMic {0} 已发布"
+
+msgid "MixMic {0} is installed"
+msgstr "MixMic {0} 已安装"
+
+msgid "Your settings are kept."
+msgstr "你的设置已保留。"
+
+msgid "music on"
+msgstr "正在发送音乐"
+
+msgid "music off"
+msgstr "未发送音乐"
+
+msgid " · mic muted"
+msgstr " · 麦克风已静音"
+
+msgid "USB Microphone"
+msgstr "USB 麦克风"
+
+msgid "Speakers"
+msgstr "扬声器"
+
+msgid "Song title"
+msgstr "歌曲名"
+
+msgid "Artist"
+msgstr "艺人"
+
+msgid "Graphics card"
+msgstr "显卡"
+
+msgid "Headphones"
+msgstr "耳机"
+
+msgid "Device not found"
+msgstr "找不到设备"
+
+msgid "Capture took too long to start"
+msgstr "捕获启动时间过长"
+
+msgid "Device not found: {0}"
+msgstr "找不到设备：{0}"
+
+msgid "Low-latency output unstable"
+msgstr "低延迟输出不稳定"
+
+msgid "Model missing: {0}"
+msgstr "缺少模型：{0}"
+
+msgid "ONNX Runtime missing: Windows 11 24H2 required"
+msgstr "缺少 ONNX Runtime：需要 Windows 11 24H2"
+
+msgid "ONNX Runtime too old"
+msgstr "ONNX Runtime 版本过旧"
+
+msgid "Unexpected model"
+msgstr "模型不符"
+
+msgid "CPU overloaded: filter paused"
+msgstr "CPU 过载：滤波已暂停"
+
+msgid "The VB-Cable input is already the mic output: choose another source"
+msgstr "VB-Cable 输入已用作麦克风输出：请选择其他音源"
+
+msgid "Capturing an app needs Windows 11: use the VB-Cable input"
+msgstr "捕获应用需要 Windows 11：请使用 VB-Cable 输入"
+
+msgid "Mic unavailable: {0}"
+msgstr "麦克风不可用：{0}"
+
+msgid "Flat"
+msgstr "平直"
+
+msgid "No correction"
+msgstr "不做校正"
+
+msgid "Removes sub-bass, cleaner once compressed"
+msgstr "去除超低音，压缩后更清晰"
+
+msgid "Bass"
+msgstr "低音"
+
+msgid "Fuller sound"
+msgstr "声音更饱满"
+
+msgid "Treble"
+msgstr "高音"
+
+msgid "More sparkle"
+msgstr "更明亮"
+
+msgid "Vocals"
+msgstr "人声"
+
+msgid "Brings the song's vocals forward"
+msgstr "突出歌曲中的人声"
+
+msgid "Electro"
+msgstr "电子"
+
+msgid "Strong bass and treble"
+msgstr "低音和高音更强"
+
+msgid "Rock"
+msgstr "摇滚"
+
+msgid "Punchy guitars and drums"
+msgstr "吉他和鼓更有力"
+
+msgid "Soft"
+msgstr "柔和"
+
+msgid "Less harsh, for long listening"
+msgstr "不刺耳，适合长时间聆听"
+
+msgid "LRCLIB is busy: retrying soon"
+msgstr "LRCLIB 繁忙：稍后重试"
+
+msgid "Can't reach LRCLIB"
+msgstr "无法连接 LRCLIB"
+
+msgid "LRCLIB isn't responding ({0})"
+msgstr "LRCLIB 无响应（{0}）"
+
+msgid "Windows is not responding"
+msgstr "Windows 无响应"
+
+msgid "Virtual cable not found"
+msgstr "找不到虚拟线缆"
+
+msgid "Steam Streaming Microphone not found: use VB-Cable"
+msgstr "找不到 Steam Streaming Microphone：请使用 VB-Cable"
+
+msgid "VB-Cable is not installed"
+msgstr "未安装 VB-Cable"
+
+msgid "Start {0} to send its sound"
+msgstr "启动 {0} 即可发送它的声音"
+
+msgid "Others can't hear the music"
+msgstr "其他人听不到音乐"
+
+msgid "Waiting for sound"
+msgstr "等待声音"
+
+msgid "Music lowered while you speak"
+msgstr "说话时自动降低音乐"
+
+msgid "Music sent with your voice"
+msgstr "音乐随你的语音一起发送"
+
+msgid "No"
+msgstr "否"
+
+msgid "Yes"
+msgstr "是"
+
+msgid "Music"
+msgstr "音乐"
+
+msgid "Source"
+msgstr "音源"
+
+msgid "Equalizer"
+msgstr "均衡器"
+
+msgid "Listen"
+msgstr "监听"
+
+msgid "Microphone"
+msgstr "麦克风"
+
+msgid "Latency"
+msgstr "延迟"
+
+msgid "Performance"
+msgstr "性能"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Lyrics"
+msgstr "歌词"
+
+msgid "About"
+msgstr "关于"
+
+msgid "VB-Cable input"
+msgstr "VB-Cable 输入"
+
+msgid "Route an app to “CABLE Input” in Windows"
+msgstr "在 Windows 中将应用输出设为“CABLE Input”"
+
+msgid "The app isn't running"
+msgstr "应用未运行"
+
+msgid "Playing sound"
+msgstr "正在播放声音"
+
+msgid "No sound yet"
+msgstr "暂无声音"
+
+msgid " · playing now"
+msgstr " · 正在播放"
+
+msgid "CHANGE"
+msgstr "更改"
+
+msgid "Music volume"
+msgstr "音乐音量"
+
+msgid "Lower music when I speak"
+msgstr "我说话时降低音乐"
+
+msgid "Lowering amount"
+msgstr "降低幅度"
+
+msgid "Off"
+msgstr "关"
+
+msgid "Only the chosen app is captured: not VRChat, not the rest of your PC."
+msgstr "只捕获所选应用：不含 VRChat，也不含电脑上的其他声音。"
+
+msgid "Already used as the mic output"
+msgstr "已用作麦克风输出"
+
+msgid "Route an app to “CABLE Input”"
+msgstr "将应用输出设为“CABLE Input”"
+
+msgid "Good to know"
+msgstr "小提示"
+
+msgid "An app only appears once it plays sound."
+msgstr "应用发出声音后才会出现在列表中。"
+
+msgid "A browser counts as one app: all of its tabs are sent."
+msgstr "浏览器算作一个应用：其所有标签页的声音都会发送。"
+
+msgid "VB-Cable: Windows Settings › Sound › Volume mixer, set the app's output to “CABLE Input”."
+msgstr "VB-Cable：在 Windows 设置 › 声音 › 音量合成器中，将应用输出设为“CABLE Input”。"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Mic"
+msgstr "麦克风"
+
+msgid "Applied to the music you send. Your voice is never changed."
+msgstr "作用于发送的音乐。你的语音不会被改变。"
+
+msgid "Level compensation: {0} dB"
+msgstr "电平补偿：{0} dB"
+
+msgid "Limiter: {0} dB"
+msgstr "限幅器：{0} dB"
+
+msgid "You hear the music exactly as it is sent"
+msgstr "你听到的音乐与发送的完全一致"
+
+msgid "Waiting: start playback"
+msgstr "等待中：请开始播放"
+
+msgid "Hear what is sent while you adjust"
+msgstr "调整时收听发送的内容"
+
+msgid "Preview"
+msgstr "预听"
+
+msgid "To hear what arrives on VB-Cable"
+msgstr "用于收听进入 VB-Cable 的声音"
+
+msgid "The source app drops to 1% and MixMic plays it instead"
+msgstr "音源应用音量降到 1%，改由 MixMic 播放"
+
+msgid "Source unavailable"
+msgstr "音源不可用"
+
+msgid "The source app isn't running"
+msgstr "音源应用未运行"
+
+msgid "Active"
+msgstr "已启用"
+
+msgid "Active on {0}"
+msgstr "已在 {0} 上启用"
+
+msgid "Listen to the source through MixMic"
+msgstr "通过 MixMic 收听音源"
+
+msgid "Listening volume"
+msgstr "监听音量"
+
+msgid "Listening equalizer"
+msgstr "监听均衡器"
+
+msgid "{0} · Equalizer tab, Listen"
+msgstr "{0} · 均衡器标签页，监听"
+
+msgid "Output"
+msgstr "输出"
+
+msgid "Windows default output"
+msgstr "Windows 默认输出"
+
+msgid "Same output as the app"
+msgstr "与应用相同的输出"
+
+msgid "Right now: {0}"
+msgstr "当前：{0}"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "Synced lyrics"
+msgstr "同步歌词"
+
+msgid "Turn on the search below. Only the song's title, artist and album are sent to lrclib.net."
+msgstr "请在下方开启搜索。只会向 lrclib.net 发送歌曲名、艺人和专辑。"
+
+msgid "Nothing playing"
+msgstr "没有正在播放的歌曲"
+
+msgid "Lyrics follow apps that show their playback in Windows (Spotify, browsers…)."
+msgstr "歌词跟随在 Windows 中显示播放信息的应用（Spotify、浏览器等）。"
+
+msgid "Looking for lyrics…"
+msgstr "正在查找歌词…"
+
+msgid "No lyrics for this song"
+msgstr "这首歌没有歌词"
+
+msgid "LRCLIB is a community database: anyone can add lyrics to it."
+msgstr "LRCLIB 是社区数据库：任何人都可以添加歌词。"
+
+msgid "♪  Instrumental"
+msgstr "♪  纯音乐"
+
+msgid "Lyrics unavailable"
+msgstr "歌词不可用"
+
+msgid "Look up lyrics online"
+msgstr "在线查找歌词"
+
+msgid "Free lrclib.net database: only the current song is sent"
+msgstr "免费的 lrclib.net 数据库：只发送当前歌曲"
+
+msgid "Singer's voice removed, in the mic and in your ears"
+msgstr "已去除歌手人声，麦克风和耳机里都是"
+
+msgid "Removes the singer's voice so you can sing over it"
+msgstr "去除歌手人声，方便你跟着唱"
+
+msgid "Wrist player"
+msgstr "手腕播放器"
+
+msgid "In VR, look at your wrist; tap with your other hand"
+msgstr "在 VR 中看向手腕，用另一只手点按"
+
+msgid "Left"
+msgstr "左手"
+
+msgid "Right"
+msgstr "右手"
+
+msgid "Not synced"
+msgstr "未同步"
+
+msgid "Steam Link mic"
+msgstr "Steam Link 麦克风"
+
+msgid "Unplugged"
+msgstr "已断开"
+
+msgid "Requires the virtual cable output"
+msgstr "需要虚拟线缆输出"
+
+msgid "Requires VB-Cable for the Steam Link mic"
+msgstr "Steam Link 麦克风需要 VB-Cable"
+
+msgid "Fans, keyboard and background noise"
+msgstr "风扇、键盘和背景噪音"
+
+msgid "Starting"
+msgstr "正在启动"
+
+msgid "On, 21 ms of latency"
+msgstr "已开启，延迟 21 ms"
+
+msgid "Noise suppression"
+msgstr "降噪"
+
+msgid "Steam Link mic (Quest)"
+msgstr "Steam Link 麦克风（Quest）"
+
+msgid "Your voice arrives through Steam Link"
+msgstr "你的语音经由 Steam Link 传入"
+
+msgid "No sound from Steam Link"
+msgstr "Steam Link 没有声音"
+
+msgid "Chosen mic"
+msgstr "所选麦克风"
+
+msgid "Input device"
+msgstr "输入设备"
+
+msgid "Microphone volume"
+msgstr "麦克风音量"
+
+msgid "Virtual cable output"
+msgstr "虚拟线缆输出"
+
+msgid "In VRChat, choose “CABLE Output”"
+msgstr "在 VRChat 中选择“CABLE Output”"
+
+msgid "To filter the Steam Link mic"
+msgstr "用于过滤 Steam Link 麦克风"
+
+msgid "Voice path"
+msgstr "语音路径"
+
+msgid "Added latency: {0} ms"
+msgstr "增加的延迟：{0} ms"
+
+msgid "No added latency"
+msgstr "无额外延迟"
+
+msgid "Input"
+msgstr "输入"
+
+msgid "Noise removed"
+msgstr "已降噪"
+
+msgid "No filter"
+msgstr "无滤波"
+
+msgid "Voice and music"
+msgstr "语音和音乐"
+
+msgid "Voice"
+msgstr "语音"
+
+msgid ", low latency"
+msgstr "，低延迟"
+
+msgid "VRChat mic"
+msgstr "VRChat 麦克风"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "Per thread"
+msgstr "按线程"
+
+msgid "Memory"
+msgstr "内存"
+
+msgid "{0} / {1} GB"
+msgstr "{0} / {1} GB"
+
+msgid "Encode"
+msgstr "编码"
+
+msgid "Decode"
+msgstr "解码"
+
+msgid "Copy"
+msgstr "复制"
+
+msgid "{0}% power"
+msgstr "功率 {0}%"
+
+msgid "App"
+msgstr "应用"
+
+msgid "Closed"
+msgstr "已关闭"
+
+msgid "{0} GB"
+msgstr "{0} GB"
+
+msgid "{0} MB"
+msgstr "{0} MB"
+
+msgid "First reading"
+msgstr "首次测量"
+
+msgid "Start with Windows"
+msgstr "随 Windows 启动"
+
+msgid "Starts minimized in the notification area"
+msgstr "启动时最小化到通知区域"
+
+msgid "Close to the notification area"
+msgstr "关闭时最小化到通知区域"
+
+msgid "Close keeps MixMic running; quit from its icon"
+msgstr "关闭后 MixMic 继续运行；从图标退出"
+
+msgid "Close quits MixMic"
+msgstr "关闭即退出 MixMic"
+
+msgid "Launch with SteamVR"
+msgstr "随 SteamVR 启动"
+
+msgid "Opens and closes with SteamVR"
+msgstr "随 SteamVR 打开和关闭"
+
+msgid "Available when SteamVR is running"
+msgstr "SteamVR 运行时可用"
+
+msgid "Turn it off in VRChat, or the music gets filtered"
+msgstr "请在 VRChat 中关闭，否则音乐会被过滤"
+
+msgid "The music won't be filtered"
+msgstr "音乐不会被过滤"
+
+msgid "On"
+msgstr "开"
+
+msgid "Choose it once in VRChat"
+msgstr "在 VRChat 中选择一次即可"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Version {0}"
+msgstr "版本 {0}"
+
+msgid "Same as Windows"
+msgstr "跟随 Windows"
+
+msgid "Chosen manually"
+msgstr "手动选择"
+
+msgid "Updates"
+msgstr "更新"
+
+msgid "Check automatically"
+msgstr "自动检查"
+
+msgid "Once a day on GitHub; nothing installs without your OK"
+msgstr "每天在 GitHub 检查一次；未经你同意不会安装"
+
+msgid "Project"
+msgstr "项目"
+
+msgid "Source code, releases and help"
+msgstr "源代码、版本和帮助"
+
+msgid "OPEN"
+msgstr "打开"
+
+msgid "Lyrics: LRCLIB  ·  Noise suppression: FastEnhancer  ·  MIT License"
+msgstr "歌词：LRCLIB  ·  降噪：FastEnhancer  ·  MIT 许可证"
+
+msgid "MixMic is not affiliated with Valve, VRChat or Spotify."
+msgstr "MixMic 与 Valve、VRChat 或 Spotify 无关。"
+
+msgid "Translations were made by an AI: corrections are welcome on GitHub."
+msgstr "翻译由 AI 完成：欢迎在 GitHub 上指正。"
+
+msgid "Installed version: {0}"
+msgstr "已安装版本：{0}"
+
+msgid "Looking for a new version…"
+msgstr "正在检查新版本…"
+
+msgid "MixMic is up to date"
+msgstr "MixMic 已是最新版本"
+
+msgid "CHECK"
+msgstr "检查"
+
+msgid "Version {0} available"
+msgstr "有新版本 {0}"
+
+msgid "{0:0.0} MB · MixMic will restart by itself"
+msgstr "{0:0.0} MB · MixMic 会自动重启"
+
+msgid "INSTALL"
+msgstr "安装"
+
+msgid "Downloading… {0}%"
+msgstr "正在下载… {0}%"
+
+msgid "The archive is checked next"
+msgstr "随后将校验压缩包"
+
+msgid "Installing…"
+msgstr "正在安装…"
+
+msgid "Update failed"
+msgstr "更新失败"
+
+msgid "RETRY"
+msgstr "重试"
+
+msgid "Not checked yet"
+msgstr "尚未检查"
+
+msgid "MixMic restarts to switch language."
+msgstr "切换语言需要重启 MixMic。"
+
+msgid "Windows ({0})"
+msgstr "Windows（{0}）"
+
+msgid "For the virtual cable output"
+msgstr "用于虚拟线缆输出"
+
+msgid "Off: output in 10 ms blocks"
+msgstr "关：以 10 ms 为单位输出"
+
+msgid "Unstable on this PC: back to normal mode"
+msgstr "在此电脑上不稳定：已恢复普通模式"
+
+msgid "On: 2.7 ms blocks. If your voice crackles, choose No"
+msgstr "开：2.7 ms 为单位。如果语音有爆音，请选“否”"
+
+msgid "Low-latency output"
+msgstr "低延迟输出"
+
+msgid "Windows audio output"
+msgstr "Windows 音频输出"
+
+msgid "Bluetooth: about 200 ms of audio delay"
+msgstr "蓝牙：声音延迟约 200 ms"
+
+msgid "No Bluetooth delay"
+msgstr "无蓝牙延迟"
+
+msgid "VB-Cable buffer"
+msgstr "VB-Cable 缓冲区"
+
+msgid "1024 recommended, in the VB-Cable panel"
+msgstr "建议在 VB-Cable 面板中设为 1024"
+
+msgid "Already low"
+msgstr "已经很低"
+
+msgid "{0} samples ({1} ms)"
+msgstr "{0} 个采样（{1} ms）"
+
+msgid "Without the filter, “Steam Streaming Microphone” in VRChat gives the lowest latency."
+msgstr "不使用滤波时，在 VRChat 中选“Steam Streaming Microphone”延迟最低。"
+
+msgid "Start MixMic with Windows?"
+msgstr "要随 Windows 启动 MixMic 吗？"
+
+msgid "It will start minimized next to the clock, ready for SteamVR."
+msgstr "它会最小化在时钟旁启动，随时配合 SteamVR。"
+
+msgid "You can change this later in Settings."
+msgstr "之后可以在“设置”中更改。"
+
+msgid "Can't reach GitHub"
+msgstr "无法连接 GitHub"
+
+msgid "GitHub isn't responding ({0})"
+msgstr "GitHub 无响应（{0}）"
+
+msgid "Unreadable answer from GitHub"
+msgstr "无法读取 GitHub 的响应"
+
+msgid "SHA-256 checksum not found"
+msgstr "找不到 SHA-256 校验值"
+
+msgid "Unreadable SHA-256 checksum"
+msgstr "无法读取 SHA-256 校验值"
+
+msgid "Archive too large"
+msgstr "压缩包过大"
+
+msgid "Damaged archive: the SHA-256 checksum doesn't match"
+msgstr "压缩包已损坏：SHA-256 校验值不符"
+
+msgid "Archive rejected: invalid path"
+msgstr "已拒绝压缩包：路径无效"
+
+msgid "Archive rejected: MixMic.exe missing"
+msgstr "已拒绝压缩包：缺少 MixMic.exe"
+
+msgid "Archive rejected: unexpected version"
+msgstr "已拒绝压缩包：版本不符"
+
+msgid "Archive rejected: different signature"
+msgstr "已拒绝压缩包：签名不同"
+
+msgid "Protected folder: install the new version by hand"
+msgstr "受保护的文件夹：请手动安装新版本"
+
+msgid "SteamVR not running"
+msgstr "SteamVR 未运行"
+
+msgid "SteamVR not found"
+msgstr "找不到 SteamVR"
+
+msgid "openvr_api.dll not loaded"
+msgstr "未加载 openvr_api.dll"
+
+msgid "SteamVR not ready ({0})"
+msgstr "SteamVR 未就绪（{0}）"
+
+msgid "SteamVR connection: error {0}"
+msgstr "SteamVR 连接：错误 {0}"
+
+msgid "OpenVR interface missing ({0})"
+msgstr "缺少 OpenVR 接口（{0}）"
+
+msgid "panel creation: {0}"
+msgstr "创建面板：{0}"
+
+msgid "SteamVR connected"
+msgstr "SteamVR 已连接"
+
+msgid "MixMic wrist"
+msgstr "MixMic 手腕"
+
+msgid "Lyrics: turn them on in MixMic, Lyrics tab"
+msgstr "歌词：请在 MixMic 的“歌词”标签页中开启"
+
+msgid "{0} threads"
+msgstr "{0} 线程"
+
+msgid "NO"
+msgstr "否"
+
+msgid "YES"
+msgstr "是"
+
+msgid "Music on"
+msgstr "正在发送音乐"
+
+msgid "Music off"
+msgstr "未发送音乐"
+
+msgid "Player"
+msgstr "播放器"
+
+msgid "General"
+msgstr "常规"
+
+msgid "Applied to what you hear through MixMic (Music › Listen)."
+msgstr "作用于你通过 MixMic 听到的声音（音乐 › 监听）。"
+
+msgid "Click here, or Settings › About."
+msgstr "点击此处，或前往 设置 › 关于。"
+
+msgid "MixMic is running from inside the zip file, in a temporary folder that will be deleted.\n\nFirst extract the MixMic folder to a folder you will keep (for example Documents), then run MixMic.exe from there. Otherwise, starting with Windows and updates won't work.\n\nContinue anyway?"
+msgstr "MixMic 正在 zip 压缩包内运行，所在的临时文件夹将被删除。\n\n请先将 MixMic 文件夹解压到一个会保留的文件夹（例如“文档”），然后从那里运行 MixMic.exe。否则随 Windows 启动和更新将无法工作。\n\n仍要继续吗？"
+
+msgid "Voice changer"
+msgstr "变声器"
+
+msgid "Deeper"
+msgstr "更低沉"
+
+msgid "Higher"
+msgstr "更高"
+
+msgid "Unrecognizable but natural voice"
+msgstr "自然但无法辨认的声音"
+
+msgid "On, 23 ms of latency"
+msgstr "已开启，延迟 23 ms"
+
+msgid "Flat pitch, like a machine"
+msgstr "固定音高，像机器一样"
+
+msgid "Pitch, in semitones"
+msgstr "音高（半音）"
+
+msgid "Hear myself"
+msgstr "监听自己"
+
+msgid "Effects"
+msgstr "效果"
+
+msgid "Robot voice"
+msgstr "机器人声"
+
+msgid "Timbre, in %"
+msgstr "音色（%）"
+
+msgid "Use headphones, or it will howl"
+msgstr "请戴耳机，否则会啸叫"
+
+msgid "Moving a slider switches to Manual. Hear myself stops outside this page."
+msgstr "移动滑块会切换到手动。离开此页面后监听自己会停止。"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Presets"
+msgstr "é¢è®¾"
+
+msgid "Man"
+msgstr "ç·å£°"
+
+msgid "Woman"
+msgstr "å¥³å£°"
+
+msgid "Child"
+msgstr "ç«¥å£°"
+
+msgid "Giant"
+msgstr "å·¨äºº"
+
+msgid "Monster"
+msgstr "æªç©"
+
+msgid "Elf"
+msgstr "ç²¾çµ"
+
+msgid "Robot"
+msgstr "æºå¨äºº"
+
+msgid "Android"
+msgstr "ä»¿çäºº"
+
+msgid "AI voice (experimental)"
+msgstr "AI 语音（实验性）"
+
+msgid "Private model, on this PC only"
+msgstr "私有模型，仅限本机"
+
+msgid "On, {0} ms of extra latency"
+msgstr "已开启，额外延迟 {0} ms"
+
+msgid "Waiting for your voice"
+msgstr "等待你的声音"

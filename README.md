@@ -1,13 +1,11 @@
-<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
-
 <h1 align="center">MixMic</h1>
 
 <p align="center"><b>Play music from any app into your VRChat microphone, mixed with your voice.</b><br>
 No mic switching, nothing injected into the game. Runs in the SteamVR dashboard or as a desktop window.</p>
 
-<p align="center"><a href="../../releases/latest"><b>Download</b></a> · <a href="README.fr.md">Français</a></p>
+<p align="center"><a href="https://github.com/meozlepetitdev/MixMic/releases/latest"><b>Download</b></a> · <a href="README.fr.md">Français</a></p>
 
-![MixMic in the SteamVR dashboard](docs/screenshots/en/music.png)
+![MixMic music panel](docs/screenshots/en/ecran0.png)
 
 ## Features
 
@@ -18,8 +16,7 @@ No mic switching, nothing injected into the game. Runs in the SteamVR dashboard 
 - **Noise suppression** for your mic (FastEnhancer model, 21 ms, runs locally).
 - **SteamVR dashboard panel** that looks and feels like SteamVR, with controller haptics.
 - **Synced lyrics** that scroll with the song, from the free [LRCLIB](https://lrclib.net) database. Off until you turn them on.
-- **Karaoke mode**: removes the singer's voice, in the mic and in your ears, so you can sing over the music.
-- **Wrist player** in VR: look at your wrist to see the song, its lyrics and four buttons you tap with your other hand.
+- **Watch-style wrist player** in VR: song and artist, progress, synced lyrics, mic activity, music and voice levels, and one-tap controls for send, playback and volume.
 - **Playback controls**, cover art and progress for apps that publish them to Windows.
 - **Updates from GitHub**: MixMic checks once a day and installs a new version only when you click Install.
 - **Notification area icon**, optional start with Windows, CPU/GPU/memory monitor.
@@ -34,7 +31,7 @@ No mic switching, nothing injected into the game. Runs in the SteamVR dashboard 
 
 ## Install
 
-1. Download `MixMic-<version>.zip` from the [latest release](../../releases/latest).
+1. Download `MixMic-<version>.zip` from the [latest release](https://github.com/meozlepetitdev/MixMic/releases/latest).
 2. Extract it to a folder you will keep, for example `Documents\MixMic`. *Start with Windows* points to that folder.
 3. Run `MixMic.exe`. The app is not code-signed, so Windows SmartScreen may warn you: **More info → Run anyway**.
 4. On first launch, MixMic asks whether it should start with Windows.
@@ -62,7 +59,7 @@ The **Settings** tab always shows which microphone to pick in VRChat.
 | Tab | What it does |
 |---|---|
 | Music | Playback, sending on/off, music volume, lowering while you speak, mic equalizer on/off |
-| Lyrics | Synced lyrics, karaoke mode, wrist player |
+| Lyrics | Synced lyrics, wrist player |
 | Source | The app to capture, or the VB-Cable input |
 | Equalizer | 10 bands, 8 presets. **Mic** changes what others hear, **Listen** changes what you hear |
 | Listen | Hear the source through MixMic, with its own volume, equalizer and output |
@@ -75,22 +72,18 @@ The **Settings** tab always shows which microphone to pick in VRChat.
 Closing or minimizing the window keeps MixMic running next to the clock. Click the icon to open it; right-click for quick toggles and **Quit**.
 
 <p align="center">
-<img src="docs/screenshots/en/source.png" width="49%" alt="Source tab">
-<img src="docs/screenshots/en/equalizer.png" width="49%" alt="Equalizer tab">
-<img src="docs/screenshots/en/listen.png" width="49%" alt="Listen tab">
-<img src="docs/screenshots/en/microphone.png" width="49%" alt="Microphone tab">
+<img src="docs/screenshots/en/ecran1.png" width="49%" alt="Source tab">
+<img src="docs/screenshots/en/ecran2.png" width="49%" alt="Equalizer tab">
+<img src="docs/screenshots/en/ecran3.png" width="49%" alt="Listen tab">
+<img src="docs/screenshots/en/ecran4.png" width="49%" alt="Microphone tab">
 </p>
 
-### Lyrics, karaoke and the wrist player
+### Lyrics and the wrist player
 
-<p align="center">
-<img src="docs/screenshots/en/lyrics.png" width="62%" alt="Lyrics tab">
-<img src="docs/screenshots/en/wrist.png" width="36%" alt="Wrist player">
-</p>
+![MixMic watch-style wrist player](docs/screenshots/en/poignet.png)
 
 - **Lyrics**: turn on *Look up lyrics online* in the Lyrics tab. MixMic sends the song's title, artist, album and length to lrclib.net, nothing else. Synced lyrics scroll with the song; songs without timing show plain text.
-- **Karaoke mode**: removes what sits in the middle of the stereo mix, usually the lead voice, and keeps the bass and kick drum. It works best on studio recordings; live or mono songs keep some of the voice. Your own voice is never touched.
-- **Wrist player**: choose *Left* or *Right* in the Lyrics tab, then look at that wrist in VR. Touch a button with the tip of your other controller: previous, play/pause, next, karaoke. It hides when you look away.
+- **Wrist player**: choose *Left* or *Right* in the Lyrics tab, then look at that wrist in VR. The compact watch face shows the current track, progress, current and next lyric, mic activity, music volume and send status. Touch a button with the tip of your other controller to toggle sending, skip tracks, play/pause or adjust volume. It hides when you look away.
 
 ### Updates
 
@@ -98,7 +91,7 @@ Once a day, MixMic asks GitHub whether a new version exists. If so, a notificati
 
 ### Languages
 
-The interface follows the language of Windows; choose another one in the About tab. Translations other than English and French were made by an AI: corrections are welcome. Each language is a `lang/<code>.po` file (gettext format); see [Translating](#translating).
+The interface follows the language of Windows; choose another one in the About tab. Additional translations are stored in `lang/<code>.po` files in gettext format. English and French use source strings in the app.
 
 ### VB-Cable as the source
 
@@ -128,11 +121,9 @@ The source app drops to 1% in the Windows volume mixer and MixMic plays it for y
 
 **No lyrics for a song.** LRCLIB is a community database, and not every song is in it. Titles with extras such as *(Official Video)* are cleaned before the search. Lyrics need an app that publishes the song to Windows (the cover art shows in the Music tab).
 
-**The singer is still audible in karaoke mode.** Karaoke mode can only remove a voice mixed in the middle. Live recordings, mono songs and voices with wide effects keep part of it.
-
 **I don't see the wrist player.** It only shows in VR with SteamVR running, on the wrist chosen in the Lyrics tab, when the back of that wrist faces your eyes.
 
-**An update failed.** The About tab says why. Your current version keeps working; click **Retry**, or download the zip by hand from the [releases](../../releases).
+**An update failed.** The About tab says why. Your current version keeps working; click **Retry**, or download the zip by hand from the [releases](https://github.com/meozlepetitdev/MixMic/releases).
 
 **My antivirus or SmartScreen warns about MixMic.** The executable is not code-signed. The source is all here, and you can build it yourself (see below).
 
@@ -159,24 +150,14 @@ MixMic captures the chosen app with the Windows per-process loopback API, mixes 
 build.cmd
 ```
 
-This uses the C# compiler that ships with Windows (.NET Framework 4.8), so there is nothing to install. The app lands in `out\MixMic\`.
+Run `build.cmd` on Windows 11. It downloads the pinned Microsoft C# compiler from NuGet, checks its SHA-256, and builds the app with the Windows metadata already installed on Windows. The app lands in `out\MixMic\`.
 
 - `build.cmd release` also creates `dist\MixMic-<version>.zip` and its SHA-256.
-- `MixMic.exe --shots <folder> --lang en` exports the screenshots in this page.
+- `MixMic.exe --shots <folder> --lang fr` exports the UI and wrist-player screenshots.
 - `MixMic.exe --selftest` plays short tones into the Steam Streaming Microphone: don't run it while you are in VRChat.
-- The translations in `lang\` are built into the exe. Releases built by GitHub Actions can be code-signed, see [docs/SIGNING.md](docs/SIGNING.md).
+- The translations in `lang\` are built into the exe. Tagging a commit `v<version>` builds and publishes a GitHub release.
 
-Code comments are in French. Issues and pull requests are welcome in English or French.
-
-## Translating
-
-Each language is a [gettext](https://www.gnu.org/software/gettext/manual/html_node/PO-Files.html) file in `lang\`, editable with any text editor or with [Poedit](https://poedit.net). The `msgid` is the English text; in `lang\mixmic.pot`, the `#. fr:` line above it gives the French one for context. Keep placeholders such as `{0}` as they are.
-
-1. To test a change without building, create a `lang` folder next to `MixMic.exe`, copy your `.po` file into it, and pick the language in the About tab. That file wins over the built-in one.
-2. `powershell -ExecutionPolicy Bypass -File tools\i18n.ps1` regenerates `lang\mixmic.pot`, the list of all texts, after a code change.
-3. `powershell -ExecutionPolicy Bypass -File tools\i18n.ps1 -Check` lists missing texts and broken placeholders in each language. Missing texts show in English.
-
-A new language also needs its code in `src\Lang.cs`.
+The 1.1.0 release was distributed as a .NET executable; this MIT-licensed source tree restores its C# implementation for local builds and updates the VR wrist player. Issues and pull requests are welcome in English or French.
 
 ## License
 

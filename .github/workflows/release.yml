@@ -1,0 +1,27 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build MixMic release
+        shell: powershell
+        run: .\build.cmd release
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MixMic ${{ github.ref_name }}
+          files: |
+            dist/MixMic-*.zip
+            dist/MixMic-*.zip.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

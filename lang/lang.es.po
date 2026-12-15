@@ -1,0 +1,860 @@
+# MixMic: Español. Translated by an AI; corrections are welcome on GitHub.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es\n"
+
+msgid "Open MixMic"
+msgstr "Abrir MixMic"
+
+msgid "Send music"
+msgstr "Enviar música"
+
+msgid "Listen through MixMic"
+msgstr "Escuchar con MixMic"
+
+msgid "Mute the mic"
+msgstr "Silenciar el micro"
+
+msgid "Quit"
+msgstr "Salir"
+
+msgid "MixMic keeps running in the background"
+msgstr "MixMic sigue funcionando en segundo plano"
+
+msgid "Click its icon to reopen it; Quit is in its menu."
+msgstr "Haz clic en su icono para volver a abrirlo; Salir está en su menú."
+
+msgid "MixMic {0} is available"
+msgstr "MixMic {0} está disponible"
+
+msgid "MixMic {0} is installed"
+msgstr "MixMic {0} está instalado"
+
+msgid "Your settings are kept."
+msgstr "Se conservan tus ajustes."
+
+msgid "music on"
+msgstr "música activada"
+
+msgid "music off"
+msgstr "música desactivada"
+
+msgid " · mic muted"
+msgstr " · micro silenciado"
+
+msgid "USB Microphone"
+msgstr "Micrófono USB"
+
+msgid "Speakers"
+msgstr "Altavoces"
+
+msgid "Song title"
+msgstr "Título de la canción"
+
+msgid "Artist"
+msgstr "Artista"
+
+msgid "Graphics card"
+msgstr "Tarjeta gráfica"
+
+msgid "Headphones"
+msgstr "Auriculares"
+
+msgid "Device not found"
+msgstr "Dispositivo no encontrado"
+
+msgid "Capture took too long to start"
+msgstr "La captura tardó demasiado en iniciarse"
+
+msgid "Device not found: {0}"
+msgstr "Dispositivo no encontrado: {0}"
+
+msgid "Low-latency output unstable"
+msgstr "Salida de baja latencia inestable"
+
+msgid "Model missing: {0}"
+msgstr "Falta el modelo: {0}"
+
+msgid "ONNX Runtime missing: Windows 11 24H2 required"
+msgstr "Falta ONNX Runtime: requiere Windows 11 24H2"
+
+msgid "ONNX Runtime too old"
+msgstr "ONNX Runtime demasiado antiguo"
+
+msgid "Unexpected model"
+msgstr "Modelo inesperado"
+
+msgid "CPU overloaded: filter paused"
+msgstr "CPU saturada: filtro en pausa"
+
+msgid "The VB-Cable input is already the mic output: choose another source"
+msgstr "La entrada de VB-Cable ya es la salida del micro: elige otra fuente"
+
+msgid "Capturing an app needs Windows 11: use the VB-Cable input"
+msgstr "Capturar una app requiere Windows 11: usa la entrada de VB-Cable"
+
+msgid "Mic unavailable: {0}"
+msgstr "Micro no disponible: {0}"
+
+msgid "Flat"
+msgstr "Plano"
+
+msgid "No correction"
+msgstr "Sin corrección"
+
+msgid "Removes sub-bass, cleaner once compressed"
+msgstr "Quita los subgraves, más limpio una vez comprimido"
+
+msgid "Bass"
+msgstr "Graves"
+
+msgid "Fuller sound"
+msgstr "Sonido más lleno"
+
+msgid "Treble"
+msgstr "Agudos"
+
+msgid "More sparkle"
+msgstr "Más brillo"
+
+msgid "Vocals"
+msgstr "Voces"
+
+msgid "Brings the song's vocals forward"
+msgstr "Destaca las voces de la canción"
+
+msgid "Electro"
+msgstr "Electro"
+
+msgid "Strong bass and treble"
+msgstr "Graves y agudos marcados"
+
+msgid "Rock"
+msgstr "Rock"
+
+msgid "Punchy guitars and drums"
+msgstr "Guitarras y batería con pegada"
+
+msgid "Soft"
+msgstr "Suave"
+
+msgid "Less harsh, for long listening"
+msgstr "Menos agresivo, para escuchar mucho rato"
+
+msgid "LRCLIB is busy: retrying soon"
+msgstr "LRCLIB está saturado: nuevo intento en breve"
+
+msgid "Can't reach LRCLIB"
+msgstr "No se puede conectar con LRCLIB"
+
+msgid "LRCLIB isn't responding ({0})"
+msgstr "LRCLIB no responde ({0})"
+
+msgid "Windows is not responding"
+msgstr "Windows no responde"
+
+msgid "Virtual cable not found"
+msgstr "Cable virtual no encontrado"
+
+msgid "Steam Streaming Microphone not found: use VB-Cable"
+msgstr "Steam Streaming Microphone no encontrado: usa VB-Cable"
+
+msgid "VB-Cable is not installed"
+msgstr "VB-Cable no está instalado"
+
+msgid "Start {0} to send its sound"
+msgstr "Abre {0} para enviar su sonido"
+
+msgid "Others can't hear the music"
+msgstr "Los demás no oyen la música"
+
+msgid "Waiting for sound"
+msgstr "Esperando sonido"
+
+msgid "Music lowered while you speak"
+msgstr "Música bajada mientras hablas"
+
+msgid "Music sent with your voice"
+msgstr "Música enviada con tu voz"
+
+msgid "No"
+msgstr "No"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Source"
+msgstr "Fuente"
+
+msgid "Equalizer"
+msgstr "Ecualizador"
+
+msgid "Listen"
+msgstr "Escucha"
+
+msgid "Microphone"
+msgstr "Micrófono"
+
+msgid "Latency"
+msgstr "Latencia"
+
+msgid "Performance"
+msgstr "Rendimiento"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Lyrics"
+msgstr "Letras"
+
+msgid "About"
+msgstr "Acerca de"
+
+msgid "VB-Cable input"
+msgstr "Entrada de VB-Cable"
+
+msgid "Route an app to “CABLE Input” in Windows"
+msgstr "Envía una app a «CABLE Input» en Windows"
+
+msgid "The app isn't running"
+msgstr "La app no está abierta"
+
+msgid "Playing sound"
+msgstr "Sonando"
+
+msgid "No sound yet"
+msgstr "Aún sin sonido"
+
+msgid " · playing now"
+msgstr " · sonando ahora"
+
+msgid "CHANGE"
+msgstr "CAMBIAR"
+
+msgid "Music volume"
+msgstr "Volumen de la música"
+
+msgid "Lower music when I speak"
+msgstr "Bajar la música cuando hablo"
+
+msgid "Lowering amount"
+msgstr "Intensidad de la bajada"
+
+msgid "Off"
+msgstr "Desactivado"
+
+msgid "Only the chosen app is captured: not VRChat, not the rest of your PC."
+msgstr "Solo se captura la app elegida: ni VRChat ni el resto del PC."
+
+msgid "Already used as the mic output"
+msgstr "Ya se usa como salida del micro"
+
+msgid "Route an app to “CABLE Input”"
+msgstr "Envía una app a «CABLE Input»"
+
+msgid "Good to know"
+msgstr "Bueno saberlo"
+
+msgid "An app only appears once it plays sound."
+msgstr "Una app solo aparece cuando reproduce sonido."
+
+msgid "A browser counts as one app: all of its tabs are sent."
+msgstr "Un navegador cuenta como una sola app: se envían todas sus pestañas."
+
+msgid "VB-Cable: Windows Settings › Sound › Volume mixer, set the app's output to “CABLE Input”."
+msgstr "VB-Cable: Configuración de Windows › Sonido › Mezclador de volumen, salida de la app en «CABLE Input»."
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Mic"
+msgstr "Micro"
+
+msgid "Applied to the music you send. Your voice is never changed."
+msgstr "Se aplica a la música que envías. Tu voz nunca se modifica."
+
+msgid "Level compensation: {0} dB"
+msgstr "Compensación de nivel: {0} dB"
+
+msgid "Limiter: {0} dB"
+msgstr "Limitador: {0} dB"
+
+msgid "You hear the music exactly as it is sent"
+msgstr "Oyes la música tal como se envía"
+
+msgid "Waiting: start playback"
+msgstr "Esperando: inicia la reproducción"
+
+msgid "Hear what is sent while you adjust"
+msgstr "Oír lo que se envía mientras ajustas"
+
+msgid "Preview"
+msgstr "Preescucha"
+
+msgid "To hear what arrives on VB-Cable"
+msgstr "Para oír lo que llega a VB-Cable"
+
+msgid "The source app drops to 1% and MixMic plays it instead"
+msgstr "La app de origen baja al 1 % y MixMic la reproduce en su lugar"
+
+msgid "Source unavailable"
+msgstr "Fuente no disponible"
+
+msgid "The source app isn't running"
+msgstr "La app de origen no está abierta"
+
+msgid "Active"
+msgstr "Activa"
+
+msgid "Active on {0}"
+msgstr "Activa en {0}"
+
+msgid "Listen to the source through MixMic"
+msgstr "Escuchar la fuente con MixMic"
+
+msgid "Listening volume"
+msgstr "Volumen de escucha"
+
+msgid "Listening equalizer"
+msgstr "Ecualizador de escucha"
+
+msgid "{0} · Equalizer tab, Listen"
+msgstr "{0} · pestaña Ecualizador, Escucha"
+
+msgid "Output"
+msgstr "Salida"
+
+msgid "Windows default output"
+msgstr "Salida predeterminada de Windows"
+
+msgid "Same output as the app"
+msgstr "Misma salida que la app"
+
+msgid "Right now: {0}"
+msgstr "Ahora: {0}"
+
+msgid "Automatic"
+msgstr "Automática"
+
+msgid "Synced lyrics"
+msgstr "Letras sincronizadas"
+
+msgid "Turn on the search below. Only the song's title, artist and album are sent to lrclib.net."
+msgstr "Activa la búsqueda abajo. Solo se envían el título, el artista y el álbum a lrclib.net."
+
+msgid "Nothing playing"
+msgstr "No suena nada"
+
+msgid "Lyrics follow apps that show their playback in Windows (Spotify, browsers…)."
+msgstr "Las letras siguen a las apps que muestran su reproducción en Windows (Spotify, navegadores…)."
+
+msgid "Looking for lyrics…"
+msgstr "Buscando la letra…"
+
+msgid "No lyrics for this song"
+msgstr "No hay letra para esta canción"
+
+msgid "LRCLIB is a community database: anyone can add lyrics to it."
+msgstr "LRCLIB es una base colaborativa: cualquiera puede añadir letras."
+
+msgid "♪  Instrumental"
+msgstr "♪  Instrumental"
+
+msgid "Lyrics unavailable"
+msgstr "Letra no disponible"
+
+msgid "Look up lyrics online"
+msgstr "Buscar letras en línea"
+
+msgid "Free lrclib.net database: only the current song is sent"
+msgstr "Base libre lrclib.net: solo se envía la canción actual"
+
+msgid "Singer's voice removed, in the mic and in your ears"
+msgstr "Voz del cantante eliminada, en el micro y en tus oídos"
+
+msgid "Removes the singer's voice so you can sing over it"
+msgstr "Quita la voz del cantante para que cantes encima"
+
+msgid "Wrist player"
+msgstr "Reproductor en la muñeca"
+
+msgid "In VR, look at your wrist; tap with your other hand"
+msgstr "En VR, mira tu muñeca; toca con la otra mano"
+
+msgid "Left"
+msgstr "Izquierda"
+
+msgid "Right"
+msgstr "Derecha"
+
+msgid "Not synced"
+msgstr "Sin sincronizar"
+
+msgid "Steam Link mic"
+msgstr "Micro de Steam Link"
+
+msgid "Unplugged"
+msgstr "Desconectado"
+
+msgid "Requires the virtual cable output"
+msgstr "Requiere la salida por cable virtual"
+
+msgid "Requires VB-Cable for the Steam Link mic"
+msgstr "Requiere VB-Cable para el micro de Steam Link"
+
+msgid "Fans, keyboard and background noise"
+msgstr "Ventiladores, teclado y ruido de fondo"
+
+msgid "Starting"
+msgstr "Iniciando"
+
+msgid "On, 21 ms of latency"
+msgstr "Activada, 21 ms de latencia"
+
+msgid "Noise suppression"
+msgstr "Supresión de ruido"
+
+msgid "Steam Link mic (Quest)"
+msgstr "Micro de Steam Link (Quest)"
+
+msgid "Your voice arrives through Steam Link"
+msgstr "Tu voz llega por Steam Link"
+
+msgid "No sound from Steam Link"
+msgstr "Sin sonido de Steam Link"
+
+msgid "Chosen mic"
+msgstr "Micro elegido"
+
+msgid "Input device"
+msgstr "Dispositivo de entrada"
+
+msgid "Microphone volume"
+msgstr "Volumen del micrófono"
+
+msgid "Virtual cable output"
+msgstr "Salida por cable virtual"
+
+msgid "In VRChat, choose “CABLE Output”"
+msgstr "En VRChat, elige «CABLE Output»"
+
+msgid "To filter the Steam Link mic"
+msgstr "Para filtrar el micro de Steam Link"
+
+msgid "Voice path"
+msgstr "Recorrido de la voz"
+
+msgid "Added latency: {0} ms"
+msgstr "Latencia añadida: {0} ms"
+
+msgid "No added latency"
+msgstr "Sin latencia añadida"
+
+msgid "Input"
+msgstr "Entrada"
+
+msgid "Noise removed"
+msgstr "Ruido eliminado"
+
+msgid "No filter"
+msgstr "Sin filtro"
+
+msgid "Voice and music"
+msgstr "Voz y música"
+
+msgid "Voice"
+msgstr "Voz"
+
+msgid ", low latency"
+msgstr ", baja latencia"
+
+msgid "VRChat mic"
+msgstr "Micro de VRChat"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "Per thread"
+msgstr "Por hilo"
+
+msgid "Memory"
+msgstr "Memoria"
+
+msgid "{0} / {1} GB"
+msgstr "{0} / {1} GB"
+
+msgid "Encode"
+msgstr "Codificación"
+
+msgid "Decode"
+msgstr "Decodificación"
+
+msgid "Copy"
+msgstr "Copia"
+
+msgid "{0}% power"
+msgstr "{0} % potencia"
+
+msgid "App"
+msgstr "App"
+
+msgid "Closed"
+msgstr "Cerrada"
+
+msgid "{0} GB"
+msgstr "{0} GB"
+
+msgid "{0} MB"
+msgstr "{0} MB"
+
+msgid "First reading"
+msgstr "Primera medición"
+
+msgid "Start with Windows"
+msgstr "Iniciar con Windows"
+
+msgid "Starts minimized in the notification area"
+msgstr "Se inicia minimizado en el área de notificación"
+
+msgid "Close to the notification area"
+msgstr "Cerrar al área de notificación"
+
+msgid "Close keeps MixMic running; quit from its icon"
+msgstr "Cerrar deja MixMic abierto; sal desde su icono"
+
+msgid "Close quits MixMic"
+msgstr "Cerrar sale de MixMic"
+
+msgid "Launch with SteamVR"
+msgstr "Abrir con SteamVR"
+
+msgid "Opens and closes with SteamVR"
+msgstr "Se abre y se cierra con SteamVR"
+
+msgid "Available when SteamVR is running"
+msgstr "Disponible cuando SteamVR está abierto"
+
+msgid "Turn it off in VRChat, or the music gets filtered"
+msgstr "Desactívala en VRChat o la música se filtrará"
+
+msgid "The music won't be filtered"
+msgstr "La música no se filtrará"
+
+msgid "On"
+msgstr "Activada"
+
+msgid "Choose it once in VRChat"
+msgstr "Elígelo una sola vez en VRChat"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Version {0}"
+msgstr "Versión {0}"
+
+msgid "Same as Windows"
+msgstr "El de Windows"
+
+msgid "Chosen manually"
+msgstr "Elegido a mano"
+
+msgid "Updates"
+msgstr "Actualizaciones"
+
+msgid "Check automatically"
+msgstr "Comprobar automáticamente"
+
+msgid "Once a day on GitHub; nothing installs without your OK"
+msgstr "Una vez al día en GitHub; nada se instala sin tu permiso"
+
+msgid "Project"
+msgstr "Proyecto"
+
+msgid "Source code, releases and help"
+msgstr "Código fuente, versiones y ayuda"
+
+msgid "OPEN"
+msgstr "ABRIR"
+
+msgid "Lyrics: LRCLIB  ·  Noise suppression: FastEnhancer  ·  MIT License"
+msgstr "Letras: LRCLIB  ·  Supresión de ruido: FastEnhancer  ·  Licencia MIT"
+
+msgid "MixMic is not affiliated with Valve, VRChat or Spotify."
+msgstr "MixMic no está afiliado a Valve, VRChat ni Spotify."
+
+msgid "Translations were made by an AI: corrections are welcome on GitHub."
+msgstr "Traducciones hechas por una IA: las correcciones son bienvenidas en GitHub."
+
+msgid "Installed version: {0}"
+msgstr "Versión instalada: {0}"
+
+msgid "Looking for a new version…"
+msgstr "Buscando una versión nueva…"
+
+msgid "MixMic is up to date"
+msgstr "MixMic está actualizado"
+
+msgid "CHECK"
+msgstr "COMPROBAR"
+
+msgid "Version {0} available"
+msgstr "Versión {0} disponible"
+
+msgid "{0:0.0} MB · MixMic will restart by itself"
+msgstr "{0:0.0} MB · MixMic se reiniciará solo"
+
+msgid "INSTALL"
+msgstr "INSTALAR"
+
+msgid "Downloading… {0}%"
+msgstr "Descargando… {0} %"
+
+msgid "The archive is checked next"
+msgstr "Después se comprueba el archivo"
+
+msgid "Installing…"
+msgstr "Instalando…"
+
+msgid "Update failed"
+msgstr "Error al actualizar"
+
+msgid "RETRY"
+msgstr "REINTENTAR"
+
+msgid "Not checked yet"
+msgstr "Aún sin comprobar"
+
+msgid "MixMic restarts to switch language."
+msgstr "MixMic se reinicia para cambiar de idioma."
+
+msgid "Windows ({0})"
+msgstr "Windows ({0})"
+
+msgid "For the virtual cable output"
+msgstr "Para la salida por cable virtual"
+
+msgid "Off: output in 10 ms blocks"
+msgstr "Desactivada: salida en bloques de 10 ms"
+
+msgid "Unstable on this PC: back to normal mode"
+msgstr "Inestable en este PC: vuelta al modo normal"
+
+msgid "On: 2.7 ms blocks. If your voice crackles, choose No"
+msgstr "Activada: bloques de 2,7 ms. Si tu voz cruje, elige No"
+
+msgid "Low-latency output"
+msgstr "Salida de baja latencia"
+
+msgid "Windows audio output"
+msgstr "Salida de audio de Windows"
+
+msgid "Bluetooth: about 200 ms of audio delay"
+msgstr "Bluetooth: unos 200 ms de retraso en el sonido"
+
+msgid "No Bluetooth delay"
+msgstr "Sin retraso de Bluetooth"
+
+msgid "VB-Cable buffer"
+msgstr "Búfer de VB-Cable"
+
+msgid "1024 recommended, in the VB-Cable panel"
+msgstr "1024 recomendado, en el panel de VB-Cable"
+
+msgid "Already low"
+msgstr "Ya es bajo"
+
+msgid "{0} samples ({1} ms)"
+msgstr "{0} muestras ({1} ms)"
+
+msgid "Without the filter, “Steam Streaming Microphone” in VRChat gives the lowest latency."
+msgstr "Sin el filtro, «Steam Streaming Microphone» en VRChat da la latencia más baja."
+
+msgid "Start MixMic with Windows?"
+msgstr "¿Iniciar MixMic con Windows?"
+
+msgid "It will start minimized next to the clock, ready for SteamVR."
+msgstr "Se iniciará minimizado junto al reloj, listo para SteamVR."
+
+msgid "You can change this later in Settings."
+msgstr "Puedes cambiarlo más tarde en Ajustes."
+
+msgid "Can't reach GitHub"
+msgstr "No se puede conectar con GitHub"
+
+msgid "GitHub isn't responding ({0})"
+msgstr "GitHub no responde ({0})"
+
+msgid "Unreadable answer from GitHub"
+msgstr "Respuesta ilegible de GitHub"
+
+msgid "SHA-256 checksum not found"
+msgstr "Suma SHA-256 no encontrada"
+
+msgid "Unreadable SHA-256 checksum"
+msgstr "Suma SHA-256 ilegible"
+
+msgid "Archive too large"
+msgstr "Archivo demasiado grande"
+
+msgid "Damaged archive: the SHA-256 checksum doesn't match"
+msgstr "Archivo dañado: la suma SHA-256 no coincide"
+
+msgid "Archive rejected: invalid path"
+msgstr "Archivo rechazado: ruta no válida"
+
+msgid "Archive rejected: MixMic.exe missing"
+msgstr "Archivo rechazado: falta MixMic.exe"
+
+msgid "Archive rejected: unexpected version"
+msgstr "Archivo rechazado: versión inesperada"
+
+msgid "Archive rejected: different signature"
+msgstr "Archivo rechazado: firma diferente"
+
+msgid "Protected folder: install the new version by hand"
+msgstr "Carpeta protegida: instala la versión nueva a mano"
+
+msgid "SteamVR not running"
+msgstr "SteamVR no está abierto"
+
+msgid "SteamVR not found"
+msgstr "SteamVR no encontrado"
+
+msgid "openvr_api.dll not loaded"
+msgstr "openvr_api.dll no cargada"
+
+msgid "SteamVR not ready ({0})"
+msgstr "SteamVR no está listo ({0})"
+
+msgid "SteamVR connection: error {0}"
+msgstr "Conexión con SteamVR: error {0}"
+
+msgid "OpenVR interface missing ({0})"
+msgstr "Falta la interfaz OpenVR ({0})"
+
+msgid "panel creation: {0}"
+msgstr "creación del panel: {0}"
+
+msgid "SteamVR connected"
+msgstr "SteamVR conectado"
+
+msgid "MixMic wrist"
+msgstr "MixMic en la muñeca"
+
+msgid "Lyrics: turn them on in MixMic, Lyrics tab"
+msgstr "Letras: actívalas en MixMic, pestaña Letras"
+
+msgid "{0} threads"
+msgstr "{0} hilos"
+
+msgid "NO"
+msgstr "NO"
+
+msgid "YES"
+msgstr "SÍ"
+
+msgid "Music on"
+msgstr "Música activada"
+
+msgid "Music off"
+msgstr "Música desactivada"
+
+msgid "Player"
+msgstr "Reproductor"
+
+msgid "General"
+msgstr "General"
+
+msgid "Applied to what you hear through MixMic (Music › Listen)."
+msgstr "Se aplica a lo que oyes con MixMic (Música › Escucha)."
+
+msgid "Click here, or Settings › About."
+msgstr "Haz clic aquí o ve a Ajustes › Acerca de."
+
+msgid "MixMic is running from inside the zip file, in a temporary folder that will be deleted.\n\nFirst extract the MixMic folder to a folder you will keep (for example Documents), then run MixMic.exe from there. Otherwise, starting with Windows and updates won't work.\n\nContinue anyway?"
+msgstr "MixMic se está ejecutando desde dentro del archivo zip, en una carpeta temporal que se borrará.\n\nPrimero extrae la carpeta MixMic a una carpeta que vayas a conservar (por ejemplo Documentos) y ejecuta MixMic.exe desde allí. Si no, el inicio con Windows y las actualizaciones no funcionarán.\n\n¿Continuar de todos modos?"
+
+msgid "Voice changer"
+msgstr "Cambiador de voz"
+
+msgid "Deeper"
+msgstr "Más grave"
+
+msgid "Higher"
+msgstr "Más aguda"
+
+msgid "Unrecognizable but natural voice"
+msgstr "Voz irreconocible pero natural"
+
+msgid "On, 23 ms of latency"
+msgstr "Activado, 23 ms de latencia"
+
+msgid "Flat pitch, like a machine"
+msgstr "Tono fijo, como una máquina"
+
+msgid "Pitch, in semitones"
+msgstr "Tono, en semitonos"
+
+msgid "Hear myself"
+msgstr "Escucharme"
+
+msgid "Effects"
+msgstr "Efectos"
+
+msgid "Robot voice"
+msgstr "Voz de robot"
+
+msgid "Timbre, in %"
+msgstr "Timbre, en %"
+
+msgid "Use headphones, or it will howl"
+msgstr "Usa auriculares o se acoplará"
+
+msgid "Moving a slider switches to Manual. Hear myself stops outside this page."
+msgstr "Mover un control pasa a Manual. Escucharme se detiene fuera de esta página."
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Presets"
+msgstr "Ajustes predefinidos"
+
+msgid "Man"
+msgstr "Hombre"
+
+msgid "Woman"
+msgstr "Mujer"
+
+msgid "Child"
+msgstr "NiÃ±o"
+
+msgid "Giant"
+msgstr "Gigante"
+
+msgid "Monster"
+msgstr "Monstruo"
+
+msgid "Elf"
+msgstr "Duende"
+
+msgid "Robot"
+msgstr "Robot"
+
+msgid "Android"
+msgstr "Androide"
+
+msgid "AI voice (experimental)"
+msgstr "Voz IA (experimental)"
+
+msgid "Private model, on this PC only"
+msgstr "Modelo privado, solo en este PC"
+
+msgid "On, {0} ms of extra latency"
+msgstr "Activa, {0} ms de latencia extra"
+
+msgid "Waiting for your voice"
+msgstr "Esperando tu voz"

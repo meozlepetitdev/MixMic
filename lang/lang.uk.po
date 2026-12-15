@@ -1,0 +1,860 @@
+# MixMic: Українська. Translated by an AI; corrections are welcome on GitHub.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: uk\n"
+
+msgid "Open MixMic"
+msgstr "Відкрити MixMic"
+
+msgid "Send music"
+msgstr "Передавати музику"
+
+msgid "Listen through MixMic"
+msgstr "Слухати через MixMic"
+
+msgid "Mute the mic"
+msgstr "Вимкнути мікрофон"
+
+msgid "Quit"
+msgstr "Вийти"
+
+msgid "MixMic keeps running in the background"
+msgstr "MixMic і далі працює у фоні"
+
+msgid "Click its icon to reopen it; Quit is in its menu."
+msgstr "Натисніть значок, щоб відкрити знову; «Вийти» — в його меню."
+
+msgid "MixMic {0} is available"
+msgstr "Доступний MixMic {0}"
+
+msgid "MixMic {0} is installed"
+msgstr "MixMic {0} установлено"
+
+msgid "Your settings are kept."
+msgstr "Ваші налаштування збережено."
+
+msgid "music on"
+msgstr "музика увімк."
+
+msgid "music off"
+msgstr "музика вимк."
+
+msgid " · mic muted"
+msgstr " · мікрофон вимк."
+
+msgid "USB Microphone"
+msgstr "USB-мікрофон"
+
+msgid "Speakers"
+msgstr "Динаміки"
+
+msgid "Song title"
+msgstr "Назва треку"
+
+msgid "Artist"
+msgstr "Виконавець"
+
+msgid "Graphics card"
+msgstr "Відеокарта"
+
+msgid "Headphones"
+msgstr "Навушники"
+
+msgid "Device not found"
+msgstr "Пристрій не знайдено"
+
+msgid "Capture took too long to start"
+msgstr "Захоплення запускалося надто довго"
+
+msgid "Device not found: {0}"
+msgstr "Пристрій не знайдено: {0}"
+
+msgid "Low-latency output unstable"
+msgstr "Вивід із низькою затримкою нестабільний"
+
+msgid "Model missing: {0}"
+msgstr "Бракує моделі: {0}"
+
+msgid "ONNX Runtime missing: Windows 11 24H2 required"
+msgstr "Немає ONNX Runtime: потрібна Windows 11 24H2"
+
+msgid "ONNX Runtime too old"
+msgstr "ONNX Runtime застарілий"
+
+msgid "Unexpected model"
+msgstr "Неочікувана модель"
+
+msgid "CPU overloaded: filter paused"
+msgstr "Процесор перевантажено: фільтр призупинено"
+
+msgid "The VB-Cable input is already the mic output: choose another source"
+msgstr "Вхід VB-Cable уже є виходом мікрофона: виберіть інше джерело"
+
+msgid "Capturing an app needs Windows 11: use the VB-Cable input"
+msgstr "Захоплення застосунку потребує Windows 11: використайте вхід VB-Cable"
+
+msgid "Mic unavailable: {0}"
+msgstr "Мікрофон недоступний: {0}"
+
+msgid "Flat"
+msgstr "Рівний"
+
+msgid "No correction"
+msgstr "Без корекції"
+
+msgid "Removes sub-bass, cleaner once compressed"
+msgstr "Прибирає саббас, чистіше після стиснення"
+
+msgid "Bass"
+msgstr "Баси"
+
+msgid "Fuller sound"
+msgstr "Насиченіший звук"
+
+msgid "Treble"
+msgstr "Високі"
+
+msgid "More sparkle"
+msgstr "Більше блиску"
+
+msgid "Vocals"
+msgstr "Вокал"
+
+msgid "Brings the song's vocals forward"
+msgstr "Виводить вокал треку вперед"
+
+msgid "Electro"
+msgstr "Електро"
+
+msgid "Strong bass and treble"
+msgstr "Сильні баси й високі"
+
+msgid "Rock"
+msgstr "Рок"
+
+msgid "Punchy guitars and drums"
+msgstr "Щільні гітари й ударні"
+
+msgid "Soft"
+msgstr "М'який"
+
+msgid "Less harsh, for long listening"
+msgstr "Менш різкий, для тривалого слухання"
+
+msgid "LRCLIB is busy: retrying soon"
+msgstr "LRCLIB перевантажено: незабаром нова спроба"
+
+msgid "Can't reach LRCLIB"
+msgstr "Немає зв'язку з LRCLIB"
+
+msgid "LRCLIB isn't responding ({0})"
+msgstr "LRCLIB не відповідає ({0})"
+
+msgid "Windows is not responding"
+msgstr "Windows не відповідає"
+
+msgid "Virtual cable not found"
+msgstr "Віртуальний кабель не знайдено"
+
+msgid "Steam Streaming Microphone not found: use VB-Cable"
+msgstr "Steam Streaming Microphone не знайдено: використайте VB-Cable"
+
+msgid "VB-Cable is not installed"
+msgstr "VB-Cable не встановлено"
+
+msgid "Start {0} to send its sound"
+msgstr "Запустіть {0}, щоб передавати його звук"
+
+msgid "Others can't hear the music"
+msgstr "Інші не чують музику"
+
+msgid "Waiting for sound"
+msgstr "Очікування звуку"
+
+msgid "Music lowered while you speak"
+msgstr "Музика тихіша, поки ви говорите"
+
+msgid "Music sent with your voice"
+msgstr "Музика передається разом із голосом"
+
+msgid "No"
+msgstr "Ні"
+
+msgid "Yes"
+msgstr "Так"
+
+msgid "Music"
+msgstr "Музика"
+
+msgid "Source"
+msgstr "Джерело"
+
+msgid "Equalizer"
+msgstr "Еквалайзер"
+
+msgid "Listen"
+msgstr "Прослуховування"
+
+msgid "Microphone"
+msgstr "Мікрофон"
+
+msgid "Latency"
+msgstr "Затримка"
+
+msgid "Performance"
+msgstr "Продуктивність"
+
+msgid "Settings"
+msgstr "Налаштування"
+
+msgid "Lyrics"
+msgstr "Тексти"
+
+msgid "About"
+msgstr "Про програму"
+
+msgid "VB-Cable input"
+msgstr "Вхід VB-Cable"
+
+msgid "Route an app to “CABLE Input” in Windows"
+msgstr "Спрямуйте застосунок на «CABLE Input» у Windows"
+
+msgid "The app isn't running"
+msgstr "Застосунок не запущено"
+
+msgid "Playing sound"
+msgstr "Відтворює звук"
+
+msgid "No sound yet"
+msgstr "Поки немає звуку"
+
+msgid " · playing now"
+msgstr " · зараз грає"
+
+msgid "CHANGE"
+msgstr "ЗМІНИТИ"
+
+msgid "Music volume"
+msgstr "Гучність музики"
+
+msgid "Lower music when I speak"
+msgstr "Приглушувати музику, коли я говорю"
+
+msgid "Lowering amount"
+msgstr "Сила приглушення"
+
+msgid "Off"
+msgstr "Вимк."
+
+msgid "Only the chosen app is captured: not VRChat, not the rest of your PC."
+msgstr "Захоплюється лише вибраний застосунок: не VRChat і не решта ПК."
+
+msgid "Already used as the mic output"
+msgstr "Уже використовується як вихід мікрофона"
+
+msgid "Route an app to “CABLE Input”"
+msgstr "Спрямуйте застосунок на «CABLE Input»"
+
+msgid "Good to know"
+msgstr "Корисно знати"
+
+msgid "An app only appears once it plays sound."
+msgstr "Застосунок з'являється, лише коли відтворює звук."
+
+msgid "A browser counts as one app: all of its tabs are sent."
+msgstr "Браузер — це один застосунок: передаються всі його вкладки."
+
+msgid "VB-Cable: Windows Settings › Sound › Volume mixer, set the app's output to “CABLE Input”."
+msgstr "VB-Cable: Параметри Windows › Звук › Мікшер гучності, вихід застосунку на «CABLE Input»."
+
+msgid "Custom"
+msgstr "Власний"
+
+msgid "Mic"
+msgstr "Мікрофон"
+
+msgid "Applied to the music you send. Your voice is never changed."
+msgstr "Застосовується до музики, що передається. Ваш голос ніколи не змінюється."
+
+msgid "Level compensation: {0} dB"
+msgstr "Компенсація рівня: {0} дБ"
+
+msgid "Limiter: {0} dB"
+msgstr "Лімітер: {0} дБ"
+
+msgid "You hear the music exactly as it is sent"
+msgstr "Ви чуєте музику саме так, як її передано"
+
+msgid "Waiting: start playback"
+msgstr "Очікування: увімкніть відтворення"
+
+msgid "Hear what is sent while you adjust"
+msgstr "Чути те, що передається, під час налаштування"
+
+msgid "Preview"
+msgstr "Попереднє прослуховування"
+
+msgid "To hear what arrives on VB-Cable"
+msgstr "Щоб чути те, що надходить у VB-Cable"
+
+msgid "The source app drops to 1% and MixMic plays it instead"
+msgstr "Застосунок-джерело приглушується до 1 %, а звук відтворює MixMic"
+
+msgid "Source unavailable"
+msgstr "Джерело недоступне"
+
+msgid "The source app isn't running"
+msgstr "Застосунок-джерело не запущено"
+
+msgid "Active"
+msgstr "Активне"
+
+msgid "Active on {0}"
+msgstr "Активне на {0}"
+
+msgid "Listen to the source through MixMic"
+msgstr "Слухати джерело через MixMic"
+
+msgid "Listening volume"
+msgstr "Гучність прослуховування"
+
+msgid "Listening equalizer"
+msgstr "Еквалайзер прослуховування"
+
+msgid "{0} · Equalizer tab, Listen"
+msgstr "{0} · вкладка «Еквалайзер», Прослуховування"
+
+msgid "Output"
+msgstr "Вивід"
+
+msgid "Windows default output"
+msgstr "Типовий вивід Windows"
+
+msgid "Same output as the app"
+msgstr "Той самий вивід, що й у застосунку"
+
+msgid "Right now: {0}"
+msgstr "Зараз: {0}"
+
+msgid "Automatic"
+msgstr "Автоматично"
+
+msgid "Synced lyrics"
+msgstr "Синхронізовані тексти"
+
+msgid "Turn on the search below. Only the song's title, artist and album are sent to lrclib.net."
+msgstr "Увімкніть пошук нижче. На lrclib.net надсилаються лише назва, виконавець і альбом."
+
+msgid "Nothing playing"
+msgstr "Нічого не грає"
+
+msgid "Lyrics follow apps that show their playback in Windows (Spotify, browsers…)."
+msgstr "Тексти працюють із застосунками, що показують відтворення у Windows (Spotify, браузери…)."
+
+msgid "Looking for lyrics…"
+msgstr "Пошук тексту…"
+
+msgid "No lyrics for this song"
+msgstr "Для цього треку немає тексту"
+
+msgid "LRCLIB is a community database: anyone can add lyrics to it."
+msgstr "LRCLIB — відкрита база: будь-хто може додати тексти."
+
+msgid "♪  Instrumental"
+msgstr "♪  Інструментал"
+
+msgid "Lyrics unavailable"
+msgstr "Текст недоступний"
+
+msgid "Look up lyrics online"
+msgstr "Шукати тексти в інтернеті"
+
+msgid "Free lrclib.net database: only the current song is sent"
+msgstr "Вільна база lrclib.net: надсилається лише поточний трек"
+
+msgid "Singer's voice removed, in the mic and in your ears"
+msgstr "Голос виконавця прибрано — і в мікрофоні, і у ваших вухах"
+
+msgid "Removes the singer's voice so you can sing over it"
+msgstr "Прибирає голос виконавця, щоб ви могли співати"
+
+msgid "Wrist player"
+msgstr "Плеєр на зап'ясті"
+
+msgid "In VR, look at your wrist; tap with your other hand"
+msgstr "У VR подивіться на зап'ястя; натискайте іншою рукою"
+
+msgid "Left"
+msgstr "Ліве"
+
+msgid "Right"
+msgstr "Праве"
+
+msgid "Not synced"
+msgstr "Не синхронізовані"
+
+msgid "Steam Link mic"
+msgstr "Мікрофон Steam Link"
+
+msgid "Unplugged"
+msgstr "Від'єднано"
+
+msgid "Requires the virtual cable output"
+msgstr "Потрібен вивід через віртуальний кабель"
+
+msgid "Requires VB-Cable for the Steam Link mic"
+msgstr "Для мікрофона Steam Link потрібен VB-Cable"
+
+msgid "Fans, keyboard and background noise"
+msgstr "Вентилятори, клавіатура й фоновий шум"
+
+msgid "Starting"
+msgstr "Запуск"
+
+msgid "On, 21 ms of latency"
+msgstr "Увімк., затримка 21 мс"
+
+msgid "Noise suppression"
+msgstr "Шумозаглушення"
+
+msgid "Steam Link mic (Quest)"
+msgstr "Мікрофон Steam Link (Quest)"
+
+msgid "Your voice arrives through Steam Link"
+msgstr "Ваш голос надходить через Steam Link"
+
+msgid "No sound from Steam Link"
+msgstr "Немає звуку від Steam Link"
+
+msgid "Chosen mic"
+msgstr "Вибраний мікрофон"
+
+msgid "Input device"
+msgstr "Пристрій введення"
+
+msgid "Microphone volume"
+msgstr "Гучність мікрофона"
+
+msgid "Virtual cable output"
+msgstr "Вивід через віртуальний кабель"
+
+msgid "In VRChat, choose “CABLE Output”"
+msgstr "У VRChat виберіть «CABLE Output»"
+
+msgid "To filter the Steam Link mic"
+msgstr "Щоб фільтрувати мікрофон Steam Link"
+
+msgid "Voice path"
+msgstr "Шлях голосу"
+
+msgid "Added latency: {0} ms"
+msgstr "Додана затримка: {0} мс"
+
+msgid "No added latency"
+msgstr "Без доданої затримки"
+
+msgid "Input"
+msgstr "Вхід"
+
+msgid "Noise removed"
+msgstr "Шум прибрано"
+
+msgid "No filter"
+msgstr "Без фільтра"
+
+msgid "Voice and music"
+msgstr "Голос і музика"
+
+msgid "Voice"
+msgstr "Голос"
+
+msgid ", low latency"
+msgstr ", низька затримка"
+
+msgid "VRChat mic"
+msgstr "Мікрофон VRChat"
+
+msgid "CPU"
+msgstr "Процесор"
+
+msgid "Per thread"
+msgstr "За потоками"
+
+msgid "Memory"
+msgstr "Пам'ять"
+
+msgid "{0} / {1} GB"
+msgstr "{0} / {1} ГБ"
+
+msgid "Encode"
+msgstr "Кодування"
+
+msgid "Decode"
+msgstr "Декодування"
+
+msgid "Copy"
+msgstr "Копіювання"
+
+msgid "{0}% power"
+msgstr "{0} % потужності"
+
+msgid "App"
+msgstr "Застосунок"
+
+msgid "Closed"
+msgstr "Закрито"
+
+msgid "{0} GB"
+msgstr "{0} ГБ"
+
+msgid "{0} MB"
+msgstr "{0} МБ"
+
+msgid "First reading"
+msgstr "Перше вимірювання"
+
+msgid "Start with Windows"
+msgstr "Запускати з Windows"
+
+msgid "Starts minimized in the notification area"
+msgstr "Запускається згорнутим в області сповіщень"
+
+msgid "Close to the notification area"
+msgstr "Згортати в область сповіщень"
+
+msgid "Close keeps MixMic running; quit from its icon"
+msgstr "Закриття залишає MixMic працювати; вихід — через значок"
+
+msgid "Close quits MixMic"
+msgstr "Закриття завершує MixMic"
+
+msgid "Launch with SteamVR"
+msgstr "Запускати разом зі SteamVR"
+
+msgid "Opens and closes with SteamVR"
+msgstr "Відкривається й закривається разом зі SteamVR"
+
+msgid "Available when SteamVR is running"
+msgstr "Доступно, коли запущено SteamVR"
+
+msgid "Turn it off in VRChat, or the music gets filtered"
+msgstr "Вимкніть у VRChat, інакше музика фільтруватиметься"
+
+msgid "The music won't be filtered"
+msgstr "Музика не фільтруватиметься"
+
+msgid "On"
+msgstr "Увімк."
+
+msgid "Choose it once in VRChat"
+msgstr "Виберіть один раз у VRChat"
+
+msgid "Language"
+msgstr "Мова"
+
+msgid "Version {0}"
+msgstr "Версія {0}"
+
+msgid "Same as Windows"
+msgstr "Як у Windows"
+
+msgid "Chosen manually"
+msgstr "Вибрано вручну"
+
+msgid "Updates"
+msgstr "Оновлення"
+
+msgid "Check automatically"
+msgstr "Перевіряти автоматично"
+
+msgid "Once a day on GitHub; nothing installs without your OK"
+msgstr "Раз на день на GitHub; без вашої згоди нічого не встановлюється"
+
+msgid "Project"
+msgstr "Проєкт"
+
+msgid "Source code, releases and help"
+msgstr "Вихідний код, версії та допомога"
+
+msgid "OPEN"
+msgstr "ВІДКРИТИ"
+
+msgid "Lyrics: LRCLIB  ·  Noise suppression: FastEnhancer  ·  MIT License"
+msgstr "Тексти: LRCLIB  ·  Шумозаглушення: FastEnhancer  ·  Ліцензія MIT"
+
+msgid "MixMic is not affiliated with Valve, VRChat or Spotify."
+msgstr "MixMic не пов'язаний із Valve, VRChat чи Spotify."
+
+msgid "Translations were made by an AI: corrections are welcome on GitHub."
+msgstr "Переклади зроблено ШІ: виправлення вітаються на GitHub."
+
+msgid "Installed version: {0}"
+msgstr "Установлена версія: {0}"
+
+msgid "Looking for a new version…"
+msgstr "Пошук нової версії…"
+
+msgid "MixMic is up to date"
+msgstr "Установлено останню версію"
+
+msgid "CHECK"
+msgstr "ПЕРЕВІРИТИ"
+
+msgid "Version {0} available"
+msgstr "Доступна версія {0}"
+
+msgid "{0:0.0} MB · MixMic will restart by itself"
+msgstr "{0:0.0} МБ · MixMic перезапуститься сам"
+
+msgid "INSTALL"
+msgstr "ВСТАНОВИТИ"
+
+msgid "Downloading… {0}%"
+msgstr "Завантаження… {0} %"
+
+msgid "The archive is checked next"
+msgstr "Потім архів буде перевірено"
+
+msgid "Installing…"
+msgstr "Встановлення…"
+
+msgid "Update failed"
+msgstr "Не вдалося оновити"
+
+msgid "RETRY"
+msgstr "ПОВТОРИТИ"
+
+msgid "Not checked yet"
+msgstr "Ще не перевірено"
+
+msgid "MixMic restarts to switch language."
+msgstr "MixMic перезапуститься, щоб змінити мову."
+
+msgid "Windows ({0})"
+msgstr "Windows ({0})"
+
+msgid "For the virtual cable output"
+msgstr "Для виводу через віртуальний кабель"
+
+msgid "Off: output in 10 ms blocks"
+msgstr "Вимк.: вивід блоками по 10 мс"
+
+msgid "Unstable on this PC: back to normal mode"
+msgstr "Нестабільно на цьому ПК: повернено звичайний режим"
+
+msgid "On: 2.7 ms blocks. If your voice crackles, choose No"
+msgstr "Увімк.: блоки по 2,7 мс. Якщо голос тріщить, виберіть «Ні»"
+
+msgid "Low-latency output"
+msgstr "Вивід із низькою затримкою"
+
+msgid "Windows audio output"
+msgstr "Аудіовихід Windows"
+
+msgid "Bluetooth: about 200 ms of audio delay"
+msgstr "Bluetooth: затримка звуку близько 200 мс"
+
+msgid "No Bluetooth delay"
+msgstr "Без затримки Bluetooth"
+
+msgid "VB-Cable buffer"
+msgstr "Буфер VB-Cable"
+
+msgid "1024 recommended, in the VB-Cable panel"
+msgstr "Рекомендовано 1024, у панелі VB-Cable"
+
+msgid "Already low"
+msgstr "Уже низький"
+
+msgid "{0} samples ({1} ms)"
+msgstr "{0} семплів ({1} мс)"
+
+msgid "Without the filter, “Steam Streaming Microphone” in VRChat gives the lowest latency."
+msgstr "Без фільтра «Steam Streaming Microphone» у VRChat дає найменшу затримку."
+
+msgid "Start MixMic with Windows?"
+msgstr "Запускати MixMic разом із Windows?"
+
+msgid "It will start minimized next to the clock, ready for SteamVR."
+msgstr "Він запускатиметься згорнутим біля годинника, готовим до SteamVR."
+
+msgid "You can change this later in Settings."
+msgstr "Це можна змінити пізніше в налаштуваннях."
+
+msgid "Can't reach GitHub"
+msgstr "Немає зв'язку з GitHub"
+
+msgid "GitHub isn't responding ({0})"
+msgstr "GitHub не відповідає ({0})"
+
+msgid "Unreadable answer from GitHub"
+msgstr "Нечитабельна відповідь від GitHub"
+
+msgid "SHA-256 checksum not found"
+msgstr "Контрольну суму SHA-256 не знайдено"
+
+msgid "Unreadable SHA-256 checksum"
+msgstr "Нечитабельна контрольна сума SHA-256"
+
+msgid "Archive too large"
+msgstr "Архів завеликий"
+
+msgid "Damaged archive: the SHA-256 checksum doesn't match"
+msgstr "Архів пошкоджено: контрольна сума SHA-256 не збігається"
+
+msgid "Archive rejected: invalid path"
+msgstr "Архів відхилено: неприпустимий шлях"
+
+msgid "Archive rejected: MixMic.exe missing"
+msgstr "Архів відхилено: немає MixMic.exe"
+
+msgid "Archive rejected: unexpected version"
+msgstr "Архів відхилено: неочікувана версія"
+
+msgid "Archive rejected: different signature"
+msgstr "Архів відхилено: інший підпис"
+
+msgid "Protected folder: install the new version by hand"
+msgstr "Захищена папка: установіть нову версію вручну"
+
+msgid "SteamVR not running"
+msgstr "SteamVR не запущено"
+
+msgid "SteamVR not found"
+msgstr "SteamVR не знайдено"
+
+msgid "openvr_api.dll not loaded"
+msgstr "openvr_api.dll не завантажено"
+
+msgid "SteamVR not ready ({0})"
+msgstr "SteamVR не готовий ({0})"
+
+msgid "SteamVR connection: error {0}"
+msgstr "Підключення до SteamVR: помилка {0}"
+
+msgid "OpenVR interface missing ({0})"
+msgstr "Немає інтерфейсу OpenVR ({0})"
+
+msgid "panel creation: {0}"
+msgstr "створення панелі: {0}"
+
+msgid "SteamVR connected"
+msgstr "SteamVR підключено"
+
+msgid "MixMic wrist"
+msgstr "MixMic на зап'ясті"
+
+msgid "Lyrics: turn them on in MixMic, Lyrics tab"
+msgstr "Тексти: увімкніть у MixMic, вкладка «Тексти»"
+
+msgid "{0} threads"
+msgstr "Потоків: {0}"
+
+msgid "NO"
+msgstr "НІ"
+
+msgid "YES"
+msgstr "ТАК"
+
+msgid "Music on"
+msgstr "Музика увімк."
+
+msgid "Music off"
+msgstr "Музика вимк."
+
+msgid "Player"
+msgstr "Плеєр"
+
+msgid "General"
+msgstr "Загальні"
+
+msgid "Applied to what you hear through MixMic (Music › Listen)."
+msgstr "Застосовується до того, що ви чуєте через MixMic (Музика › Прослуховування)."
+
+msgid "Click here, or Settings › About."
+msgstr "Натисніть тут або відкрийте Налаштування › Про програму."
+
+msgid "MixMic is running from inside the zip file, in a temporary folder that will be deleted.\n\nFirst extract the MixMic folder to a folder you will keep (for example Documents), then run MixMic.exe from there. Otherwise, starting with Windows and updates won't work.\n\nContinue anyway?"
+msgstr "MixMic запущено просто з zip-архіву, у тимчасовій папці, яку буде видалено.\n\nСпочатку розпакуйте папку MixMic у папку, яку ви збережете (наприклад, «Документи»), і запустіть MixMic.exe звідти. Інакше запуск разом із Windows та оновлення не працюватимуть.\n\nУсе одно продовжити?"
+
+msgid "Voice changer"
+msgstr "Зміна голосу"
+
+msgid "Deeper"
+msgstr "Нижче"
+
+msgid "Higher"
+msgstr "Вище"
+
+msgid "Unrecognizable but natural voice"
+msgstr "Голос не впізнати, але звучить природно"
+
+msgid "On, 23 ms of latency"
+msgstr "Увімк., затримка 23 мс"
+
+msgid "Flat pitch, like a machine"
+msgstr "Рівна висота, як у машини"
+
+msgid "Pitch, in semitones"
+msgstr "Висота, у півтонах"
+
+msgid "Hear myself"
+msgstr "Чути себе"
+
+msgid "Effects"
+msgstr "Ефекти"
+
+msgid "Robot voice"
+msgstr "Голос робота"
+
+msgid "Timbre, in %"
+msgstr "Тембр, у %"
+
+msgid "Use headphones, or it will howl"
+msgstr "Використовуйте навушники, інакше буде свист"
+
+msgid "Moving a slider switches to Manual. Hear myself stops outside this page."
+msgstr "Повзунок вмикає «Вручну». «Чути себе» вимикається поза цією сторінкою."
+
+msgid "Manual"
+msgstr "Вручну"
+
+msgid "Presets"
+msgstr "ÐÑÐµÑÐµÑÐ¸"
+
+msgid "Man"
+msgstr "Ð§Ð¾Ð»Ð¾Ð²ÑÐº"
+
+msgid "Woman"
+msgstr "ÐÑÐ½ÐºÐ°"
+
+msgid "Child"
+msgstr "ÐÐ¸ÑÐ¸Ð½Ð°"
+
+msgid "Giant"
+msgstr "ÐÐµÐ»ÐµÑÐµÐ½Ñ"
+
+msgid "Monster"
+msgstr "ÐÐ¾Ð½ÑÑÑ"
+
+msgid "Elf"
+msgstr "ÐÐ»ÑÑ"
+
+msgid "Robot"
+msgstr "Ð Ð¾Ð±Ð¾Ñ"
+
+msgid "Android"
+msgstr "ÐÐ½Ð´ÑÐ¾ÑÐ´"
+
+msgid "AI voice (experimental)"
+msgstr "ШІ-голос (експеримент)"
+
+msgid "Private model, on this PC only"
+msgstr "Приватна модель, лише на цьому ПК"
+
+msgid "On, {0} ms of extra latency"
+msgstr "Увімк., +{0} мс затримки"
+
+msgid "Waiting for your voice"
+msgstr "Очікування голосу"

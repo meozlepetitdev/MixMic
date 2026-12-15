@@ -1,0 +1,860 @@
+# MixMic: Türkçe. Translated by an AI; corrections are welcome on GitHub.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: tr\n"
+
+msgid "Open MixMic"
+msgstr "MixMic'i aç"
+
+msgid "Send music"
+msgstr "Müziği gönder"
+
+msgid "Listen through MixMic"
+msgstr "MixMic üzerinden dinle"
+
+msgid "Mute the mic"
+msgstr "Mikrofonu sustur"
+
+msgid "Quit"
+msgstr "Çık"
+
+msgid "MixMic keeps running in the background"
+msgstr "MixMic arka planda çalışmaya devam ediyor"
+
+msgid "Click its icon to reopen it; Quit is in its menu."
+msgstr "Yeniden açmak için simgesine tıklayın; Çık seçeneği menüsünde."
+
+msgid "MixMic {0} is available"
+msgstr "MixMic {0} kullanılabilir"
+
+msgid "MixMic {0} is installed"
+msgstr "MixMic {0} yüklendi"
+
+msgid "Your settings are kept."
+msgstr "Ayarlarınız korundu."
+
+msgid "music on"
+msgstr "müzik açık"
+
+msgid "music off"
+msgstr "müzik kapalı"
+
+msgid " · mic muted"
+msgstr " · mikrofon sessiz"
+
+msgid "USB Microphone"
+msgstr "USB mikrofon"
+
+msgid "Speakers"
+msgstr "Hoparlörler"
+
+msgid "Song title"
+msgstr "Şarkı adı"
+
+msgid "Artist"
+msgstr "Sanatçı"
+
+msgid "Graphics card"
+msgstr "Ekran kartı"
+
+msgid "Headphones"
+msgstr "Kulaklık"
+
+msgid "Device not found"
+msgstr "Cihaz bulunamadı"
+
+msgid "Capture took too long to start"
+msgstr "Yakalamanın başlaması çok uzun sürdü"
+
+msgid "Device not found: {0}"
+msgstr "Cihaz bulunamadı: {0}"
+
+msgid "Low-latency output unstable"
+msgstr "Düşük gecikmeli çıkış kararsız"
+
+msgid "Model missing: {0}"
+msgstr "Model eksik: {0}"
+
+msgid "ONNX Runtime missing: Windows 11 24H2 required"
+msgstr "ONNX Runtime eksik: Windows 11 24H2 gerekli"
+
+msgid "ONNX Runtime too old"
+msgstr "ONNX Runtime çok eski"
+
+msgid "Unexpected model"
+msgstr "Beklenmeyen model"
+
+msgid "CPU overloaded: filter paused"
+msgstr "İşlemci aşırı yüklü: filtre duraklatıldı"
+
+msgid "The VB-Cable input is already the mic output: choose another source"
+msgstr "VB-Cable girişi zaten mikrofon çıkışı: başka bir kaynak seçin"
+
+msgid "Capturing an app needs Windows 11: use the VB-Cable input"
+msgstr "Uygulama yakalamak Windows 11 gerektirir: VB-Cable girişini kullanın"
+
+msgid "Mic unavailable: {0}"
+msgstr "Mikrofon kullanılamıyor: {0}"
+
+msgid "Flat"
+msgstr "Düz"
+
+msgid "No correction"
+msgstr "Düzeltme yok"
+
+msgid "Removes sub-bass, cleaner once compressed"
+msgstr "Alt basları keser, sıkıştırılınca daha temiz"
+
+msgid "Bass"
+msgstr "Bas"
+
+msgid "Fuller sound"
+msgstr "Daha dolgun ses"
+
+msgid "Treble"
+msgstr "Tiz"
+
+msgid "More sparkle"
+msgstr "Daha parlak"
+
+msgid "Vocals"
+msgstr "Vokal"
+
+msgid "Brings the song's vocals forward"
+msgstr "Şarkının vokallerini öne çıkarır"
+
+msgid "Electro"
+msgstr "Elektro"
+
+msgid "Strong bass and treble"
+msgstr "Güçlü bas ve tiz"
+
+msgid "Rock"
+msgstr "Rock"
+
+msgid "Punchy guitars and drums"
+msgstr "Vurucu gitar ve davul"
+
+msgid "Soft"
+msgstr "Yumuşak"
+
+msgid "Less harsh, for long listening"
+msgstr "Daha az sert, uzun dinleme için"
+
+msgid "LRCLIB is busy: retrying soon"
+msgstr "LRCLIB yoğun: birazdan yeniden denenecek"
+
+msgid "Can't reach LRCLIB"
+msgstr "LRCLIB'e bağlanılamıyor"
+
+msgid "LRCLIB isn't responding ({0})"
+msgstr "LRCLIB yanıt vermiyor ({0})"
+
+msgid "Windows is not responding"
+msgstr "Windows yanıt vermiyor"
+
+msgid "Virtual cable not found"
+msgstr "Sanal kablo bulunamadı"
+
+msgid "Steam Streaming Microphone not found: use VB-Cable"
+msgstr "Steam Streaming Microphone bulunamadı: VB-Cable kullanın"
+
+msgid "VB-Cable is not installed"
+msgstr "VB-Cable yüklü değil"
+
+msgid "Start {0} to send its sound"
+msgstr "Sesini göndermek için {0} uygulamasını başlatın"
+
+msgid "Others can't hear the music"
+msgstr "Diğerleri müziği duymuyor"
+
+msgid "Waiting for sound"
+msgstr "Ses bekleniyor"
+
+msgid "Music lowered while you speak"
+msgstr "Konuşurken müzik kısılır"
+
+msgid "Music sent with your voice"
+msgstr "Müzik sesinizle birlikte gönderiliyor"
+
+msgid "No"
+msgstr "Hayır"
+
+msgid "Yes"
+msgstr "Evet"
+
+msgid "Music"
+msgstr "Müzik"
+
+msgid "Source"
+msgstr "Kaynak"
+
+msgid "Equalizer"
+msgstr "Ekolayzer"
+
+msgid "Listen"
+msgstr "Dinleme"
+
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgid "Latency"
+msgstr "Gecikme"
+
+msgid "Performance"
+msgstr "Performans"
+
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgid "Lyrics"
+msgstr "Şarkı sözleri"
+
+msgid "About"
+msgstr "Hakkında"
+
+msgid "VB-Cable input"
+msgstr "VB-Cable girişi"
+
+msgid "Route an app to “CABLE Input” in Windows"
+msgstr "Windows'ta bir uygulamayı “CABLE Input”a yönlendirin"
+
+msgid "The app isn't running"
+msgstr "Uygulama çalışmıyor"
+
+msgid "Playing sound"
+msgstr "Ses çalıyor"
+
+msgid "No sound yet"
+msgstr "Henüz ses yok"
+
+msgid " · playing now"
+msgstr " · şu an çalıyor"
+
+msgid "CHANGE"
+msgstr "DEĞİŞTİR"
+
+msgid "Music volume"
+msgstr "Müzik ses düzeyi"
+
+msgid "Lower music when I speak"
+msgstr "Konuşunca müziği kıs"
+
+msgid "Lowering amount"
+msgstr "Kısma miktarı"
+
+msgid "Off"
+msgstr "Kapalı"
+
+msgid "Only the chosen app is captured: not VRChat, not the rest of your PC."
+msgstr "Yalnızca seçilen uygulama yakalanır: ne VRChat ne de bilgisayarın geri kalanı."
+
+msgid "Already used as the mic output"
+msgstr "Zaten mikrofon çıkışı olarak kullanılıyor"
+
+msgid "Route an app to “CABLE Input”"
+msgstr "Bir uygulamayı “CABLE Input”a yönlendirin"
+
+msgid "Good to know"
+msgstr "Bilmekte fayda var"
+
+msgid "An app only appears once it plays sound."
+msgstr "Bir uygulama ancak ses çaldığında görünür."
+
+msgid "A browser counts as one app: all of its tabs are sent."
+msgstr "Tarayıcı tek bir uygulama sayılır: tüm sekmeleri gönderilir."
+
+msgid "VB-Cable: Windows Settings › Sound › Volume mixer, set the app's output to “CABLE Input”."
+msgstr "VB-Cable: Windows Ayarları › Ses › Ses düzeyi karıştırıcısı, uygulamanın çıkışını “CABLE Input” yapın."
+
+msgid "Custom"
+msgstr "Özel"
+
+msgid "Mic"
+msgstr "Mikrofon"
+
+msgid "Applied to the music you send. Your voice is never changed."
+msgstr "Gönderilen müziğe uygulanır. Sesiniz asla değiştirilmez."
+
+msgid "Level compensation: {0} dB"
+msgstr "Seviye telafisi: {0} dB"
+
+msgid "Limiter: {0} dB"
+msgstr "Sınırlayıcı: {0} dB"
+
+msgid "You hear the music exactly as it is sent"
+msgstr "Müziği tam gönderildiği gibi duyarsınız"
+
+msgid "Waiting: start playback"
+msgstr "Bekleniyor: çalmayı başlatın"
+
+msgid "Hear what is sent while you adjust"
+msgstr "Ayar yaparken gönderileni duyun"
+
+msgid "Preview"
+msgstr "Ön dinleme"
+
+msgid "To hear what arrives on VB-Cable"
+msgstr "VB-Cable'a gelenleri duymak için"
+
+msgid "The source app drops to 1% and MixMic plays it instead"
+msgstr "Kaynak uygulama %1'e iner ve onun yerine MixMic çalar"
+
+msgid "Source unavailable"
+msgstr "Kaynak kullanılamıyor"
+
+msgid "The source app isn't running"
+msgstr "Kaynak uygulama çalışmıyor"
+
+msgid "Active"
+msgstr "Etkin"
+
+msgid "Active on {0}"
+msgstr "{0} üzerinde etkin"
+
+msgid "Listen to the source through MixMic"
+msgstr "Kaynağı MixMic üzerinden dinle"
+
+msgid "Listening volume"
+msgstr "Dinleme ses düzeyi"
+
+msgid "Listening equalizer"
+msgstr "Dinleme ekolayzeri"
+
+msgid "{0} · Equalizer tab, Listen"
+msgstr "{0} · Ekolayzer sekmesi, Dinleme"
+
+msgid "Output"
+msgstr "Çıkış"
+
+msgid "Windows default output"
+msgstr "Windows varsayılan çıkışı"
+
+msgid "Same output as the app"
+msgstr "Uygulamayla aynı çıkış"
+
+msgid "Right now: {0}"
+msgstr "Şu an: {0}"
+
+msgid "Automatic"
+msgstr "Otomatik"
+
+msgid "Synced lyrics"
+msgstr "Eşzamanlı şarkı sözleri"
+
+msgid "Turn on the search below. Only the song's title, artist and album are sent to lrclib.net."
+msgstr "Aşağıdan aramayı açın. lrclib.net'e yalnızca şarkı adı, sanatçı ve albüm gönderilir."
+
+msgid "Nothing playing"
+msgstr "Çalan bir şey yok"
+
+msgid "Lyrics follow apps that show their playback in Windows (Spotify, browsers…)."
+msgstr "Sözler, çalmayı Windows'ta gösteren uygulamaları izler (Spotify, tarayıcılar…)."
+
+msgid "Looking for lyrics…"
+msgstr "Sözler aranıyor…"
+
+msgid "No lyrics for this song"
+msgstr "Bu şarkının sözleri yok"
+
+msgid "LRCLIB is a community database: anyone can add lyrics to it."
+msgstr "LRCLIB bir topluluk veritabanıdır: herkes söz ekleyebilir."
+
+msgid "♪  Instrumental"
+msgstr "♪  Enstrümantal"
+
+msgid "Lyrics unavailable"
+msgstr "Sözler kullanılamıyor"
+
+msgid "Look up lyrics online"
+msgstr "Sözleri çevrim içi ara"
+
+msgid "Free lrclib.net database: only the current song is sent"
+msgstr "Özgür lrclib.net veritabanı: yalnızca çalan şarkı gönderilir"
+
+msgid "Singer's voice removed, in the mic and in your ears"
+msgstr "Şarkıcının sesi kaldırıldı, mikrofonda da kulağınızda da"
+
+msgid "Removes the singer's voice so you can sing over it"
+msgstr "Üstüne şarkı söyleyebilmeniz için şarkıcının sesini kaldırır"
+
+msgid "Wrist player"
+msgstr "Bilek oynatıcısı"
+
+msgid "In VR, look at your wrist; tap with your other hand"
+msgstr "VR'da bileğinize bakın; diğer elinizle dokunun"
+
+msgid "Left"
+msgstr "Sol"
+
+msgid "Right"
+msgstr "Sağ"
+
+msgid "Not synced"
+msgstr "Eşzamanlı değil"
+
+msgid "Steam Link mic"
+msgstr "Steam Link mikrofonu"
+
+msgid "Unplugged"
+msgstr "Bağlı değil"
+
+msgid "Requires the virtual cable output"
+msgstr "Sanal kablo çıkışı gerekir"
+
+msgid "Requires VB-Cable for the Steam Link mic"
+msgstr "Steam Link mikrofonu için VB-Cable gerekir"
+
+msgid "Fans, keyboard and background noise"
+msgstr "Fanlar, klavye ve arka plan gürültüsü"
+
+msgid "Starting"
+msgstr "Başlatılıyor"
+
+msgid "On, 21 ms of latency"
+msgstr "Açık, 21 ms gecikme"
+
+msgid "Noise suppression"
+msgstr "Gürültü bastırma"
+
+msgid "Steam Link mic (Quest)"
+msgstr "Steam Link mikrofonu (Quest)"
+
+msgid "Your voice arrives through Steam Link"
+msgstr "Sesiniz Steam Link üzerinden geliyor"
+
+msgid "No sound from Steam Link"
+msgstr "Steam Link'ten ses gelmiyor"
+
+msgid "Chosen mic"
+msgstr "Seçilen mikrofon"
+
+msgid "Input device"
+msgstr "Giriş cihazı"
+
+msgid "Microphone volume"
+msgstr "Mikrofon ses düzeyi"
+
+msgid "Virtual cable output"
+msgstr "Sanal kablo çıkışı"
+
+msgid "In VRChat, choose “CABLE Output”"
+msgstr "VRChat'te “CABLE Output” seçin"
+
+msgid "To filter the Steam Link mic"
+msgstr "Steam Link mikrofonunu filtrelemek için"
+
+msgid "Voice path"
+msgstr "Sesin yolu"
+
+msgid "Added latency: {0} ms"
+msgstr "Eklenen gecikme: {0} ms"
+
+msgid "No added latency"
+msgstr "Ek gecikme yok"
+
+msgid "Input"
+msgstr "Giriş"
+
+msgid "Noise removed"
+msgstr "Gürültü giderildi"
+
+msgid "No filter"
+msgstr "Filtre yok"
+
+msgid "Voice and music"
+msgstr "Ses ve müzik"
+
+msgid "Voice"
+msgstr "Ses"
+
+msgid ", low latency"
+msgstr ", düşük gecikme"
+
+msgid "VRChat mic"
+msgstr "VRChat mikrofonu"
+
+msgid "CPU"
+msgstr "İşlemci"
+
+msgid "Per thread"
+msgstr "İş parçacığı başına"
+
+msgid "Memory"
+msgstr "Bellek"
+
+msgid "{0} / {1} GB"
+msgstr "{0} / {1} GB"
+
+msgid "Encode"
+msgstr "Kodlama"
+
+msgid "Decode"
+msgstr "Kod çözme"
+
+msgid "Copy"
+msgstr "Kopyalama"
+
+msgid "{0}% power"
+msgstr "%{0} güç"
+
+msgid "App"
+msgstr "Uygulama"
+
+msgid "Closed"
+msgstr "Kapalı"
+
+msgid "{0} GB"
+msgstr "{0} GB"
+
+msgid "{0} MB"
+msgstr "{0} MB"
+
+msgid "First reading"
+msgstr "İlk ölçüm"
+
+msgid "Start with Windows"
+msgstr "Windows ile başlat"
+
+msgid "Starts minimized in the notification area"
+msgstr "Bildirim alanında simge durumunda başlar"
+
+msgid "Close to the notification area"
+msgstr "Bildirim alanına kapat"
+
+msgid "Close keeps MixMic running; quit from its icon"
+msgstr "Kapat, MixMic'i açık tutar; simgesinden çıkın"
+
+msgid "Close quits MixMic"
+msgstr "Kapat, MixMic'ten çıkar"
+
+msgid "Launch with SteamVR"
+msgstr "SteamVR ile başlat"
+
+msgid "Opens and closes with SteamVR"
+msgstr "SteamVR ile açılır ve kapanır"
+
+msgid "Available when SteamVR is running"
+msgstr "SteamVR çalışırken kullanılabilir"
+
+msgid "Turn it off in VRChat, or the music gets filtered"
+msgstr "VRChat'te kapatın, yoksa müzik filtrelenir"
+
+msgid "The music won't be filtered"
+msgstr "Müzik filtrelenmeyecek"
+
+msgid "On"
+msgstr "Açık"
+
+msgid "Choose it once in VRChat"
+msgstr "VRChat'te bir kez seçin"
+
+msgid "Language"
+msgstr "Dil"
+
+msgid "Version {0}"
+msgstr "Sürüm {0}"
+
+msgid "Same as Windows"
+msgstr "Windows ile aynı"
+
+msgid "Chosen manually"
+msgstr "Elle seçildi"
+
+msgid "Updates"
+msgstr "Güncellemeler"
+
+msgid "Check automatically"
+msgstr "Otomatik denetle"
+
+msgid "Once a day on GitHub; nothing installs without your OK"
+msgstr "Günde bir kez GitHub'da; onayınız olmadan hiçbir şey yüklenmez"
+
+msgid "Project"
+msgstr "Proje"
+
+msgid "Source code, releases and help"
+msgstr "Kaynak kod, sürümler ve yardım"
+
+msgid "OPEN"
+msgstr "AÇ"
+
+msgid "Lyrics: LRCLIB  ·  Noise suppression: FastEnhancer  ·  MIT License"
+msgstr "Sözler: LRCLIB  ·  Gürültü bastırma: FastEnhancer  ·  MIT Lisansı"
+
+msgid "MixMic is not affiliated with Valve, VRChat or Spotify."
+msgstr "MixMic'in Valve, VRChat veya Spotify ile bir bağlantısı yoktur."
+
+msgid "Translations were made by an AI: corrections are welcome on GitHub."
+msgstr "Çeviriler bir yapay zekâ tarafından yapıldı: düzeltmeler GitHub'da memnuniyetle karşılanır."
+
+msgid "Installed version: {0}"
+msgstr "Yüklü sürüm: {0}"
+
+msgid "Looking for a new version…"
+msgstr "Yeni sürüm aranıyor…"
+
+msgid "MixMic is up to date"
+msgstr "MixMic güncel"
+
+msgid "CHECK"
+msgstr "DENETLE"
+
+msgid "Version {0} available"
+msgstr "Sürüm {0} kullanılabilir"
+
+msgid "{0:0.0} MB · MixMic will restart by itself"
+msgstr "{0:0.0} MB · MixMic kendiliğinden yeniden başlar"
+
+msgid "INSTALL"
+msgstr "YÜKLE"
+
+msgid "Downloading… {0}%"
+msgstr "İndiriliyor… %{0}"
+
+msgid "The archive is checked next"
+msgstr "Ardından arşiv denetlenir"
+
+msgid "Installing…"
+msgstr "Yükleniyor…"
+
+msgid "Update failed"
+msgstr "Güncelleme başarısız"
+
+msgid "RETRY"
+msgstr "YENİDEN DENE"
+
+msgid "Not checked yet"
+msgstr "Henüz denetlenmedi"
+
+msgid "MixMic restarts to switch language."
+msgstr "MixMic dili değiştirmek için yeniden başlar."
+
+msgid "Windows ({0})"
+msgstr "Windows ({0})"
+
+msgid "For the virtual cable output"
+msgstr "Sanal kablo çıkışı için"
+
+msgid "Off: output in 10 ms blocks"
+msgstr "Kapalı: 10 ms'lik bloklarla çıkış"
+
+msgid "Unstable on this PC: back to normal mode"
+msgstr "Bu bilgisayarda kararsız: normal moda dönüldü"
+
+msgid "On: 2.7 ms blocks. If your voice crackles, choose No"
+msgstr "Açık: 2,7 ms'lik bloklar. Sesiniz cızırdarsa Hayır'ı seçin"
+
+msgid "Low-latency output"
+msgstr "Düşük gecikmeli çıkış"
+
+msgid "Windows audio output"
+msgstr "Windows ses çıkışı"
+
+msgid "Bluetooth: about 200 ms of audio delay"
+msgstr "Bluetooth: yaklaşık 200 ms ses gecikmesi"
+
+msgid "No Bluetooth delay"
+msgstr "Bluetooth gecikmesi yok"
+
+msgid "VB-Cable buffer"
+msgstr "VB-Cable arabelleği"
+
+msgid "1024 recommended, in the VB-Cable panel"
+msgstr "1024 önerilir, VB-Cable panelinde"
+
+msgid "Already low"
+msgstr "Zaten düşük"
+
+msgid "{0} samples ({1} ms)"
+msgstr "{0} örnek ({1} ms)"
+
+msgid "Without the filter, “Steam Streaming Microphone” in VRChat gives the lowest latency."
+msgstr "Filtre olmadan VRChat'te “Steam Streaming Microphone” en düşük gecikmeyi verir."
+
+msgid "Start MixMic with Windows?"
+msgstr "MixMic Windows ile başlasın mı?"
+
+msgid "It will start minimized next to the clock, ready for SteamVR."
+msgstr "Saatin yanında simge durumunda, SteamVR'a hazır başlar."
+
+msgid "You can change this later in Settings."
+msgstr "Bunu daha sonra Ayarlar'dan değiştirebilirsiniz."
+
+msgid "Can't reach GitHub"
+msgstr "GitHub'a bağlanılamıyor"
+
+msgid "GitHub isn't responding ({0})"
+msgstr "GitHub yanıt vermiyor ({0})"
+
+msgid "Unreadable answer from GitHub"
+msgstr "GitHub'dan okunamayan yanıt"
+
+msgid "SHA-256 checksum not found"
+msgstr "SHA-256 sağlama toplamı bulunamadı"
+
+msgid "Unreadable SHA-256 checksum"
+msgstr "SHA-256 sağlama toplamı okunamıyor"
+
+msgid "Archive too large"
+msgstr "Arşiv çok büyük"
+
+msgid "Damaged archive: the SHA-256 checksum doesn't match"
+msgstr "Bozuk arşiv: SHA-256 sağlama toplamı uyuşmuyor"
+
+msgid "Archive rejected: invalid path"
+msgstr "Arşiv reddedildi: geçersiz yol"
+
+msgid "Archive rejected: MixMic.exe missing"
+msgstr "Arşiv reddedildi: MixMic.exe eksik"
+
+msgid "Archive rejected: unexpected version"
+msgstr "Arşiv reddedildi: beklenmeyen sürüm"
+
+msgid "Archive rejected: different signature"
+msgstr "Arşiv reddedildi: farklı imza"
+
+msgid "Protected folder: install the new version by hand"
+msgstr "Korumalı klasör: yeni sürümü elle yükleyin"
+
+msgid "SteamVR not running"
+msgstr "SteamVR çalışmıyor"
+
+msgid "SteamVR not found"
+msgstr "SteamVR bulunamadı"
+
+msgid "openvr_api.dll not loaded"
+msgstr "openvr_api.dll yüklenmedi"
+
+msgid "SteamVR not ready ({0})"
+msgstr "SteamVR hazır değil ({0})"
+
+msgid "SteamVR connection: error {0}"
+msgstr "SteamVR bağlantısı: hata {0}"
+
+msgid "OpenVR interface missing ({0})"
+msgstr "OpenVR arayüzü eksik ({0})"
+
+msgid "panel creation: {0}"
+msgstr "panel oluşturma: {0}"
+
+msgid "SteamVR connected"
+msgstr "SteamVR bağlı"
+
+msgid "MixMic wrist"
+msgstr "MixMic bilekte"
+
+msgid "Lyrics: turn them on in MixMic, Lyrics tab"
+msgstr "Sözler: MixMic'te Şarkı sözleri sekmesinden açın"
+
+msgid "{0} threads"
+msgstr "{0} iş parçacığı"
+
+msgid "NO"
+msgstr "HAYIR"
+
+msgid "YES"
+msgstr "EVET"
+
+msgid "Music on"
+msgstr "Müzik açık"
+
+msgid "Music off"
+msgstr "Müzik kapalı"
+
+msgid "Player"
+msgstr "Oynatıcı"
+
+msgid "General"
+msgstr "Genel"
+
+msgid "Applied to what you hear through MixMic (Music › Listen)."
+msgstr "MixMic üzerinden duyduğunuza uygulanır (Müzik › Dinleme)."
+
+msgid "Click here, or Settings › About."
+msgstr "Buraya tıklayın veya Ayarlar › Hakkında'yı açın."
+
+msgid "MixMic is running from inside the zip file, in a temporary folder that will be deleted.\n\nFirst extract the MixMic folder to a folder you will keep (for example Documents), then run MixMic.exe from there. Otherwise, starting with Windows and updates won't work.\n\nContinue anyway?"
+msgstr "MixMic, zip dosyasının içinden, silinecek geçici bir klasörde çalışıyor.\n\nÖnce MixMic klasörünü saklayacağınız bir klasöre (örneğin Belgeler) çıkarın, ardından MixMic.exe'yi oradan çalıştırın. Aksi halde Windows ile başlatma ve güncellemeler çalışmaz.\n\nYine de devam edilsin mi?"
+
+msgid "Voice changer"
+msgstr "Ses değiştirici"
+
+msgid "Deeper"
+msgstr "Daha kalın"
+
+msgid "Higher"
+msgstr "Daha ince"
+
+msgid "Unrecognizable but natural voice"
+msgstr "Tanınmaz ama doğal bir ses"
+
+msgid "On, 23 ms of latency"
+msgstr "Açık, 23 ms gecikme"
+
+msgid "Flat pitch, like a machine"
+msgstr "Sabit perde, bir makine gibi"
+
+msgid "Pitch, in semitones"
+msgstr "Perde, yarım ses"
+
+msgid "Hear myself"
+msgstr "Kendimi duy"
+
+msgid "Effects"
+msgstr "Efektler"
+
+msgid "Robot voice"
+msgstr "Robot sesi"
+
+msgid "Timbre, in %"
+msgstr "Tını, % olarak"
+
+msgid "Use headphones, or it will howl"
+msgstr "Kulaklık kullanın, yoksa geri besleme olur"
+
+msgid "Moving a slider switches to Manual. Hear myself stops outside this page."
+msgstr "Bir kaydırıcı Manuel ayara geçirir. Kendimi duy bu sayfanın dışında durur."
+
+msgid "Manual"
+msgstr "Manuel"
+
+msgid "Presets"
+msgstr "HazÄ±r ayarlar"
+
+msgid "Man"
+msgstr "Erkek"
+
+msgid "Woman"
+msgstr "KadÄ±n"
+
+msgid "Child"
+msgstr "Ãocuk"
+
+msgid "Giant"
+msgstr "Dev"
+
+msgid "Monster"
+msgstr "Canavar"
+
+msgid "Elf"
+msgstr "Elf"
+
+msgid "Robot"
+msgstr "Robot"
+
+msgid "Android"
+msgstr "Android"
+
+msgid "AI voice (experimental)"
+msgstr "Yapay zekâ sesi (deneysel)"
+
+msgid "Private model, on this PC only"
+msgstr "Özel model, yalnızca bu bilgisayarda"
+
+msgid "On, {0} ms of extra latency"
+msgstr "Açık, {0} ms ek gecikme"
+
+msgid "Waiting for your voice"
+msgstr "Sesiniz bekleniyor"

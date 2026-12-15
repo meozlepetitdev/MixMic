@@ -1,0 +1,524 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Threading;
+
+namespace MixMic;
+
+internal class Updater
+{
+	[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+	private struct FileInfoW
+	{
+		public int Size;
+
+		public string Path;
+
+		public IntPtr Handle;
+
+		public IntPtr Subject;
+	}
+
+	private struct TrustData
+	{
+		public int Size;
+
+		public IntPtr Policy;
+
+		public IntPtr SipData;
+
+		public int UiChoice;
+
+		public int Revocation;
+
+		public int Choice;
+
+		public IntPtr File;
+
+		public int Action;
+
+		public IntPtr State;
+
+		public IntPtr Url;
+
+		public int Flags;
+
+		public int Context;
+	}
+
+	public const int Idle = 0;
+
+	public const int Checking = 1;
+
+	public const int UpToDate = 2;
+
+	public const int Available = 3;
+
+	public const int Downloading = 4;
+
+	public const int Ready = 5;
+
+	public const int Failed = 6;
+
+	public static string Api = "https://api.github.com/repos/meozlepetitdev/MixMic/releases/latest";
+
+	public static string Allowed = "https://github.com/meozlepetitdev/MixMic/releases/download/";
+
+	public static string ExeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+
+	public volatile int State;
+
+	public volatile string Latest = "";
+
+	public volatile string Error = "";
+
+	public volatile string Page = "https://github.com/meozlepetitdev/MixMic/releases";
+
+	public volatile float Progress;
+
+	public long Size;
+
+	private string zipUrl;
+
+	private string hashUrl;
+
+	private string staged;
+
+	private readonly object busy = new object();
+
+	private bool working;
+
+	public static Version Current => Parse(Net.Version);
+
+	public static Version Parse(string tag)
+	{
+		string text = (tag ?? "").Trim().TrimStart('v', 'V');
+		int num = text.IndexOfAny(new char[2] { '-', '+' });
+		if (num > 0)
+		{
+			text = text.Substring(0, num);
+		}
+		if (!Version.TryParse(text, out var result))
+		{
+			return null;
+		}
+		return new Version(result.Major, result.Minor, Math.Max(0, result.Build));
+	}
+
+	private bool Begin()
+	{
+		lock (busy)
+		{
+			if (working)
+			{
+				return false;
+			}
+			working = true;
+			return true;
+		}
+	}
+
+	private void End()
+	{
+		lock (busy)
+		{
+			working = false;
+		}
+	}
+
+	private void Run(ThreadStart job)
+	{
+		Thread thread = new Thread(() =>
+		{
+			try
+			{
+				job();
+			}
+			finally
+			{
+				End();
+			}
+		});
+		thread.IsBackground = true;
+		thread.Name = "Mise à jour";
+		thread.Start();
+	}
+
+	public void CheckDaily()
+	{
+		if (Settings.Updates && State != 3 && State != 4 && State != 5 && (!DateTime.TryParse(Settings.LastUpdateCheck, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var result) || !((DateTime.UtcNow - result).TotalHours < 20.0)))
+		{
+			Check();
+		}
+	}
+
+	public void Check()
+	{
+		if (!Begin())
+		{
+			return;
+		}
+		State = 1;
+		Error = "";
+		Run(() =>
+		{
+			try
+			{
+				State = (Look() ? 3 : 2);
+				Settings.LastUpdateCheck = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+			}
+			catch (Exception ex)
+			{
+				Error = ex.Message;
+				State = 6;
+			}
+		});
+	}
+
+	private bool Look()
+	{
+		string text = Net.Get(Api, "application/vnd.github+json", out var status, out var _);
+		switch (status)
+		{
+		case 404:
+			return false;
+		case 200:
+			if (text != null)
+			{
+				object obj;
+				try
+				{
+					obj = Net.Json(text);
+				}
+				catch (ArgumentException)
+				{
+					throw new Exception(L.T("Réponse de GitHub illisible", "Unreadable answer from GitHub"));
+				}
+				catch (InvalidOperationException)
+				{
+					throw new Exception(L.T("Réponse de GitHub illisible", "Unreadable answer from GitHub"));
+				}
+				Version version = Parse(Net.Str(obj, "tag_name"));
+				Version current = Current;
+				string text2 = Net.Str(obj, "html_url");
+				if (text2 != null && text2.StartsWith("https://github.com/meozlepetitdev/MixMic/"))
+				{
+					Page = text2;
+				}
+				if (version == null || current == null || version <= current)
+				{
+					return false;
+				}
+				string text3 = version.ToString(3);
+				string text4 = "MixMic-" + text3 + ".zip";
+				IDictionary<string, object> dictionary = obj as IDictionary<string, object>;
+				zipUrl = (hashUrl = null);
+				if (dictionary != null && dictionary.TryGetValue("assets", out var value) && value is object[])
+				{
+					object[] array = (object[])value;
+					foreach (object o in array)
+					{
+						string text5 = Net.Str(o, "name");
+						string text6 = Net.Str(o, "browser_download_url");
+						if (text6 != null && text6.StartsWith(Allowed, StringComparison.Ordinal))
+						{
+							if (text5 == text4)
+							{
+								zipUrl = text6;
+								Size = (long)Net.Num(o, "size");
+							}
+							else if (text5 == text4 + ".sha256")
+							{
+								hashUrl = text6;
+							}
+						}
+					}
+				}
+				if (zipUrl == null || hashUrl == null)
+				{
+					return false;
+				}
+				Latest = text3;
+				return true;
+			}
+			goto default;
+		default:
+			throw new Exception((status == 0) ? L.T("Pas de connexion à GitHub", "Can't reach GitHub") : L.F("GitHub ne répond pas ({0})", "GitHub isn't responding ({0})", status));
+		}
+	}
+
+	public void Download()
+	{
+		if (State != 3 || !Begin())
+		{
+			return;
+		}
+		State = 4;
+		Progress = 0f;
+		Error = "";
+		Run(() =>
+		{
+			try
+			{
+				staged = Fetch();
+				State = 5;
+			}
+			catch (Exception ex)
+			{
+				Error = ex.Message;
+				State = 6;
+			}
+		});
+	}
+
+	private string Fetch()
+	{
+		string text = Path.Combine(Path.GetTempPath(), "MixMic-update");
+		if (Directory.Exists(text))
+		{
+			Directory.Delete(text, recursive: true);
+		}
+		Directory.CreateDirectory(text);
+		string text2 = Path.Combine(text, "MixMic-" + Latest + ".zip");
+		string text3 = Net.Get(hashUrl, null, out var status, out var _);
+		if (status != 200 || text3 == null)
+		{
+			throw new Exception(L.T("Empreinte SHA-256 introuvable", "SHA-256 checksum not found"));
+		}
+		string text4 = text3.Trim().Split(' ', '\t')[0].ToLowerInvariant();
+		if (text4.Length != 64)
+		{
+			throw new Exception(L.T("Empreinte SHA-256 illisible", "Unreadable SHA-256 checksum"));
+		}
+		HttpWebRequest httpWebRequest = Net.Open(zipUrl, 30000);
+		using (HttpWebResponse httpWebResponse = (HttpWebResponse)httpWebRequest.GetResponse())
+		{
+			using Stream stream = httpWebResponse.GetResponseStream();
+			using FileStream fileStream = File.Create(text2);
+			long num = ((httpWebResponse.ContentLength > 0) ? httpWebResponse.ContentLength : Size);
+			long num2 = 0L;
+			byte[] array = new byte[65536];
+			int num3;
+			while ((num3 = stream.Read(array, 0, array.Length)) > 0)
+			{
+				num2 += num3;
+				if (num2 > 67108864)
+				{
+					throw new Exception(L.T("Archive trop grande", "Archive too large"));
+				}
+				fileStream.Write(array, 0, num3);
+				if (num > 0)
+				{
+					Progress = (float)Math.Min(1.0, (double)num2 / (double)num);
+				}
+			}
+		}
+		string text5;
+		using (FileStream inputStream = File.OpenRead(text2))
+		{
+			using SHA256 sHA = SHA256.Create();
+			text5 = BitConverter.ToString(sHA.ComputeHash(inputStream)).Replace("-", "").ToLowerInvariant();
+		}
+		if (text5 != text4)
+		{
+			throw new Exception(L.T("Archive abîmée : l'empreinte SHA-256 ne correspond pas", "Damaged archive: the SHA-256 checksum doesn't match"));
+		}
+		string text6 = Path.Combine(text, "files");
+		Directory.CreateDirectory(text6);
+		string value = Path.GetFullPath(text6) + Path.DirectorySeparatorChar;
+		using (ZipArchive zipArchive = ZipFile.OpenRead(text2))
+		{
+			foreach (ZipArchiveEntry entry in zipArchive.Entries)
+			{
+				if (entry.FullName.StartsWith("MixMic/", StringComparison.Ordinal) && !entry.FullName.EndsWith("/"))
+				{
+					string fullPath = Path.GetFullPath(Path.Combine(text6, entry.FullName.Substring(7).Replace('/', Path.DirectorySeparatorChar)));
+					if (!fullPath.StartsWith(value, StringComparison.OrdinalIgnoreCase))
+					{
+						throw new Exception(L.T("Archive refusée : chemin invalide", "Archive rejected: invalid path"));
+					}
+					Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
+					entry.ExtractToFile(fullPath, overwrite: true);
+				}
+			}
+		}
+		string text7 = Path.Combine(text6, "MixMic.exe");
+		if (!File.Exists(text7))
+		{
+			throw new Exception(L.T("Archive refusée : MixMic.exe absent", "Archive rejected: MixMic.exe missing"));
+		}
+		FileVersionInfo versionInfo = FileVersionInfo.GetVersionInfo(text7);
+		if (versionInfo.FileDescription != "MixMic" || Parse(versionInfo.ProductVersion) == null || Parse(versionInfo.ProductVersion).ToString(3) != Latest)
+		{
+			throw new Exception(L.T("Archive refusée : version inattendue", "Archive rejected: unexpected version"));
+		}
+		string text8 = Signer(Path.Combine(ExeDir, "MixMic.exe"));
+		if (text8 != null && Signer(text7) != text8)
+		{
+			throw new Exception(L.T("Archive refusée : signature différente", "Archive rejected: different signature"));
+		}
+		return text6;
+	}
+
+	public string Apply()
+	{
+		if (State != 5 || staged == null)
+		{
+			throw new InvalidOperationException();
+		}
+		List<string> list = new List<string>();
+		List<string> list2 = new List<string>();
+		try
+		{
+			string[] files = Directory.GetFiles(staged, "*", SearchOption.AllDirectories);
+			foreach (string text in files)
+			{
+				string path = text.Substring(staged.Length + 1);
+				string text2 = Path.Combine(ExeDir, path);
+				Directory.CreateDirectory(Path.GetDirectoryName(text2));
+				if (File.Exists(text2))
+				{
+					if (Same(text, text2))
+					{
+						continue;
+					}
+					string text3 = text2 + ".old";
+					if (File.Exists(text3))
+					{
+						File.Delete(text3);
+					}
+					File.Move(text2, text3);
+					list.Add(text2);
+				}
+				File.Copy(text, text2);
+				list2.Add(text2);
+			}
+		}
+		catch (Exception ex)
+		{
+			foreach (string item in list2)
+			{
+				try
+				{
+					File.Delete(item);
+				}
+				catch (IOException)
+				{
+				}
+				catch (UnauthorizedAccessException)
+				{
+				}
+			}
+			foreach (string item2 in list)
+			{
+				try
+				{
+					File.Move(item2 + ".old", item2);
+				}
+				catch (IOException)
+				{
+				}
+				catch (UnauthorizedAccessException)
+				{
+				}
+			}
+			State = 6;
+			Error = ((ex is UnauthorizedAccessException) ? L.T("Dossier protégé : installez la nouvelle version à la main", "Protected folder: install the new version by hand") : ex.Message);
+			throw;
+		}
+		return Path.Combine(ExeDir, "MixMic.exe");
+	}
+
+	private static bool Same(string a, string b)
+	{
+		FileInfo fileInfo = new FileInfo(a);
+		FileInfo fileInfo2 = new FileInfo(b);
+		if (fileInfo.Length != fileInfo2.Length)
+		{
+			return false;
+		}
+		using SHA256 sHA = SHA256.Create();
+		using FileStream inputStream = File.OpenRead(a);
+		using FileStream inputStream2 = new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+		return Convert.ToBase64String(sHA.ComputeHash(inputStream)) == Convert.ToBase64String(sHA.ComputeHash(inputStream2));
+	}
+
+	public static void Clean()
+	{
+		try
+		{
+			string[] files = Directory.GetFiles(ExeDir, "*.old", SearchOption.AllDirectories);
+			foreach (string path in files)
+			{
+				try
+				{
+					File.Delete(path);
+				}
+				catch (IOException)
+				{
+				}
+				catch (UnauthorizedAccessException)
+				{
+				}
+			}
+		}
+		catch (IOException)
+		{
+		}
+		catch (UnauthorizedAccessException)
+		{
+		}
+	}
+
+	[DllImport("wintrust.dll", CharSet = CharSet.Unicode)]
+	private static extern int WinVerifyTrust(IntPtr hwnd, ref Guid action, ref TrustData data);
+
+	public static string Signer(string path)
+	{
+		FileInfoW structure = new FileInfoW
+		{
+			Size = Marshal.SizeOf(typeof(FileInfoW)),
+			Path = path
+		};
+		IntPtr intPtr = Marshal.AllocHGlobal(structure.Size);
+		try
+		{
+			Marshal.StructureToPtr(structure, intPtr, fDeleteOld: false);
+			TrustData data = new TrustData
+			{
+				Size = Marshal.SizeOf(typeof(TrustData)),
+				UiChoice = 2,
+				Revocation = 0,
+				Choice = 1,
+				File = intPtr,
+				Action = 1
+			};
+			Guid action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+			int num = WinVerifyTrust(new IntPtr(-1), ref action, ref data);
+			data.Action = 2;
+			WinVerifyTrust(new IntPtr(-1), ref action, ref data);
+			if (num != 0)
+			{
+				return null;
+			}
+			return new X509Certificate2(X509Certificate.CreateFromSignedFile(path)).Subject;
+		}
+		catch (CryptographicException)
+		{
+			return null;
+		}
+		finally
+		{
+			Marshal.DestroyStructure(intPtr, typeof(FileInfoW));
+			Marshal.FreeHGlobal(intPtr);
+		}
+	}
+}
