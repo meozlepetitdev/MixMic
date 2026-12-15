@@ -38,7 +38,9 @@ if (-not (Test-Path $compiler)) {
     if ($actualHash -ne $expectedHash) {
         throw "The downloaded compiler package checksum did not match the pinned value."
     }
-    Expand-Archive -LiteralPath $package -DestinationPath (Join-Path $compilerRoot 'package') -Force
+    # Expand-Archive only accepts .zip extensions, while NuGet packages use .nupkg.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($package, (Join-Path $compilerRoot 'package'))
 }
 
 $winMetadata = Join-Path $env:windir 'System32\WinMetadata'
