@@ -110,45 +110,25 @@ internal class Panel : IDisposable
 
 	private const int EqRight = 1191;
 
-	internal static readonly Color Page = Hex("0a0f14");
-
-	internal static readonly Color SideBg = Hex("22272b");
-
-	internal static readonly Color Button = Hex("23262e");
-
-	internal static readonly Color Hot = Hex("3d4450");
-
-	internal static readonly Color Text = Hex("dee2e5");
-
-	internal static readonly Color White = Color.White;
-
-	internal static readonly Color Dim = Hex("8b929a");
-
-	internal static readonly Color SideText = Hex("c8c8c8");
-
-	internal static readonly Color BlueA = Hex("3a9aed");
-
-	internal static readonly Color BlueB = Hex("245fcf");
-
-	internal static readonly Color Glow = Hex("88ccf1");
-
-	internal static readonly Color Green = Hex("2ead8c");
-
-	internal static readonly Color Warn = Hex("d8b93a");
-
-	internal static readonly Color Group = Hex("1f242c");
-
-	internal static readonly Color GroupHot = Hex("222b37");
-
-	internal static readonly Color Thumb = Hex("343945");
-
-	internal static readonly Color ThumbHot = Hex("4a5362");
-
-	internal static readonly Color Sub = Hex("15191f");
-
-	internal static readonly Color Rule = Hex("171b21");
-
-	internal static readonly Color Track = Hex("2f3540");
+	internal static Color Page => ExpressiveTheme.Current.Background;
+	internal static Color SideBg => ExpressiveTheme.Current.Surface;
+	internal static Color Button => ExpressiveTheme.Current.Container;
+	internal static Color Hot => ExpressiveTheme.Current.Hover;
+	internal static Color Text => ExpressiveTheme.Current.Text;
+	internal static Color White => Color.White;
+	internal static Color Dim => ExpressiveTheme.Current.Muted;
+	internal static Color SideText => ExpressiveTheme.Current.Muted;
+	internal static Color Accent => ExpressiveTheme.Current.Accent;
+	internal static Color AccentDark => Mix(ExpressiveTheme.Current.Container, ExpressiveTheme.Current.Accent, 0.35f);
+	internal static Color Green => ExpressiveTheme.Current.Accent;
+	internal static Color Warn => ExpressiveTheme.Current.Warning;
+	internal static Color Group => ExpressiveTheme.Current.Surface;
+	internal static Color GroupHot => ExpressiveTheme.Current.Hover;
+	internal static Color Thumb => ExpressiveTheme.Current.Container;
+	internal static Color ThumbHot => ExpressiveTheme.Current.Hover;
+	internal static Color Sub => ExpressiveTheme.Current.Surface;
+	internal static Color Rule => ExpressiveTheme.Current.Outline;
+	internal static Color Track => ExpressiveTheme.Current.Hover;
 
 	private readonly Engine engine;
 
@@ -158,7 +138,7 @@ internal class Panel : IDisposable
 
 	private readonly Perf perf;
 
-	private readonly Dictionary<string, float> anim = new Dictionary<string, float>();
+	private readonly Dictionary<string, (float From, float To, long At)> anim = new Dictionary<string, (float, float, long)>();
 
 	private readonly List<Rectangle> dirty = new List<Rectangle>();
 
@@ -196,19 +176,13 @@ internal class Panel : IDisposable
 
 	public bool RoundCorners;
 
-	public bool PreviewWanted;
-
 	public bool OutputBluetooth;
 
 	public bool StartWithWindows;
 
 	public Action<bool> SetStartup;
 
-	public int EqTarget;
-
 	private int srcPage;
-
-	private int outPage;
 
 	public string OutputName = "";
 
@@ -246,10 +220,10 @@ internal class Panel : IDisposable
 
 	private static readonly int[][] Groups = new int[5][]
 	{
-		new int[3] { 0, 1, 3 },
+		new int[2] { 0, 1 },
 		new int[1] { 8 },
 		new int[1] { 2 },
-		new int[3] { 4, 10, 5 },
+		new int[2] { 4, 5 },
 		new int[3] { 7, 6, 9 }
 	};
 
@@ -257,17 +231,9 @@ internal class Panel : IDisposable
 
 	private static readonly Rectangle LyricsBox = new Rectangle(355, 96, 856, 384);
 
-	private static readonly int[][] Voices = new int[8][]
-	{
-		new int[3] { -5, -14, 0 },
-		new int[3] { 5, 15, 0 },
-		new int[3] { 7, 25, 0 },
-		new int[3] { -10, -25, 0 },
-		new int[3] { -12, -30, 0 },
-		new int[3] { 12, 20, 0 },
-		new int[3] { 0, 0, 1 },
-		new int[3] { 3, 10, 1 }
-	};
+	private LyricsSet plainLyrics;
+
+	private int plainOffset;
 
 	private static readonly string Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
 
@@ -275,7 +241,15 @@ internal class Panel : IDisposable
 
 	public Action<string> SetLanguage;
 
+	public Action<int> CalibrateWrist;
+
 	private bool langPicker;
+
+	private bool appearance;
+
+	private bool wristSettings;
+
+	private bool leftPlacement = true;
 
 	public bool AskStartup;
 
@@ -344,53 +318,23 @@ internal class Panel : IDisposable
 				}, 
 				_ => faces = new string[4]
 				{
-					Pick("Segoe UI Variable Text Semiligh", "Segoe UI Semilight"),
+					Pick("Segoe UI Variable Text Light", "Segoe UI Semilight"),
 					Pick("Segoe UI Variable Text", "Segoe UI"),
 					Pick("Segoe UI Variable Text Semibold", "Segoe UI Semibold"),
-					Pick("Segoe UI Variable Display Semil", "Segoe UI Semilight")
+					Pick("Segoe UI Variable Display", "Segoe UI Semibold")
 				}, 
 			};
 		}
 	}
 
-	private bool IsSpotify => string.Equals(engine.SourceApp, "Spotify", StringComparison.OrdinalIgnoreCase);
-
-	private bool Controls
-	{
-		get
-		{
-			if (media.Now == null)
-			{
-				return IsSpotify;
-			}
-			return true;
-		}
-	}
-
 	private static float EqCol => 77.2f;
-
-	private Equalizer TargetEq
-	{
-		get
-		{
-			if (EqTarget != 0)
-			{
-				return engine.ListenEq;
-			}
-			return engine.Eq;
-		}
-	}
 
 	private LyricsSet ShownLyrics
 	{
 		get
 		{
-			Lyrics lyrics = Lyrics;
-			if (lyrics != null && Settings.Lyrics)
-			{
-				return lyrics.Current;
-			}
-			return null;
+			LyricsSet lyrics = Settings.Lyrics ? Lyrics?.Current : null;
+			return lyrics != null && lyrics.Matches(media.Now) ? lyrics : null;
 		}
 	}
 
@@ -522,6 +466,7 @@ internal class Panel : IDisposable
 		if (active != null)
 		{
 			active.Slide(Math.Max(0f, Math.Min(1f, active.Vertical ? ((active.Hi - (float)p.Y) / (active.Hi - active.Lo)) : (((float)p.X - active.Lo) / (active.Hi - active.Lo)))));
+			if (wristSettings) Redraw();
 		}
 	}
 
@@ -596,16 +541,10 @@ internal class Panel : IDisposable
 
 	private void SetTab(int t)
 	{
-		if (t != 10)
-		{
-			engine.MonitorVoice = false;
-		}
-		if (t != 2)
-		{
-			PreviewWanted = false;
-		}
 		tab = t;
 		langPicker = false;
+		appearance = false;
+		wristSettings = false;
 		live.Clear();
 		Redraw();
 		switch (t)
@@ -613,10 +552,10 @@ internal class Panel : IDisposable
 		case 0:
 			Watch(new Rectangle(863, 457, 352, 62), () => Steps(engine.Enabled ? (engine.Peak * engine.Volume) : 0f) + 100 * (int)(engine.Volume * 400f));
 			Watch(new Rectangle(863, 575, 352, 62), () => (int)(engine.DuckAmount * 400f));
-			Watch(new Rectangle(530, 222, 690, 60), () =>
+			Watch(new Rectangle(509, 221, 713, 62), () =>
 			{
 				NowPlaying now = media.Now;
-				return (now != null) ? ((int)(now.Current * 2.0) * 31 + (int)(seek * 2000f)) : (-1);
+				return (now != null) ? ((int)now.Current * 31 + (int)(seek * 2000f)) : (-1);
 			});
 			break;
 		case 1:
@@ -624,9 +563,6 @@ internal class Panel : IDisposable
 			break;
 		case 2:
 			Watch(new Rectangle(355, 232, 856, 372), EqHash);
-			break;
-		case 3:
-			Watch(new Rectangle(863, 161, 352, 62), () => Steps(engine.ListenPeak) + 100 * (int)(engine.ListenVolume * 400f));
 			break;
 		case 4:
 			Watch(new Rectangle(1011, 140, 200, 174), () => Steps(engine.VoicePeak) / 4);
@@ -707,16 +643,11 @@ internal class Panel : IDisposable
 			.Append(Auto)
 			.Append(NoiseSuppression)
 			.Append(page)
-			.Append((now == null) ? "" : (now.Title + now.Artist + now.Playing + now.Duration))
+			.Append((now == null) ? "" : (now.Title + now.Artist + now.Playing + now.Duration + now.CanPrevious + now.CanToggle + now.CanNext + now.CanSeek))
 			.Append(cover?.GetHashCode() ?? 0)
 			.Append(RoundCorners)
 			.Append(engine.Eq.Enabled)
 			.Append(PresetName(engine.Eq))
-			.Append(engine.ListenEq.Enabled)
-			.Append(PresetName(engine.ListenEq))
-			.Append(EqTarget)
-			.Append(PreviewWanted)
-			.Append(engine.Preview)
 			.Append(engine.LowLatency)
 			.Append(engine.FastBroken)
 			.Append(OutputName)
@@ -725,16 +656,8 @@ internal class Panel : IDisposable
 			.Append(StartWithWindows)
 			.Append(Settings.CloseToTray)
 			.Append(engine.SourceApp)
-			.Append(engine.Listen)
-			.Append(engine.ListenActive)
-			.Append(engine.ListenOpen)
-			.Append(engine.ListenDevice)
 			.Append(srcPage)
-			.Append(outPage)
 			.Append(engine.SourceConflict)
-			.Append(engine.AiVoiceOn)
-			.Append(engine.AiActive)
-			.Append(engine.AiError)
 			.Append(Settings.Lyrics)
 			.Append(Settings.Wrist)
 			.Append(vr.Connected);
@@ -743,7 +666,7 @@ internal class Panel : IDisposable
 		{
 			stringBuilder.Append(shownLyrics.Key).Append(shownLyrics.State).Append(shownLyrics.Error);
 		}
-		stringBuilder.Append(Settings.Updates).Append(Settings.Lang).Append(langPicker);
+		stringBuilder.Append(Settings.Updates).Append(Settings.Lang).Append(langPicker).Append(appearance).Append(wristSettings).Append(leftPlacement).Append(Settings.Theme).Append(Settings.CustomColor).Append(Settings.ReduceMotion);
 		Updater updater = Updater;
 		if (updater != null)
 		{
@@ -754,11 +677,6 @@ internal class Panel : IDisposable
 		foreach (SourceInfo sourceInfo in sources)
 		{
 			stringBuilder.Append(sourceInfo.Name).Append(sourceInfo.Playing);
-		}
-		string[] outputs = engine.Outputs;
-		foreach (string value in outputs)
-		{
-			stringBuilder.Append(value);
 		}
 		return stringBuilder.ToString();
 	}
@@ -816,23 +734,28 @@ internal class Panel : IDisposable
 		return Math.Max(0, Math.Min(48, (int)(20.0 * Math.Log10(peak) + 48.0)));
 	}
 
-	private float Anim(string key, float target, Rectangle r)
+	private float Anim(string key, float target, Rectangle r, bool spatial = false)
 	{
-		if (!anim.TryGetValue(key, out var value))
+		long tick = Stopwatch.GetTimestamp();
+		if (Settings.ReduceMotion || !anim.TryGetValue(key, out var state))
 		{
-			value = target;
+			anim[key] = (target, target, tick);
+			return target;
 		}
-		value += (target - value) * 0.4f;
-		if (Math.Abs(target - value) < 0.015f)
+		float duration = spatial ? 260f : 145f;
+		float t = Math.Min(1, (float)((tick - state.At) * 1000.0 / Stopwatch.Frequency / duration));
+		float value = state.From + (state.To - state.From) * (spatial ? ExpressiveMotion.Spring(t) : ExpressiveMotion.Ease(t));
+		if (state.To != target)
 		{
-			value = target;
+			state = (value, target, tick);
+			anim[key] = state;
+			t = 0;
 		}
-		else
+		if (t < 1)
 		{
 			r.Inflate(8, 8);
 			next.Add(Rectangle.Intersect(r, Full));
 		}
-		anim[key] = value;
 		return value;
 	}
 
@@ -970,17 +893,6 @@ internal class Panel : IDisposable
 		return num * (float)px;
 	}
 
-	private void BlueBar(RectangleF full, float width, float rad)
-	{
-		if (width < 1f)
-		{
-			return;
-		}
-		using LinearGradientBrush brush = new LinearGradientBrush(new RectangleF(full.X - 1f, full.Y, full.Width + 2f, full.Height), BlueB, BlueA, 0f);
-		Shape(path, new RectangleF(full.X, full.Y, width, full.Height), rad);
-		g.FillPath(brush, path);
-	}
-
 	private void Icon2(string id, float cx, float cy, float size, Color c)
 	{
 		Glyph(g, id, cx, cy, size, c);
@@ -1070,12 +982,11 @@ internal class Panel : IDisposable
 		return Anim("h" + id, (hover == id) ? 1 : 0, r);
 	}
 
-	private void Heading(string s, int y)
+	private void Heading(string label, int y)
 	{
-		if (Vis(new Rectangle(355, y, 856, 40)))
-		{
-			Str(s, 26, 2, Mix(Page, Text, 0.8f), new RectangleF(355f, y, 736f, 40f), near);
-		}
+		Rectangle area = new Rectangle(355, y, 480, 55);
+		if (Vis(area))
+			Str(label, 38, 2, Text, area, near);
 	}
 
 	private void Section(string s, int y)
@@ -1132,13 +1043,13 @@ internal class Panel : IDisposable
 		if (Vis(r))
 		{
 			float t = Anim("g" + id, (hover == id + "0" || hover == id + "1") ? 1 : 0, r);
-			float num = Anim("s" + id, second ? 1 : 0, r);
+			float num = Math.Max(0, Math.Min(1, Anim("s" + id, second ? 1 : 0, r, spatial: true)));
 			float num2 = (usable ? 1f : 0.4f);
 			int px = ((r.Height >= 44) ? 22 : 19);
-			Round(r, 7f, Mix(Page, Mix(Group, GroupHot, t), num2));
+			Round(r, 16f, Mix(Page, Mix(Group, GroupHot, t), num2));
 			Round(new RectangleF((float)r.X + num * (float)r.Width / 2f, r.Y, r.Width / 2, r.Height), 7f, Mix(Page, Mix(Thumb, ThumbHot, t), num2));
-			Str(a, px, (!second) ? 1 : 0, Mix(Page, White, num2 * ((!second) ? 1f : ((hover == id + "0") ? 0.9f : 0.42f))), new RectangleF(r.X, r.Y - 1, r.Width / 2, r.Height), center);
-			Str(b, px, second ? 1 : 0, Mix(Page, White, num2 * (second ? 1f : ((hover == id + "1") ? 0.9f : 0.42f))), new RectangleF(r.X + r.Width / 2, r.Y - 1, r.Width / 2, r.Height), center);
+			Str(a, px, (!second) ? 1 : 0, Mix(Page, White, num2 * ((!second) ? 1f : ((hover == id + "0") ? 0.9f : 0.68f))), new RectangleF(r.X, r.Y - 1, r.Width / 2, r.Height), center);
+			Str(b, px, second ? 1 : 0, Mix(Page, White, num2 * (second ? 1f : ((hover == id + "1") ? 0.9f : 0.68f))), new RectangleF(r.X + r.Width / 2, r.Y - 1, r.Width / 2, r.Height), center);
 		}
 	}
 
@@ -1160,7 +1071,7 @@ internal class Panel : IDisposable
 		Add(id, rectangle, click);
 		if (Vis(rectangle))
 		{
-			Round(rectangle, 7f, Mix(Button, Hot, Hover(id, rectangle)));
+			Round(rectangle, 16f, Mix(Button, Hot, Hover(id, rectangle)));
 			Str(button, 19, 1, Text, new RectangleF(rectangle.X, rectangle.Y - 1, rectangle.Width, rectangle.Height), center);
 		}
 	}
@@ -1177,7 +1088,7 @@ internal class Panel : IDisposable
 		}
 		float t = Anim("r" + id + title, on ? 1 : 0, r);
 		float num = (usable ? Hover(id, r) : 0f);
-		Round(r, 7f, Mix(Mix(Button, Hot, num), Mix(BlueB, BlueA, 0.35f * num), t));
+		Round(r, 16f, Mix(Mix(Button, Hot, num), Mix(AccentDark, Accent, 0.35f * num), t));
 		Color c = (usable ? Mix(Text, White, t) : Mix(Button, Text, 0.45f));
 		Str(title, 21, 1, c, new RectangleF(r.X + 20, r.Y - 1, 300f, r.Height), near);
 		Str(detail, 17, 1, on ? Mix(Dim, White, 0.85f) : detailColor, new RectangleF(r.X + 330, r.Y, (level >= 0f && on) ? 360 : 500, r.Height), near);
@@ -1213,48 +1124,45 @@ internal class Panel : IDisposable
 
 	private void SliderRow(string id, int y, string title, float value, float level, bool usable, Action<float> set, string text = null)
 	{
-		Label(y, 53, title, "", Dim, usable: true);
-		Rectangle r = new Rectangle(867, y, 344, 53);
-		Zone zone = Add(id, new Rectangle(r.X - 10, y - 6, 364, 65), null);
-		zone.Slide = set;
-		zone.Lo = (float)r.X + 26.5f;
-		zone.Hi = (float)r.Right - 26.5f;
-		if (Vis(r))
+		Label(y, 53, title, "", Dim, true);
+		Rectangle area = new Rectangle(867, y, 344, 53);
+		float trackWidth = text == null ? 278f : 244f;
+		if (usable)
 		{
-			bool flag = active != null && active.Id == id;
-			float num = Anim("h" + id, (hover == id || flag) ? 1 : 0, r);
-			float num2 = Anim("p" + id, flag ? 1 : 0, r);
-			float num3 = (float)r.X + 26.5f + 291f * value;
-			float num4 = (float)y + 26.5f;
-			RectangleF rectangleF = new RectangleF(r.X, num4 - 4.5f, 344f, 9f);
-			Round(rectangleF, 4.5f, Mix(Page, Track, 0.7f + 0.3f * num));
-			if (usable)
-			{
-				BlueBar(rectangleF, (num3 - (float)r.X) * (float)Steps(level) / 48f, 4.5f);
-			}
-			Dot(num3, num4 + 2f, 27f, Color.FromArgb((int)(40f + 30f * num), 0, 0, 0));
-			Dot(num3, num4, 26.5f, Mix(Thumb, ThumbHot, num));
-			Str(text ?? ((int)Math.Round(value * 100f)).ToString(), 20 - (int)(2f * num2), 1, usable ? Text : Dim, new RectangleF(num3 - 27f, num4 - 15f, 54f, 28f), center);
+			Zone zone = Add(id, new Rectangle(area.X - 8, y - 4, (int)trackWidth + 16, 61), null);
+			zone.Slide = set;
+			zone.Lo = area.X;
+			zone.Hi = area.X + trackWidth;
 		}
+		if (!Vis(area))
+			return;
+
+		float centerY = y + 26.5f;
+		float width = Math.Max(0, Math.Min(1, value)) * trackWidth;
+		Round(new RectangleF(area.X, centerY - 4, trackWidth, 8), 4, Track);
+		if (usable && width > 0)
+			Round(new RectangleF(area.X, centerY - 4, width, 8), 4, AccentDark);
+		if (usable && level > 0)
+			Round(new RectangleF(area.X, centerY - 4, Math.Min(trackWidth, level * trackWidth), 8), 4, Accent);
+		float hoverAmount = usable ? Hover(id, area) : 0;
+		Dot(area.X + width, centerY, 8 + hoverAmount * 2, usable ? Text : Dim);
+		Str(text ?? ((int)Math.Round(value * 100)) + " %", 18, 2, usable ? Text : Dim,
+			new RectangleF(area.Right - 88, y, 88, 53), far);
 	}
 
-	private void BarButton(string id, float cx, float cy, string icon, bool toggled, Action click)
+	private void BarButton(string id, Rectangle area, string glyph, bool primary, bool enabled, Action click)
 	{
-		Rectangle r = new Rectangle((int)(cx - 29f), (int)(cy - 29f), 58, 58);
-		Add(id, r, click);
-		if (Vis(r))
-		{
-			float num = Hover(id, r);
-			Dot(cx, cy + 2f, 30f, Color.FromArgb(70, 0, 0, 0));
-			if (num > 0f)
-			{
-				Dot(cx, cy, 29f + 4f * num, Color.FromArgb((int)(110f * num), Glow));
-				Dot(cx, cy, 29f + 1.2f * num, Mix(Hot, White, num));
-			}
-			Dot(cx, cy, 29f, Color.FromArgb(120, 150, 155, 165));
-			Dot(cx, cy + 0.9f, 28.7f, Mix(Hot, Hex("585f6d"), toggled ? 1f : (0.2f * num)));
-			Icon2(icon, cx, cy, 36f, Mix(Hot, White, toggled ? 0.95f : (0.68f + 0.27f * num)));
-		}
+		if (enabled)
+			Add(id, area, click);
+		if (!Vis(area))
+			return;
+
+		float amount = enabled ? Hover(id, area) : 0;
+		Color fill = primary && enabled ? Mix(Accent, White, amount * 0.2f) : Mix(Button, Hot, amount);
+		float radius = primary ? (glyph == "pause" ? 16 : 27) : 21;
+		Round(area, radius - amount * 3, fill);
+		Icon2(glyph, area.X + area.Width / 2f, area.Y + area.Height / 2f, 32,
+			primary && enabled ? ExpressiveTheme.Current.OnAccent : enabled ? Text : Dim);
 	}
 
 	private void SmallButton(string id, Rectangle r, string icon, bool usable, Action click)
@@ -1265,7 +1173,7 @@ internal class Panel : IDisposable
 		}
 		if (Vis(r))
 		{
-			Round(r, 7f, Mix(Button, Hot, usable ? Hover(id, r) : 0f));
+			Round(r, 16f, Mix(Button, Hot, usable ? Hover(id, r) : 0f));
 			Icon2(icon, (float)r.X + (float)r.Width / 2f, (float)r.Y + (float)r.Height / 2f, 24f, usable ? Text : Mix(Button, Text, 0.3f));
 		}
 	}
@@ -1274,7 +1182,7 @@ internal class Panel : IDisposable
 	{
 		for (int i = 0; i <= 4; i++)
 		{
-			g.FillRectangle(B(Hex("23282f")), r.X, (float)r.Y + (float)(r.Height * i) / 4f, r.Width, 1f);
+			g.FillRectangle(B(Rule), r.X, (float)r.Y + (float)(r.Height * i) / 4f, r.Width, 1f);
 		}
 		int num = data.Length;
 		PointF[] array = new PointF[num + 2];
@@ -1360,17 +1268,11 @@ internal class Panel : IDisposable
 			case 2:
 				DrawEq();
 				break;
-			case 3:
-				DrawListen();
-				break;
 			case 4:
 				DrawMic();
 				break;
 			case 5:
 				DrawLatency();
-				break;
-			case 10:
-				DrawChanger();
 				break;
 			case 6:
 				DrawLoad();
@@ -1412,8 +1314,8 @@ internal class Panel : IDisposable
 		{
 			0 => L.T("Musique", "Music"), 
 			1 => L.T("Paroles", "Lyrics"), 
-			2 => L.T("Égaliseur", "Equalizer"), 
-			3 => L.T("Microphone", "Microphone"), 
+			2 => L.T("Égaliseur", "Equalizer"),
+			3 => L.T("Microphone", "Microphone"),
 			_ => L.T("Paramètres", "Settings"), 
 		};
 	}
@@ -1424,10 +1326,8 @@ internal class Panel : IDisposable
 		{
 			0 => L.T("Lecteur", "Player"), 
 			1 => L.T("Source", "Source"), 
-			3 => L.T("Écoute", "Listen"), 
-			4 => L.T("Voix", "Voice"), 
+			4 => L.T("Entrée", "Input"),
 			5 => L.T("Latence", "Latency"), 
-			10 => L.T("Effets", "Effects"), 
 			6 => L.T("Performances", "Performance"), 
 			9 => L.T("À propos", "About"), 
 			_ => L.T("Général", "General"), 
@@ -1436,50 +1336,47 @@ internal class Panel : IDisposable
 
 	private void DrawSide()
 	{
-		Rectangle rectangle = new Rectangle(0, 0, 286, 720);
-		bool flag = Vis(rectangle);
-		if (flag)
+		Rectangle sidebar = new Rectangle(0, 0, 286, 720);
+		bool visible = Vis(sidebar);
+		if (visible)
 		{
 			if (RoundCorners)
 			{
-				Round(rectangle, 21f, SideBg);
+				Round(sidebar, 21, SideBg);
 				g.FillRectangle(B(SideBg), 21, 0, 265, 720);
 			}
 			else
 			{
-				g.FillRectangle(B(SideBg), rectangle);
+				g.FillRectangle(B(SideBg), sidebar);
 			}
-			Str("MixMic", 26, 1, Text, new RectangleF(28f, 36f, 240f, 40f), near);
+			Round(new RectangleF(28, 46, 5, 21), 2.5f, Accent);
+			Str("MixMic", 30, 2, Text, new RectangleF(45, 33, 218, 49), near);
 		}
-		int num = GroupOf(tab);
+		int current = GroupOf(tab);
 		for (int i = 0; i < Groups.Length; i++)
 		{
 			int first = Groups[i][0];
-			bool sel = i == num;
+			bool selected = i == current;
 			string id = "tab" + first;
-			Rectangle rectangle2 = new Rectangle(0, 98 + 51 * i, 286, 51);
-			Add(id, rectangle2, () =>
+			Rectangle area = new Rectangle(16, 98 + 51 * i, 254, 48);
+			Add(id, area, () =>
 			{
-				if (!sel)
-				{
+				if (!selected)
 					SetTab(first);
-				}
 			});
-			if (flag)
+			if (visible)
 			{
-				float num2 = Hover(id, rectangle2);
-				float num3 = (sel ? 1f : num2);
-				if (num3 > 0f)
-				{
-					g.FillRectangle(B(Mix(SideBg, Hot, num3)), rectangle2);
-				}
-				Str(GroupName(i), 22, sel ? 1 : 0, Mix(SideText, White, num3), new RectangleF(28f, rectangle2.Y - 1, 246f, 51f), near);
+				float amount = Hover(id, area);
+				if (selected || amount > 0)
+					Round(area, 13, Mix(selected ? Button : SideBg, Hot, amount * 0.6f));
+				Str(GroupName(i), 22, selected ? 2 : 1, selected ? Accent : SideText,
+					new RectangleF(32, area.Y, 216, area.Height), near);
 			}
 		}
-		if (flag)
+		if (visible)
 		{
-			Dot(34f, 671f, 5f, vr.Connected ? Green : Hex("586170"));
-			Str(vr.Status, 17, 1, Dim, new RectangleF(50f, 656f, 226f, 30f), near);
+			Dot(34, 671, 5, vr.Connected ? Accent : Dim);
+			Str(vr.Status, 17, 1, Dim, new RectangleF(50, 656, 226, 30), near);
 		}
 	}
 
@@ -1487,7 +1384,7 @@ internal class Panel : IDisposable
 	{
 		int num = GroupOf(tab);
 		int[] pages = Groups[num];
-		Heading(GroupName(num), 48);
+		Heading(GroupName(num), 33);
 		if (pages.Length < 2)
 		{
 			return;
@@ -1526,132 +1423,65 @@ internal class Panel : IDisposable
 		return engine.SourceApp;
 	}
 
-	private bool SourcePlaying()
-	{
-		SourceInfo[] sources = engine.Sources;
-		foreach (SourceInfo sourceInfo in sources)
-		{
-			if (string.Equals(sourceInfo.Name, engine.SourceApp, StringComparison.OrdinalIgnoreCase))
-			{
-				return sourceInfo.Playing;
-			}
-		}
-		return false;
-	}
-
 	private void DrawMusic()
 	{
-		NowPlaying now = media.Now;
+		NowPlaying track = media.Now;
 		Bitmap cover = media.Cover;
-		string text = SourceTitle();
-		Rectangle r = new Rectangle(355, 116, 856, 180);
-		Rectangle rectangle = new Rectangle(355, 125, 160, 160);
-		if (Vis(r))
+		string source = SourceTitle();
+		bool sendingProcess = engine.SourceFound && !engine.SourceIsCable;
+		Rectangle card = new Rectangle(331, 113, 904, 185);
+		Rectangle art = new Rectangle(355, 136, 140, 140);
+		if (Vis(card))
 		{
-			if (Vis(rectangle))
+			Round(card, 32, Sub);
+			if (Vis(art))
 			{
-				if (cover != null && now != null)
+				bool hasCover = false;
+				if (track != null && cover != null)
 				{
-					g.DrawImage(cover, rectangle);
+					using GraphicsPath mask = RoundPath(art, 16);
+					GraphicsState original = g.Save();
+					g.SetClip(mask, CombineMode.Intersect);
+					hasCover = media.DrawCover(g, art, cover);
+					g.Restore(original);
 				}
-				else
+				if (!hasCover)
 				{
-					Round(rectangle, 7f, Sub);
-					Icon2("music", (float)rectangle.X + (float)rectangle.Width / 2f, (float)rectangle.Y + (float)rectangle.Height / 2f, 60f, Hot);
+					Round(art, 16, Button);
+					Icon2("music", 425, 206, 58, Accent);
 				}
 			}
-			string s;
-			string s2;
-			if (now != null && now.Title != "")
-			{
-				s = now.Title;
-				s2 = now.Artist;
-			}
-			else if (engine.SourceIsCable)
-			{
-				s = text;
-				s2 = (engine.CablePresent ? L.T("Envoyez une appli vers « CABLE Input » dans Windows", "Route an app to “CABLE Input” in Windows") : L.T("VB-Cable n'est pas installé", "VB-Cable is not installed"));
-			}
-			else if (!engine.SourceFound)
-			{
-				s = text;
-				s2 = L.T("L'appli n'est pas lancée", "The app isn't running");
-			}
-			else
-			{
-				s = text;
-				s2 = (SourcePlaying() ? L.T("Son en cours", "Playing sound") : L.T("Aucun son pour l'instant", "No sound yet"));
-			}
-			Str(s, 32, 3, White, new RectangleF(539f, 122f, Controls ? 440 : 660, 46f), near);
-			Str(s2, 21, 1, Dim, new RectangleF(539f, 168f, Controls ? 440 : 660, 30f), near);
-			if (Controls)
-			{
-				Round(new RectangleF(1009f, 126f, 202f, 68f), 34f, Button);
-			}
+			Str(string.IsNullOrWhiteSpace(track?.Title) ? L.T("Aucune lecture", "Nothing playing") : track.Title,
+				35, 2, Text, new RectangleF(519, 130, 450, 43), near);
+			Str(track != null ? track.Artist : source, 21, 1, Dim, new RectangleF(519, 175, 450, 30), near);
 		}
-		if (Controls)
+		BarButton("prev", new Rectangle(1001, 135, 62, 54), "prev", false, track?.CanPrevious ?? sendingProcess, () =>
 		{
-			bool flag = now?.Playing ?? false;
-			BarButton("prev", 1043f, 160f, "prev", toggled: false, () =>
-			{
-				if (media.Now != null)
-				{
-					media.Previous();
-				}
-				else
-				{
-					AppProcess.Command(engine.ProcessName, 12);
-				}
-			});
-			BarButton("play", 1110f, 160f, flag ? "pause" : "play", flag, () =>
-			{
-				if (media.Now != null)
-				{
-					media.Toggle();
-				}
-				else
-				{
-					AppProcess.Command(engine.ProcessName, 14);
-				}
-			});
-			BarButton("next", 1177f, 160f, "next", toggled: false, () =>
-			{
-				if (media.Now != null)
-				{
-					media.Next();
-				}
-				else
-				{
-					AppProcess.Command(engine.ProcessName, 11);
-				}
-			});
-		}
-		if (now != null && now.Duration > 0.0)
+			if (media.Now != null) media.Previous();
+			else AppProcess.Command(engine.ProcessName, 12);
+		});
+		BarButton("play", new Rectangle(1071, 135, 62, 54), track?.Playing == true ? "pause" : "play", true, track?.CanToggle ?? sendingProcess, () =>
 		{
-			DrawProgress(now);
-		}
+			if (media.Now != null) media.Toggle();
+			else AppProcess.Command(engine.ProcessName, 14);
+		});
+		BarButton("next", new Rectangle(1141, 135, 62, 54), "next", false, track?.CanNext ?? sendingProcess, () =>
+		{
+			if (media.Now != null) media.Next();
+			else AppProcess.Command(engine.ProcessName, 11);
+		});
+		DrawProgress(track);
 		Line(310);
-		ButtonRow("gosource", 326, 58, L.T("Source", "Source"), text + ((!engine.SourceIsCable && SourcePlaying()) ? L.T(" · joue en ce moment", " · playing now") : ""), L.T("CHANGER", "CHANGE"), () =>
-		{
-			SetTab(1);
-		});
-		string sub = Status(out var c);
-		SwitchRow("send", 394, 58, L.T("Transmettre la musique", "Send music"), sub, c, engine.Enabled, usable: true, () =>
-		{
-			engine.Enabled = !engine.Enabled;
-		});
-		SliderRow("vol", 462, L.T("Volume de la musique", "Music volume"), engine.Volume, engine.Enabled ? (engine.Peak * engine.Volume) : 0f, engine.Enabled, (float v) =>
-		{
-			engine.Volume = v;
-		});
-		SwitchRow("duck", 526, 44, L.T("Atténuer la musique quand je parle", "Lower music when I speak"), "", Dim, engine.Duck, usable: true, () =>
-		{
-			engine.Duck = !engine.Duck;
-		});
-		SliderRow("amount", 580, L.T("Force de l'atténuation", "Lowering amount"), engine.DuckAmount, 0f, engine.Duck, (float v) =>
-		{
-			engine.DuckAmount = v;
-		});
+		ButtonRow("gosource", 326, 58, L.T("Source", "Source"), source, L.T("Changer", "Change"), () => SetTab(1));
+		string status = Status(out Color color);
+		SwitchRow("send", 394, 58, L.T("Transmettre la musique", "Send music"), status, color, engine.Enabled, true,
+			() => engine.Enabled = !engine.Enabled);
+		SliderRow("vol", 462, L.T("Volume de la musique", "Music volume"), engine.Volume,
+			engine.Enabled ? engine.Peak * engine.Volume : 0f, true, value => engine.Volume = value);
+		SwitchRow("duck", 526, 44, L.T("Atténuer la musique quand je parle", "Lower music when I speak"), "", Dim, engine.Duck, true,
+			() => engine.Duck = !engine.Duck);
+		SliderRow("amount", 580, L.T("Force de l’atténuation", "Lowering amount"), engine.DuckAmount, 0f, engine.Duck,
+			value => engine.DuckAmount = value);
 	}
 
 	private void DrawSource()
@@ -1739,33 +1569,22 @@ internal class Panel : IDisposable
 
 	private int EqHash()
 	{
-		Equalizer targetEq = TargetEq;
-		int num = (targetEq.Enabled ? 7 : 3) + EqTarget * 101;
+		Equalizer targetEq = engine.Eq;
+		int num = targetEq.Enabled ? 7 : 3;
 		float[] gains = targetEq.Gains;
 		foreach (float num2 in gains)
 		{
 			num = num * 31 + (int)Math.Round(num2 * 2f);
 		}
-		return num * 31 + ((EqTarget == 0) ? ((int)Math.Round(engine.LimiterDb * 2f)) : 0);
+		return num * 31 + (int)Math.Round(engine.LimiterDb * 2f);
 	}
 
 	private void DrawEq()
 	{
-		Equalizer eq = TargetEq;
-		bool flag = EqTarget == 0;
-		Choice("eqtarget", new Rectangle(867, 46, 344, 44), new string[2]
+		Equalizer eq = engine.Eq;
+		if (Vis(new Rectangle(355, 88, 856, 28)))
 		{
-			L.T("Micro", "Mic"),
-			L.T("Écoute", "Listen")
-		}, EqTarget, usable: true, (int v) =>
-		{
-			EqTarget = v;
-			PreviewWanted = false;
-			Redraw();
-		});
-		if (Vis(new Rectangle(355, 90, 856, 28)))
-		{
-			Str(flag ? L.T("Appliqué à la musique transmise. Votre voix n'est jamais modifiée.", "Applied to the music you send. Your voice is never changed.") : L.T("Appliqué à ce que vous entendez via MixMic (Musique › Écoute).", "Applied to what you hear through MixMic (Music › Listen)."), 17, 1, Dim, new RectangleF(355f, 90f, 856f, 28f), near);
+			Str(L.T("Appliqué à la musique transmise.", "Applied to the music you send."), 17, 1, Dim, new RectangleF(355, 88, 856, 28), near);
 		}
 		float[] gains = eq.Gains;
 		string text = PresetName(eq);
@@ -1783,8 +1602,8 @@ internal class Panel : IDisposable
 			{
 				bool flag2 = eq.Enabled && p.Name == text;
 				float t = Hover(id, rectangle);
-				Round(rectangle, 7f, flag2 ? Mix(BlueB, BlueA, t) : Mix(Button, Hot, t));
-				Str(L.Upper(p.Name), 18, 1, flag2 ? White : Text, new RectangleF(rectangle.X, rectangle.Y - 1, rectangle.Width, rectangle.Height), center);
+				Round(rectangle, 16f, flag2 ? Mix(Accent, White, t * 0.12f) : Mix(Button, Hot, t));
+				Str(L.Upper(p.Name), 18, 1, flag2 ? ExpressiveTheme.Current.OnAccent : Text, new RectangleF(rectangle.X, rectangle.Y - 1, rectangle.Width, rectangle.Height), center);
 			}
 		}
 		Rectangle rectangle2 = new Rectangle(355, 232, 856, 372);
@@ -1818,11 +1637,11 @@ internal class Panel : IDisposable
 			double num4 = (enabled ? Equalizer.Preamp(gains) : 0.0);
 			Str(enabled ? text : L.T("Désactivé", "Off"), 18, 2, Mix(Page, Text, 0.8f), new RectangleF(rectangle2.X + 22, rectangle2.Y + 10, 240f, 28f), near);
 			string text2 = (enabled ? L.F("Niveau compensé : {0} dB", "Level compensation: {0} dB", ((num4 > 0.0) ? "+" : "") + num4.ToString("0.0")) : L.T("Sans correction", "No correction"));
-			if (flag && engine.LimiterDb < -0.5f)
+			if (engine.LimiterDb < -0.5f)
 			{
 				text2 = text2 + "   ·   " + L.F("Limiteur : {0} dB", "Limiter: {0} dB", engine.LimiterDb.ToString("0.0"));
 			}
-			Str(text2, 17, 1, (flag && engine.LimiterDb < -3f) ? Warn : Dim, new RectangleF(rectangle2.Right - 722, rectangle2.Y + 10, 480f, 28f), far);
+			Str(text2, 17, 1, (engine.LimiterDb < -3f) ? Warn : Dim, new RectangleF(rectangle2.Right - 722, rectangle2.Y + 10, 480f, 28f), far);
 			for (int num5 = -2; num5 <= 2; num5++)
 			{
 				float num6 = EqY(num5 * 6);
@@ -1855,11 +1674,11 @@ internal class Panel : IDisposable
 			reference3 = new PointF(419f, EqY(0.0));
 			if (enabled)
 			{
-				g.FillPolygon(B(Color.FromArgb(38, BlueA)), array);
+				g.FillPolygon(B(Color.FromArgb(38, Accent)), array);
 			}
 			PointF[] array2 = new PointF[num7];
 			Array.Copy(array, array2, num7);
-			g.DrawLines(P(enabled ? BlueA : Hex("3d4450"), 2.4f), array2);
+			g.DrawLines(P(enabled ? Accent : Hex("3d4450"), 2.4f), array2);
 			for (int num10 = 0; num10 < 10; num10++)
 			{
 				float num11 = 419f + EqCol * ((float)num10 + 0.5f);
@@ -1872,7 +1691,7 @@ internal class Panel : IDisposable
 				Round(new RectangleF(num11 - 3f, 284f, 6f, 240f), 3f, Color.FromArgb(150, Track));
 				if (Math.Abs(num12) >= 0.5f)
 				{
-					Round(new RectangleF(num11 - 3f, Math.Min(num13, num14), 6f, Math.Abs(num13 - num14)), 3f, enabled ? BlueA : Hot);
+					Round(new RectangleF(num11 - 3f, Math.Min(num13, num14), 6f, Math.Abs(num13 - num14)), 3f, enabled ? Accent : Hot);
 				}
 				Dot(num11, num13 + 2f, 20f, Color.FromArgb((int)(50f + 30f * num15), 0, 0, 0));
 				Dot(num11, num13, 19.5f, Mix(Thumb, ThumbHot, num15));
@@ -1889,67 +1708,6 @@ internal class Panel : IDisposable
 				Str(Equalizer.Labels[num10], 16, 1, Dim, new RectangleF(num11 - 30f, 550f, 60f, 24f), center);
 			}
 		}
-		if (flag)
-		{
-			string sub;
-			if (engine.Preview && engine.ListenActive)
-			{
-				sub = L.T("Vous entendez la musique telle qu'elle est transmise", "You hear the music exactly as it is sent");
-			}
-			else
-			{
-				sub = (PreviewWanted ? L.T("En attente : lancez la lecture", "Waiting: start playback") : L.T("Entendre ce qui est transmis, le temps du réglage", "Hear what is sent while you adjust"));
-			}
-			SwitchRow("preview", 620, 58, L.T("Pré-écoute", "Preview"), sub, (engine.Preview && engine.ListenActive) ? Green : Dim, PreviewWanted, engine.SourceFound, () =>
-			{
-				PreviewWanted = !PreviewWanted;
-			});
-		}
-		else
-		{
-			string sub2 = ListenText(out var c);
-			SwitchRow("listen2", 620, 58, L.T("Écoute via MixMic", "Listen through MixMic"), sub2, c, engine.Listen, usable: true, () =>
-			{
-				engine.Listen = !engine.Listen;
-			});
-		}
-	}
-
-	private string ListenText(out Color c)
-	{
-		c = Dim;
-		if (!engine.Listen)
-		{
-			if (!engine.SourceIsCable)
-			{
-				return L.T("L'appli source est baissée à 1 % et MixMic la joue à sa place", "The source app drops to 1% and MixMic plays it instead");
-			}
-			return L.T("Pour entendre ce qui arrive sur VB-Cable", "To hear what arrives on VB-Cable");
-		}
-		c = Warn;
-		if (engine.SourceConflict)
-		{
-			return L.T("Source indisponible", "Source unavailable");
-		}
-		if (!engine.SourceFound)
-		{
-			if (!engine.SourceIsCable)
-			{
-				return L.T("L'appli source n'est pas lancée", "The source app isn't running");
-			}
-			return L.T("VB-Cable n'est pas installé", "VB-Cable is not installed");
-		}
-		c = Dim;
-		if (!engine.ListenActive)
-		{
-			return L.T("En attente : lancez la lecture", "Waiting: start playback");
-		}
-		c = Green;
-		if (!(engine.ListenOpen == ""))
-		{
-			return L.F("Active sur {0}", "Active on {0}", DeviceTitle(engine.ListenOpen));
-		}
-		return L.T("Active", "Active");
 	}
 
 	private static string DeviceTitle(string d)
@@ -1962,96 +1720,16 @@ internal class Panel : IDisposable
 		return d.Substring(num + 2).TrimEnd(')');
 	}
 
-	private static string DeviceDetail(string d)
-	{
-		int num = d.IndexOf(" (");
-		if (num <= 0)
-		{
-			return "";
-		}
-		return d.Substring(0, num);
-	}
-
-	private void DrawListen()
-	{
-		string sub = ListenText(out var c);
-		SwitchRow("listen", 96, 58, L.T("Écouter la source via MixMic", "Listen to the source through MixMic"), sub, c, engine.Listen, usable: true, () =>
-		{
-			engine.Listen = !engine.Listen;
-		});
-		SliderRow("lvol", 166, L.T("Volume d'écoute", "Listening volume"), engine.ListenVolume, engine.ListenPeak, engine.Listen, (float v) =>
-		{
-			engine.ListenVolume = v;
-		});
-		SwitchRow("leq", 234, 58, L.T("Égaliseur d'écoute", "Listening equalizer"), engine.ListenEq.Enabled ? L.F("{0} · onglet Égaliseur, réglage Écoute", "{0} · Equalizer tab, Listen", PresetName(engine.ListenEq)) : L.T("Désactivé", "Off"), Dim, engine.ListenEq.Enabled, usable: true, () =>
-		{
-			engine.ListenEq.Enabled = !engine.ListenEq.Enabled;
-		});
-		Line(306);
-		List<string> list = new List<string>();
-		list.Add("");
-		string[] outputs = engine.Outputs;
-		foreach (string item in outputs)
-		{
-			list.Add(item);
-		}
-		if (engine.ListenDevice != "" && !list.Contains(engine.ListenDevice))
-		{
-			list.Add(engine.ListenDevice);
-		}
-		int num2 = (list.Count + 5 - 1) / 5;
-		outPage = Math.Max(0, Math.Min(outPage, num2 - 1));
-		Section(L.T("Sortie", "Output"), 324);
-		Pager("out", 318, outPage, num2, () =>
-		{
-			outPage--;
-		}, () =>
-		{
-			outPage++;
-		});
-		int num3 = 368;
-		int num4 = outPage * 5;
-		while (num4 < Math.Min(list.Count, (outPage + 1) * 5))
-		{
-			string d = list[num4];
-			bool flag = d == engine.ListenDevice;
-			string title;
-			if (d == "")
-			{
-				title = (engine.SourceIsCable ? L.T("Sortie par défaut de Windows", "Windows default output") : L.T("Même sortie que l'appli", "Same output as the app"));
-			}
-			else
-			{
-				title = DeviceTitle(d);
-			}
-			string detail;
-			if (d == "")
-			{
-				detail = ((engine.ListenActive && engine.ListenDevice == "" && engine.ListenOpen != "") ? L.F("En ce moment : {0}", "Right now: {0}", DeviceTitle(engine.ListenOpen)) : L.T("Automatique", "Automatic"));
-			}
-			else
-			{
-				detail = DeviceDetail(d);
-			}
-			ListRow("out" + num4, new Rectangle(355, num3, 856, 48), title, detail, Dim, flag, usable: true, -1f, () =>
-			{
-				engine.ListenDevice = d;
-				engine.Dirty = true;
-			});
-			num4++;
-			num3 += 56;
-		}
-	}
-
 	private int LyricsHash()
 	{
-		LyricsSet shownLyrics = ShownLyrics;
-		NowPlaying now = media.Now;
-		if (shownLyrics == null || now == null || (shownLyrics.State != 1 && shownLyrics.State != 2))
-		{
-			return shownLyrics?.State ?? (-1);
-		}
-		return (int)Math.Round(shownLyrics.Scroll(now.Current, now.Duration) * 40.0) * 7 + shownLyrics.State;
+		NowPlaying track = media.Now;
+		LyricsSet lyrics = ShownLyrics;
+		if (track == null || lyrics?.State != LyricsSet.Synced)
+			return lyrics?.State ?? -1;
+
+		double position = track.Current;
+		int line = lyrics.LineAt(position);
+		return line * 397 + (line >= 0 ? lyrics.WordAt(line, position) : -1);
 	}
 
 	private void DrawLyrics()
@@ -2127,32 +1805,52 @@ internal class Panel : IDisposable
 		});
 	}
 
-	private void DrawLines(LyricsSet s, NowPlaying n, Rectangle box)
+	private void DrawLines(LyricsSet lyrics, NowPlaying track, Rectangle box)
 	{
-		double num = s.Scroll(n.Current, n.Duration);
-		int num2 = ((s.State == 1) ? s.LineAt(n.Current) : ((int)Math.Round(num)));
-		float num3 = (float)box.Y + (float)box.Height / 2f - 4f;
-		GraphicsState gstate = g.Save();
-		g.SetClip(new RectangleF(box.X, box.Y + 6, box.Width, box.Height - 12), CombineMode.Intersect);
-		int num4 = (int)Math.Floor(num);
-		for (int i = num4 - 4; i <= num4 + 5; i++)
+		if (lyrics.State == LyricsSet.Plain)
 		{
-			if (i >= 0 && i < s.Lines.Length)
+			if (plainLyrics != lyrics)
 			{
-				float num5 = num3 + (float)((double)i - num) * 54f;
-				float num6 = Math.Abs((float)((double)i - num));
-				bool flag = i == num2;
-				string s2 = ((s.Lines[i].Text == "") ? "♪" : s.Lines[i].Text);
-				Color c = (flag ? White : Color.FromArgb((int)(255f * Math.Max(0.16f, 0.78f - 0.17f * num6)), Dim));
-				Str(s2, flag ? 30 : 22, (!flag) ? 1 : 2, c, new RectangleF(box.X + 30, num5 - 27f, box.Width - 60, 54f), center);
+				plainLyrics = lyrics;
+				plainOffset = 0;
+			}
+			int max = Math.Max(0, lyrics.Lines.Length - 6);
+			for (int i = 0; i < 6 && i + plainOffset < lyrics.Lines.Length; i++)
+			{
+				Str(lyrics.Lines[i + plainOffset].Text, 24, 1, Text,
+					new RectangleF(box.X + 33, box.Y + 24 + i * 49, box.Width - 138, 47), near);
+			}
+			SmallButton("lyricUp", new Rectangle(box.Right - 65, box.Y + 32, 44, 44), "up", plainOffset > 0,
+				() => { plainOffset--; Redraw(); });
+			SmallButton("lyricDown", new Rectangle(box.Right - 65, box.Y + 90, 44, 44), "down", plainOffset < max,
+				() => { plainOffset++; Redraw(); });
+			Str(L.T("Non synchronisées", "Not synced"), 16, 1, Dim,
+				new RectangleF(box.X + 33, box.Bottom - 42, 350, 29), near);
+		}
+		else
+		{
+			double position = track.Current;
+			int focus = lyrics.LineAt(position);
+			float centerY = box.Y + box.Height / 2f - 10;
+			Round(new RectangleF(box.X + 24, centerY - 36, 4, 72), 2, Accent);
+			if (focus < 0)
+				Str("♪", 30, 2, Accent, new RectangleF(box.X + 44, centerY - 32, box.Width - 88, 64), near);
+
+			for (int delta = -2; delta <= 2; delta++)
+			{
+				int i = focus + delta;
+				if (i < 0 || i >= lyrics.Lines.Length)
+					continue;
+				var area = new RectangleF(box.X + 44, centerY + delta * 57 - 28, box.Width - 88, 56);
+				LyricLine line = lyrics.Lines[i];
+				if (delta == 0 && line.Text.Length > 0)
+					WristView.DrawActiveLyric(g, line, lyrics.WordAt(i, position), area, 31, Text, Accent, near);
+				else
+					Str(line.Text.Length == 0 ? "♪" : line.Text, delta == 0 ? 30 : 23, 1,
+						delta == 0 ? Accent : delta == 1 ? Dim : Mix(Sub, Dim, 0.65f), area, near);
 			}
 		}
-		g.Restore(gstate);
-		if (s.State == 2)
-		{
-			Str(L.T("Non synchronisées", "Not synced"), 15, 1, Dim, new RectangleF(box.Right - 262, box.Y + 10, 240f, 24f), far);
-		}
-		Str("LRCLIB", 15, 1, Mix(Sub, Dim, 0.7f), new RectangleF(box.X + 22, box.Bottom - 32, 200f, 24f), near);
+		Str("LRCLIB", 15, 1, Dim, new RectangleF(box.Right - 155, box.Bottom - 42, 122, 29), far);
 	}
 
 	private void Choice(string id, Rectangle r, string[] labels, int sel, bool usable, Action<int> set)
@@ -2186,55 +1884,50 @@ internal class Panel : IDisposable
 			}
 		}
 		float t = Anim("g" + id, flag ? 1 : 0, r);
-		float num4 = Anim("s" + id, sel, r);
+		float num4 = Math.Max(0, Math.Min(num - 1, Anim("s" + id, sel, r, spatial: true)));
 		float num5 = (usable ? 1f : 0.4f);
-		Round(r, 7f, Mix(Page, Mix(Group, GroupHot, t), num5));
+		Round(r, 16f, Mix(Page, Mix(Group, GroupHot, t), num5));
 		Round(new RectangleF((float)r.X + num4 * num2, r.Y, num2, r.Height), 7f, Mix(Page, Mix(Thumb, ThumbHot, t), num5));
 		for (int num6 = 0; num6 < num; num6++)
 		{
-			Str(labels[num6], 19, (num6 == sel) ? 1 : 0, Mix(Page, White, num5 * ((num6 == sel) ? 1f : ((hover == id + num6) ? 0.9f : 0.42f))), new RectangleF((float)r.X + (float)num6 * num2, r.Y - 1, num2, r.Height), center);
+			Str(labels[num6], 19, (num6 == sel) ? 1 : 0, num6 == sel && usable ? Accent : Dim, new RectangleF((float)r.X + (float)num6 * num2, r.Y - 1, num2, r.Height), center);
 		}
 	}
 
-	private void DrawProgress(NowPlaying n)
+	private void DrawProgress(NowPlaying track)
 	{
-		Rectangle r = new Rectangle(529, 222, 692, 60);
-		if (n.CanSeek)
+		const int left = 519;
+		const int width = 692;
+		const int railY = 234;
+		Rectangle area = new Rectangle(509, 221, 713, 62);
+		bool canSeek = track?.CanSeek == true && track.Duration > 0;
+		if (canSeek)
 		{
-			double duration = n.Duration;
-			string key = n.Title + n.Artist;
-			Zone zone = Add("seek", new Rectangle(529, 214, 692, 44), null);
-			zone.Lo = 539f;
-			zone.Hi = 1211f;
-			zone.Slide = (float v) =>
-			{
-				seek = v;
-			};
+			string key = Lyrics.TrackKey(track);
+			Zone zone = Add("seek", new Rectangle(left - 8, 217, width + 16, 40), null);
+			zone.Lo = left;
+			zone.Hi = left + width;
+			zone.Slide = value => seek = value;
 			zone.Done = () =>
 			{
 				NowPlaying now = media.Now;
-				if (seek >= 0f && now != null && now.Title + now.Artist == key)
-				{
-					media.Seek((double)seek * duration);
-				}
-				seek = -1f;
+				if (seek >= 0 && now?.CanSeek == true && Lyrics.TrackKey(now) == key)
+					media.Seek(seek * now.Duration);
+				seek = -1;
 			};
 		}
-		if (Vis(r))
-		{
-			double num = ((seek >= 0f) ? ((double)seek * n.Duration) : n.Current);
-			float num2 = (float)(672.0 * Math.Min(1.0, num / n.Duration));
-			float num3 = Anim("kseek", (n.CanSeek && (hover == "seek" || seek >= 0f)) ? 1 : 0, r);
-			RectangleF rectangleF = new RectangleF(539f, 231.5f, 672f, 9f);
-			Round(rectangleF, 4.5f, Track);
-			BlueBar(rectangleF, Math.Max(9f, num2), 4.5f);
-			if (num3 > 0f)
-			{
-				Dot(539f + num2, 236f, 11f * num3, White);
-			}
-			Str(Time(num), 17, 1, Dim, new RectangleF(539f, 248f, 120f, 26f), near);
-			Str(Time(n.Duration), 17, 1, Dim, new RectangleF(1091f, 248f, 120f, 26f), far);
-		}
+
+		if (!Vis(area)) return;
+		double duration = track?.Duration ?? 0;
+		double position = seek >= 0 && canSeek ? seek * duration : track?.Current ?? 0;
+		float elapsed = duration > 0 ? (float)(width * Math.Max(0, Math.Min(1, position / duration))) : 0;
+		Round(new RectangleF(left, railY, width, 6), 3, Track);
+		if (elapsed > 0)
+			Round(new RectangleF(left, railY, elapsed, 6), 3, Accent);
+		if (canSeek && (hover == "seek" || seek >= 0))
+			Dot(left + elapsed, railY + 3, 7, Text);
+		Str(track == null ? "—" : Time(position), 17, 1, Dim, new RectangleF(left, 246, 145, 27), near);
+		Str(duration > 0 ? Time(duration) : "—", 17, 1, Dim, new RectangleF(1071, 246, 140, 27), far);
 	}
 
 	private string MicName()
@@ -2280,7 +1973,7 @@ internal class Panel : IDisposable
 			return L.T("Démarrage", "Starting");
 		}
 		c = Green;
-		return L.T("Active, 21 ms de latence", "On, 21 ms of latency");
+		return L.F("FastEnhancer actif · {0} ms dans MixMic", "FastEnhancer on · {0} ms in MixMic", (int)Math.Round(Denoiser.DelayMs));
 	}
 
 	private void Denoise(int y)
@@ -2340,7 +2033,7 @@ internal class Panel : IDisposable
 			{
 				float num4 = Anim("r" + micInfo3.Id, flag ? 1 : 0, rectangle);
 				float num5 = Hover(id, rectangle);
-				Round(rectangle, 7f, Mix(Mix(Button, Hot, num5), Mix(BlueB, BlueA, 0.35f * num5), num4));
+				Round(rectangle, 16f, Mix(Mix(Button, Hot, num5), Mix(AccentDark, Accent, 0.35f * num5), num4));
 				Str(micInfo3.Title, 22, 1, Mix(Text, White, num4), new RectangleF(rectangle.X + 20, num2 - 1, 270f, 50f), near);
 				Str(micInfo3.Detail, 18, 1, Mix(Dim, White, num4 * 0.85f), new RectangleF(rectangle.X + 300, num2, flag ? 380 : 530, 50f), near);
 				if (flag)
@@ -2389,147 +2082,6 @@ internal class Panel : IDisposable
 		{
 			engine.Cable = !engine.Cable;
 		});
-		VoiceChange(604);
-	}
-
-	private void VoiceChange(int y)
-	{
-		int num = (CanDenoise ? engine.Changer.Preset : 0);
-		Color subColor = Dim;
-		string sub;
-		if (!CanDenoise)
-		{
-			subColor = Warn;
-			sub = (engine.CablePresent ? L.T("Nécessite la sortie par câble virtuel", "Requires the virtual cable output") : L.T("Nécessite VB-Cable pour le micro Steam Link", "Requires VB-Cable for the Steam Link mic"));
-		}
-		else if (num == 0)
-		{
-			sub = L.T("Voix méconnaissable mais naturelle", "Unrecognizable but natural voice");
-		}
-		else
-		{
-			subColor = Green;
-			sub = L.T("Active, 23 ms de latence", "On, 23 ms of latency");
-		}
-		Label(y, 58, L.T("Changeur de voix", "Voice changer"), sub, subColor, CanDenoise);
-		Choice("vchg", new Rectangle(867, y + 7, 344, 44), new string[4]
-		{
-			L.T("Non", "No"),
-			L.T("Grave", "Deeper"),
-			L.T("Aiguë", "Higher"),
-			L.T("Perso", "Manual")
-		}, num, CanDenoise, (int v) =>
-		{
-			if (v == 3)
-			{
-				engine.Changer.Customize();
-			}
-			else
-			{
-				engine.Changer.Preset = v;
-			}
-		});
-	}
-
-	private void DrawChanger()
-	{
-		VoiceChanger vc = engine.Changer;
-		float effSemitones = vc.EffSemitones;
-		float effTimbre = vc.EffTimbre;
-		VoiceChange(96);
-		Line(168);
-		SliderRow("vcpitch", 184, L.T("Hauteur, en demi-tons", "Pitch, in semitones"), (effSemitones + 12f) / 24f, 0f, CanDenoise, (float num5) =>
-		{
-			vc.Customize();
-			vc.Semitones = (float)Math.Round(num5 * 24f - 12f);
-		}, Signed(effSemitones));
-		SliderRow("vctimbre", 258, L.T("Timbre, en %", "Timbre, in %"), (effTimbre + 30f) / 60f, 0f, CanDenoise, (float num5) =>
-		{
-			vc.Customize();
-			vc.Timbre = (float)Math.Round(num5 * 60f - 30f);
-		}, Signed(effTimbre));
-		SwitchRow("vcrobot", 332, 58, L.T("Voix de robot", "Robot voice"), L.T("Hauteur fixe, comme une machine", "Flat pitch, like a machine"), Dim, vc.Robot, CanDenoise, () =>
-		{
-			vc.Robot = !vc.Robot;
-		});
-		SwitchRow("vcmon", 404, 58, L.T("M'entendre", "Hear myself"), L.T("Avec un casque, sinon effet Larsen", "Use headphones, or it will howl"), engine.MonitorVoice ? Warn : Dim, engine.MonitorVoice, CanDenoise, () =>
-		{
-			engine.MonitorVoice = !engine.MonitorVoice;
-		});
-		Section(L.T("Préréglages", "Presets"), 472);
-		string[] array = new string[8]
-		{
-			L.T("Homme", "Man"),
-			L.T("Femme", "Woman"),
-			L.T("Enfant", "Child"),
-			L.T("Géant", "Giant"),
-			L.T("Monstre", "Monster"),
-			L.T("Lutin", "Elf"),
-			L.T("Robot", "Robot"),
-			L.T("Androïde", "Android")
-		};
-		int num = 205;
-		int num2 = (int)Math.Round(effSemitones);
-		int num3 = (int)Math.Round(effTimbre);
-		for (int num4 = 0; num4 < Voices.Length; num4++)
-		{
-			int[] v = Voices[num4];
-			bool flag = CanDenoise && vc.Preset == 3 && num2 == v[0] && num3 == v[1] && vc.Robot == (v[2] == 1);
-			PresetButton("vp" + num4, new Rectangle(355 + num4 % 4 * (num + 12), 508 + num4 / 4 * 56, num, 46), array[num4], flag, () =>
-			{
-				vc.Customize();
-				vc.Semitones = v[0];
-				vc.Timbre = v[1];
-				vc.Robot = v[2] == 1;
-			});
-		}
-		if (AiVoice.Available)
-		{
-			Color subColor = Dim;
-			string sub = L.T("Modèle privé, sur ce PC uniquement", "Private model, on this PC only");
-			if (engine.AiError != "")
-			{
-				subColor = Warn;
-				sub = engine.AiError;
-			}
-			else if (engine.AiVoiceOn && CanDenoise)
-			{
-				subColor = (engine.AiActive ? Green : Dim);
-				sub = (engine.AiActive ? L.F("Active, {0} ms de latence en plus", "On, {0} ms of extra latency", (int)Math.Round(15.291666666666666)) : L.T("En attente de la voix", "Waiting for your voice"));
-			}
-			SwitchRow("vcai", 624, 58, L.T("Voix IA (expérimental)", "AI voice (experimental)"), sub, subColor, engine.AiVoiceOn && CanDenoise, CanDenoise, () =>
-			{
-				engine.AiVoiceOn = !engine.AiVoiceOn;
-			});
-		}
-		else if (Vis(new Rectangle(355, 618, 856, 28)))
-		{
-			Str(L.T("Bouger un curseur passe en Perso. M'entendre s'arrête hors de cette page.", "Moving a slider switches to Manual. Hear myself stops outside this page."), 17, 1, Dim, new RectangleF(355f, 618f, 856f, 28f), near);
-		}
-	}
-
-	private void PresetButton(string id, Rectangle r, string label, bool on, Action click)
-	{
-		Add(id, r, click);
-		if (Vis(r))
-		{
-			Round(r, 7f, on ? BlueB : Mix(Button, Hot, Hover(id, r)));
-			Str(label, 19, 1, on ? White : Text, new RectangleF(r.X, r.Y - 1, r.Width, r.Height), center);
-		}
-	}
-
-	private static string Signed(float v)
-	{
-		int num = (int)Math.Round(v);
-		if (num <= 0)
-		{
-			if (num >= 0)
-			{
-				return "0";
-			}
-			return "−" + -num;
-		}
-		return "+" + num;
 	}
 
 	private void VoicePath(Rectangle box)
@@ -2537,14 +2089,14 @@ internal class Panel : IDisposable
 		if (Vis(box))
 		{
 			bool voiceThroughApp = engine.VoiceThroughApp;
-			double a = Math.Max(0.0, engine.VoiceDelayMs - 20.0 - engine.OutputLatencyMs - (engine.DenoiseActive ? 21.333333333333332 : 0.0));
+			double a = Math.Max(0.0, engine.VoiceDelayMs - 20.0 - engine.OutputLatencyMs - (engine.DenoiseActive ? Denoiser.DelayMs : 0.0));
 			Round(box, 18f, Sub);
 			Str(L.T("Trajet de la voix", "Voice path"), 18, 2, Mix(Page, Text, 0.8f), new RectangleF(box.X + 24, box.Y + 10, 300f, 28f), near);
 			Str(voiceThroughApp ? L.F("Latence ajoutée : {0} ms", "Added latency: {0} ms", (int)Math.Round(engine.VoiceDelayMs)) : L.T("Aucune latence ajoutée", "No added latency"), 18, 1, Dim, new RectangleF(box.Right - 384, box.Y + 10, 360f, 28f), far);
 			g.FillRectangle(B(Hot), box.X + 30, box.Y + 53, 606, 2);
 			Node(box.X + 24, box.Y, MicName(), voiceThroughApp ? "20 ms" : L.T("Entrée", "Input"), on: true);
-			Node(box.X + 226, box.Y, engine.DenoiseActive ? L.T("Bruit supprimé", "Noise removed") : L.T("Sans filtre", "No filter"), engine.DenoiseActive ? "21 ms" : "", engine.DenoiseActive);
-			Node(box.X + 428, box.Y, engine.Enabled ? L.T("Voix et musique", "Voice and music") : L.T("Voix", "Voice"), voiceThroughApp ? ((int)Math.Round(a) + " ms") : "", voiceThroughApp || engine.Enabled);
+			Node(box.X + 226, box.Y, engine.DenoiseActive ? L.T("Bruit supprimé", "Noise removed") : L.T("Sans filtre", "No filter"), engine.DenoiseActive ? ((int)Math.Round(Denoiser.DelayMs) + " ms") : "", engine.DenoiseActive);
+			Node(box.X + 428, box.Y, engine.Enabled ? L.T("Voix et musique", "Voice and music") : L.T("Entrée", "Input"),voiceThroughApp ? ((int)Math.Round(a) + " ms") : "", voiceThroughApp || engine.Enabled);
 			Node(box.X + 630, box.Y, engine.UseCable ? "CABLE Output" : "Steam Streaming Mic", voiceThroughApp ? ((int)Math.Round(engine.OutputLatencyMs) + " ms" + ((engine.OutputPeriodMs < 9.0) ? L.T(", faible latence", ", low latency") : "")) : L.T("Micro de VRChat", "VRChat mic"), engine.MicFound);
 		}
 	}
@@ -2552,7 +2104,7 @@ internal class Panel : IDisposable
 	private void Node(float x, float top, string title, string sub, bool on)
 	{
 		Dot(x + 7f, top + 54f, 9f, Sub);
-		Dot(x + 7f, top + 54f, 6.5f, on ? BlueA : Hex("586170"));
+		Dot(x + 7f, top + 54f, 6.5f, on ? Accent : Hex("586170"));
 		Str(title, 19, 1, on ? Text : Dim, new RectangleF(x, top + 66f, 190f, 28f), near);
 		Str(sub, 16, 1, Dim, new RectangleF(x, top + 92f, 190f, 24f), near);
 	}
@@ -2563,7 +2115,7 @@ internal class Panel : IDisposable
 		{
 			return;
 		}
-		BigGraph(new Rectangle(355, 100, 420, 204), L.T("Processeur", "CPU"), L.F("{0} threads", "{0} threads", Environment.ProcessorCount), perf.CpuNow, perf.Cpu, BlueA);
+		BigGraph(new Rectangle(355, 100, 420, 204), L.T("Processeur", "CPU"), L.F("{0} threads", "{0} threads", Environment.ProcessorCount), perf.CpuNow, perf.Cpu, Accent);
 		BigGraph(new Rectangle(791, 100, 420, 204), "GPU", perf.GpuName, perf.GpuNow, perf.Gpu, Green);
 		Rectangle rectangle = new Rectangle(355, 320, 420, 158);
 		Round(rectangle, 18f, Sub);
@@ -2579,12 +2131,12 @@ internal class Panel : IDisposable
 			g.FillRectangle(B(Track), x, rectangle.Y + 42, width, 54f);
 			if (num4 > 0.5f)
 			{
-				g.FillRectangle(B(Heat(num3, BlueA)), x, (float)(rectangle.Y + 96) - num4, width, num4);
+				g.FillRectangle(B(Heat(num3, Accent)), x, (float)(rectangle.Y + 96) - num4, width, num4);
 			}
 		}
 		Str(L.T("Mémoire", "Memory"), 17, 1, Dim, new RectangleF(rectangle.X + 22, rectangle.Y + 108, 120f, 26f), near);
 		Str(L.F("{0} / {1} Go", "{0} / {1} GB", perf.RamUsedGo.ToString("0.0"), perf.RamTotalGo.ToString("0.0")), 17, 1, Text, new RectangleF(rectangle.Right - 222, rectangle.Y + 108, 200f, 26f), far);
-		Meter(rectangle.X + 22, rectangle.Y + 138, 376f, perf.RamPct, Heat(perf.RamPct, BlueA));
+		Meter(rectangle.X + 22, rectangle.Y + 138, 376f, perf.RamPct, Heat(perf.RamPct, Accent));
 		Rectangle rectangle2 = new Rectangle(791, 320, 420, 158);
 		Round(rectangle2, 18f, Sub);
 		string[] array = new string[4]
@@ -2627,7 +2179,7 @@ internal class Panel : IDisposable
 				Str(L.T("Fermé", "Closed"), 18, 1, Mix(Sub, Dim, 0.6f), new RectangleF(rectangle3.X + 190, num7, 200f, 34f), near);
 				continue;
 			}
-			Meter(rectangle3.X + 190, num7 + 14f, 380f, procRow.Cpu, BlueA);
+			Meter(rectangle3.X + 190, num7 + 14f, 380f, procRow.Cpu, Accent);
 			Str(procRow.Cpu.ToString("0.0") + " %", 18, 1, Text, new RectangleF(rectangle3.X + 580, num7, 84f, 34f), far);
 			Str((procRow.RamMo >= 1024.0) ? L.F("{0} Go", "{0} GB", (procRow.RamMo / 1024.0).ToString("0.0")) : L.F("{0} Mo", "{0} MB", procRow.RamMo.ToString("0")), 18, 1, Text, new RectangleF(rectangle3.Right - 182, num7, 160f, 34f), far);
 		}
@@ -2648,47 +2200,178 @@ internal class Panel : IDisposable
 
 	private void DrawSettings()
 	{
+		if (wristSettings)
+		{
+			DrawWristSettings();
+			return;
+		}
+		if (appearance)
+		{
+			DrawAppearance();
+			return;
+		}
 		if (langPicker)
 		{
 			DrawLanguages();
 			return;
 		}
-		ButtonRow("lang", 96, 58, L.T("Langue", "Language"), (Settings.Lang == "") ? L.T("Celle de Windows", "Same as Windows") : L.T("Choisie à la main", "Chosen manually"), L.Name(L.Code), () =>
+		ButtonRow("appearance", 96, 58, L.T("Apparence", "Appearance"), L.T("Palette, animations et placement au poignet", "Colors, motion and wrist placement"), ExpressiveTheme.Name(Settings.Theme), () =>
+		{
+			appearance = true;
+		});
+		ButtonRow("lang", 164, 58, L.T("Langue", "Language"), (Settings.Lang == "") ? L.T("Celle de Windows", "Same as Windows") : L.T("Choisie à la main", "Chosen manually"), L.Name(L.Code), () =>
 		{
 			langPicker = true;
 		});
-		Line(168);
-		Section("Windows", 184);
-		SwitchRow("startup", 220, 58, L.T("Démarrer avec Windows", "Start with Windows"), L.T("Démarre réduit dans la zone de notification", "Starts minimized in the notification area"), Dim, StartWithWindows, usable: true, () =>
+		Line(232);
+		Section("Windows", 244);
+		SwitchRow("startup", 276, 58, L.T("Démarrer avec Windows", "Start with Windows"), L.T("Démarre réduit dans la zone de notification", "Starts minimized in the notification area"), Dim, StartWithWindows, usable: true, () =>
 		{
 			if (SetStartup != null)
 			{
 				SetStartup(!StartWithWindows);
 			}
 		});
-		SwitchRow("tray", 288, 58, L.T("Fermer dans la zone de notification", "Close to the notification area"), Settings.CloseToTray ? L.T("Le bouton Fermer garde MixMic actif ; Quitter depuis son icône", "Close keeps MixMic running; quit from its icon") : L.T("Le bouton Fermer quitte MixMic", "Close quits MixMic"), Dim, Settings.CloseToTray, usable: true, () =>
+		SwitchRow("tray", 338, 58, L.T("Fermer dans la zone de notification", "Close to the notification area"), Settings.CloseToTray ? L.T("Le bouton Fermer garde MixMic actif ; Quitter depuis son icône", "Close keeps MixMic running; quit from its icon") : L.T("Le bouton Fermer quitte MixMic", "Close quits MixMic"), Dim, Settings.CloseToTray, usable: true, () =>
 		{
 			Settings.CloseToTray = !Settings.CloseToTray;
 		});
-		Line(360);
-		Section("SteamVR", 376);
-		SwitchRow("auto", 412, 58, L.T("Lancer au démarrage de SteamVR", "Launch with SteamVR"), vr.Connected ? L.T("S'ouvre et se ferme avec SteamVR", "Opens and closes with SteamVR") : L.T("Disponible quand SteamVR est lancé", "Available when SteamVR is running"), Dim, Auto, vr.Connected, () =>
+		Line(406);
+		Section("SteamVR", 416);
+		SwitchRow("auto", 448, 58, L.T("Lancer au démarrage de SteamVR", "Launch with SteamVR"), vr.Connected ? L.T("S'ouvre et se ferme avec SteamVR", "Opens and closes with SteamVR") : L.T("Disponible quand SteamVR est lancé", "Available when SteamVR is running"), Dim, Auto, vr.Connected, () =>
 		{
 			vr.SetAutoLaunch(!Auto);
 			Auto = vr.AutoLaunch;
 		});
-		Line(484);
-		Section("VRChat", 500);
-		Label(536, 58, "Noise Suppression", NoiseSuppression ? L.T("À désactiver dans VRChat, sinon la musique est filtrée", "Turn it off in VRChat, or the music gets filtered") : L.T("La musique ne sera pas filtrée", "The music won't be filtered"), Dim, usable: true);
-		if (Vis(new Rectangle(867, 536, 344, 58)))
+		Line(514);
+		Section("VRChat", 524);
+		Label(554, 58, "Noise Suppression", NoiseSuppression ? L.T("À désactiver dans VRChat, sinon la musique est filtrée", "Turn it off in VRChat, or the music gets filtered") : L.T("La musique ne sera pas filtrée", "The music won't be filtered"), Dim, usable: true);
+		if (Vis(new Rectangle(867, 554, 344, 58)))
 		{
-			Str(NoiseSuppression ? L.T("Activée", "On") : L.T("Désactivée", "Off"), 22, 1, NoiseSuppression ? Warn : Green, new RectangleF(867f, 536f, 344f, 56f), far);
+			Str(NoiseSuppression ? L.T("Activée", "On") : L.T("Désactivée", "Off"), 22, 1, NoiseSuppression ? Warn : Green, new RectangleF(867f, 554f, 344f, 56f), far);
 		}
-		Label(604, 58, "Microphone", L.T("À choisir une seule fois dans VRChat", "Choose it once in VRChat"), Dim, usable: true);
-		if (Vis(new Rectangle(867, 604, 344, 58)))
+		Label(616, 58, "Microphone", L.T("À choisir une seule fois dans VRChat", "Choose it once in VRChat"), Dim, usable: true);
+		if (Vis(new Rectangle(867, 616, 344, 58)))
 		{
-			Str(engine.UseCable ? "CABLE Output" : "Steam Streaming Microphone", 20, 1, Text, new RectangleF(867f, 604f, 344f, 56f), far);
+			Str(engine.UseCable ? "CABLE Output" : "Steam Streaming Microphone", 20, 1, Text, new RectangleF(867f, 616f, 344f, 56f), far);
 		}
+	}
+
+	private void DrawAppearance()
+	{
+		Section(L.T("Apparence", "Appearance"), 100);
+		SmallButton("appearanceBack", new Rectangle(1163, 94, 48, 44), "back", true, () =>
+		{
+			appearance = false;
+			Redraw();
+		});
+		Str(L.T("La palette est partagée entre Windows et le lecteur VR.", "Windows and the VR player share this palette."),
+			17, 1, Dim, new RectangleF(355, 138, 820, 28), near);
+		for (int i = 0; i < ExpressiveTheme.Keys.Length; i++)
+		{
+			string key = ExpressiveTheme.Keys[i];
+			ExpressiveTheme palette = ExpressiveTheme.Get(key);
+			Rectangle tile = new Rectangle(355 + i * 172, 180, 160, 76);
+			Add("palette" + key, tile, () => { Settings.Theme = key; Redraw(); });
+			bool selected = Settings.Theme == key;
+			if (Vis(tile))
+			{
+				Round(tile, 22, selected ? Mix(palette.Container, palette.Accent, 0.22f) : Button);
+				Dot(tile.X + 26, tile.Y + 24, 10, palette.Accent);
+				Dot(tile.X + 46, tile.Y + 24, 8, palette.Alternate);
+				Str(ExpressiveTheme.Name(key), 19, selected ? 2 : 1, selected ? Accent : Text,
+					new RectangleF(tile.X + 16, tile.Y + 39, tile.Width - 32, 29), near);
+			}
+		}
+		Section(L.T("Couleur personnalisée", "Custom color"), 272);
+		Color seed = ExpressiveTheme.ParseSeed(Settings.CustomColor);
+		DrawColorSlider("red", 308, "R", seed.R);
+		DrawColorSlider("green", 365, "G", seed.G);
+		DrawColorSlider("blue", 422, "B", seed.B);
+		Line(486);
+		SwitchRow("motion", 498, 58, L.T("Réduire les animations", "Reduce motion"),
+			L.T("Désactive les transitions de l’interface et du lecteur VR", "Disables interface and VR player transitions"),
+			Dim, Settings.ReduceMotion, true, () => { Settings.ReduceMotion = !Settings.ReduceMotion; });
+		ButtonRow("wristSettings", 570, 58, L.T("Placement au poignet", "Wrist placement"),
+			L.T("Régler chaque poignet dans SteamVR", "Adjust each wrist in SteamVR"),
+			L.T("Régler", "Adjust"), () => { wristSettings = true; Redraw(); });
+	}
+
+	internal void PreviewAppearance(bool placement)
+	{
+		SetTab(7);
+		appearance = true;
+		wristSettings = placement;
+		Redraw();
+	}
+
+	private void DrawColorSlider(string id, int y, string label, byte channel)
+	{
+		float value = channel / 255f;
+		SliderRow(id, y, label, value, value, true, v =>
+		{
+			// Read the other channels at the time of the drag.
+			Color current = ExpressiveTheme.ParseSeed(Settings.CustomColor);
+			int n = Math.Max(0, Math.Min(255, (int)Math.Round(v * 255)));
+			Color next = id == "red" ? Color.FromArgb(n, current.G, current.B)
+				: id == "green" ? Color.FromArgb(current.R, n, current.B) : Color.FromArgb(current.R, current.G, n);
+			Settings.CustomColor = "#" + next.R.ToString("X2") + next.G.ToString("X2") + next.B.ToString("X2");
+			Settings.Theme = "custom";
+		}, channel.ToString());
+	}
+
+	private void DrawWristSettings()
+	{
+		Section(L.T("Placement au poignet", "Wrist placement"), 100);
+		SmallButton("wristBack", new Rectangle(1163, 94, 48, 44), "back", true, () =>
+		{
+			wristSettings = false;
+			Redraw();
+		});
+		Label(142, 52, L.T("Poignet", "Wrist"), "", Dim, true);
+		Segment("wristHand", new Rectangle(867, 146, 344, 44), L.T("Gauche", "Left"), L.T("Droite", "Right"),
+			!leftPlacement, true, () => { leftPlacement = !leftPlacement; Redraw(); });
+		WristPlacement p = leftPlacement ? Settings.WristLeft : Settings.WristRight;
+		PlacementSlider("px", 202, "X", p.X, -0.2f, 0.2f, v => p.X = v, "0.000", " m");
+		PlacementSlider("py", 258, "Y", p.Y, -0.2f, 0.2f, v => p.Y = v, "0.000", " m");
+		PlacementSlider("pz", 314, "Z", p.Z, -0.2f, 0.2f, v => p.Z = v, "0.000", " m");
+		PlacementSlider("pitch", 370, L.T("Inclinaison", "Pitch"), p.Pitch, -180, 180, v => p.Pitch = v, "0", "°");
+		PlacementSlider("yaw", 426, L.T("Rotation", "Yaw"), p.Yaw, -180, 180, v => p.Yaw = v, "0", "°");
+		PlacementSlider("roll", 482, L.T("Roulis", "Roll"), p.Roll, -180, 180, v => p.Roll = v, "0", "°");
+		PlacementSlider("scale", 538, L.T("Taille", "Size"), p.Scale, 0.75f, 1.5f, v => p.Scale = v, "0.00", " ×");
+		Label(608, 58, L.T("Réglage du poignet", "Wrist controls"),
+			L.T("Réinitialiser ou ajuster dans SteamVR", "Reset or adjust in SteamVR"), Dim, true);
+		Action reset = () =>
+			{
+				if (leftPlacement) Settings.WristLeft = WristPlacement.Default;
+				else Settings.WristRight = WristPlacement.Default;
+				Redraw();
+			};
+		Rectangle resetButton = new Rectangle(867, 615, 160, 44);
+		Rectangle vrButton = new Rectangle(1039, 615, 172, 44);
+		Add("resetWrist", resetButton, reset);
+		if (vr.Connected && CalibrateWrist != null)
+			Add("calibrateWrist", vrButton, () => CalibrateWrist(leftPlacement ? 1 : 2));
+		if (Vis(resetButton))
+		{
+			Round(resetButton, 18, Mix(Button, Hot, Hover("resetWrist", resetButton)));
+			Str(L.T("Réinitialiser", "Reset"), 18, 1, Text, resetButton, center);
+		}
+		if (Vis(vrButton))
+		{
+			bool available = vr.Connected && CalibrateWrist != null;
+			Round(vrButton, 18, available ? Accent : Button);
+			Str(L.T("Ajuster en VR", "Adjust in VR"), 18, 1,
+				available ? ExpressiveTheme.Current.OnAccent : Dim, vrButton, center);
+		}
+	}
+
+	private void PlacementSlider(string id, int y, string label, float value, float min, float max,
+		Action<float> set, string format, string unit)
+	{
+		float normalized = (value - min) / (max - min);
+		SliderRow(id, y, label, normalized, normalized, true, v => set(min + v * (max - min)),
+			value.ToString(format, System.Globalization.CultureInfo.InvariantCulture) + unit);
 	}
 
 	private void DrawAbout()
@@ -2790,7 +2473,7 @@ internal class Panel : IDisposable
 		if (Vis(rectangle))
 		{
 			bool flag = Hover("update", rectangle) > 0f;
-			Round(rectangle, 7f, (updater.State == 3) ? Mix(BlueB, BlueA, flag ? 1 : 0) : Mix(Button, Hot, flag ? 1 : 0));
+			Round(rectangle, 16f, (updater.State == 3) ? Mix(AccentDark, Accent, flag ? 1 : 0) : Mix(Button, Hot, flag ? 1 : 0));
 			Str(text, 19, 1, (updater.State == 3) ? White : Text, new RectangleF(rectangle.X, rectangle.Y - 1, rectangle.Width, rectangle.Height), center);
 		}
 	}
@@ -2827,8 +2510,8 @@ internal class Panel : IDisposable
 			if (Vis(rectangle))
 			{
 				float t = Hover(id, rectangle);
-				Round(rectangle, 7f, flag ? Mix(BlueB, BlueA, t) : Mix(Button, Hot, t));
-				Str((code == "") ? L.F("Windows ({0})", "Windows ({0})", L.Name(L.FromWindows())) : L.Name(code), 20, 1, flag ? White : Text, new RectangleF(rectangle.X + 18, rectangle.Y - 1, rectangle.Width - 36, rectangle.Height), near);
+				Round(rectangle, 16f, flag ? Mix(Accent, White, t * 0.12f) : Mix(Button, Hot, t));
+				Str((code == "") ? L.F("Windows ({0})", "Windows ({0})", L.Name(L.FromWindows())) : L.Name(code), 20, 1, flag ? ExpressiveTheme.Current.OnAccent : Text, new RectangleF(rectangle.X + 18, rectangle.Y - 1, rectangle.Width - 36, rectangle.Height), near);
 			}
 		}
 	}
@@ -2904,8 +2587,8 @@ internal class Panel : IDisposable
 		Str(L.T("Vous pourrez changer d'avis dans Paramètres.", "You can change this later in Settings."), 19, 1, Dim, new RectangleF(rectangle.X + 32, rectangle.Y + 116, rectangle.Width - 64, 30f), near);
 		Round(rectangle3, 7f, Mix(Hot, ThumbHot, Hover("askno", rectangle3)));
 		Str(L.T("NON", "NO"), 19, 1, Text, new RectangleF(rectangle3.X, rectangle3.Y - 1, rectangle3.Width, rectangle3.Height), center);
-		Round(rectangle2, 7f, Mix(BlueB, BlueA, Hover("askyes", rectangle2)));
-		Str(L.T("OUI", "YES"), 19, 1, White, new RectangleF(rectangle2.X, rectangle2.Y - 1, rectangle2.Width, rectangle2.Height), center);
+		Round(rectangle2, 10f, Mix(Accent, White, Hover("askyes", rectangle2) * 0.2f));
+		Str(L.T("OUI", "YES"), 19, 2, Page, new RectangleF(rectangle2.X, rectangle2.Y - 1, rectangle2.Width, rectangle2.Height), center);
 	}
 
 	private void Answer(bool on)
@@ -2925,7 +2608,7 @@ internal class Panel : IDisposable
 		using Graphics graphics = Graphics.FromImage(bitmap);
 		using Pen pen = new Pen(White, (float)s * 0.06f);
 		using GraphicsPath graphicsPath = RoundPath(new RectangleF(0f, 0f, s, s), (float)s * 0.2f);
-		using LinearGradientBrush brush = new LinearGradientBrush(new Rectangle(-1, -1, s + 2, s + 2), BlueA, BlueB, 45f);
+		using LinearGradientBrush brush = new LinearGradientBrush(new Rectangle(-1, -1, s + 2, s + 2), Accent, AccentDark, 45f);
 		using GraphicsPath graphicsPath2 = RoundPath(new RectangleF((float)s * 0.38f, (float)s * 0.14f, (float)s * 0.24f, (float)s * 0.42f), (float)s * 0.12f);
 		graphics.SmoothingMode = SmoothingMode.AntiAlias;
 		if (!bar)

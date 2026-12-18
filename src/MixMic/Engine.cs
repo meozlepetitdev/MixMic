@@ -69,13 +69,9 @@ internal class Engine : IDisposable
 
 	public volatile SourceInfo[] Sources = new SourceInfo[0];
 
-	public volatile string[] Outputs = new string[0];
-
 	public volatile float Peak;
 
 	public volatile float VoicePeak;
-
-	public volatile float ListenPeak;
 
 	public volatile bool SourceFound;
 
@@ -87,39 +83,9 @@ internal class Engine : IDisposable
 
 	public readonly Equalizer Eq = new Equalizer();
 
-	public readonly Equalizer ListenEq = new Equalizer();
-
-	public volatile bool Listen;
-
-	public volatile bool Preview;
-
-	public volatile bool ListenActive;
-
-	public volatile string ListenDevice = "";
-
-	public volatile string ListenOpen = "";
-
-	public volatile float ListenVolume = 1f;
-
 	private readonly Limiter mixLimiter = new Limiter();
 
-	private readonly Limiter listenLimiter = new Limiter();
-
-	private readonly SessionGuard source = new SessionGuard("restore-source.txt", temporary: true);
-
-	private HashSet<int> sourcePids = new HashSet<int>();
-
-	private Render listen;
-
-	private Ring listenRing = Ring.Music();
-
-	private volatile float musicBoost = 1f;
-
-	private float listenGain;
-
-	private float[] eqTmp = new float[0];
-
-	private string defaultOut = "";
+	private readonly SessionGuard sourceRecovery = new SessionGuard("restore-source.txt", temporary: true);
 
 	public volatile string Error = "";
 
@@ -166,36 +132,6 @@ internal class Engine : IDisposable
 	private volatile float rawVoice;
 
 	private DateTime lastVoice;
-
-	public readonly VoiceChanger Changer = new VoiceChanger();
-
-	private volatile bool changerReset = true;
-
-	public volatile bool AiVoiceOn;
-
-	public volatile bool AiActive;
-
-	public volatile string AiError = "";
-
-	private volatile AiVoice ai;
-
-	private volatile bool aiLoading;
-
-	private volatile bool aiReset = true;
-
-	private readonly object aiLock = new object();
-
-	private DateTime aiRetry;
-
-	public volatile bool MonitorVoice;
-
-	public volatile bool MonitorActive;
-
-	private Render monitor;
-
-	private Ring monitorRing = Ring.Voice();
-
-	private string monitorOpen = "";
 
 	public volatile bool LowLatency = true;
 
@@ -251,18 +187,6 @@ internal class Engine : IDisposable
 
 	public double DenoiseMs => denoiser?.AverageMs ?? 0.0;
 
-	public bool ListenWanted
-	{
-		get
-		{
-			if (!Listen)
-			{
-				return Preview;
-			}
-			return true;
-		}
-	}
-
 	public bool SourceConflict
 	{
 		get
@@ -283,13 +207,11 @@ internal class Engine : IDisposable
 		{
 			if (!(voiceKey == ""))
 			{
-				return 20.0 + (DenoiseActive ? 21.333333333333332 : 0.0) + (AiActive ? 15.291666666666666 : 0.0) + ((Changer.Preset > 0) ? 23.0 : 0.0) + voiceRing.DelayMs + OutputLatencyMs;
+				return 20.0 + (DenoiseActive ? Denoiser.DelayMs : 0.0) + voiceRing.DelayMs + OutputLatencyMs;
 			}
 			return 0.0;
 		}
 	}
-
-	public double AiMs => ai?.AverageMs ?? 0.0;
 
 	public bool FastBroken
 	{
@@ -347,6 +269,16 @@ internal class Engine : IDisposable
 
 	private void Supervise()
 	{
+		try
+		{
+			IList<IMMDevice> devices = Wasapi.All(0);
+			sourceRecovery.RecoverPending(devices);
+			headset.RecoverPending(devices);
+		}
+		catch (Exception ex)
+		{
+			Error = ex.Message;
+		}
 		int num = 0;
 		do
 		{
@@ -368,19 +300,12 @@ internal class Engine : IDisposable
 		}
 		while (!stop.WaitOne(40));
 		StopMic();
-		StopListen();
 		StopCapture();
-		StopMonitor();
 		headset.Restore();
-		source.Restore();
 		released.Set();
 		if (denoiser != null)
 		{
 			denoiser.Dispose();
-		}
-		if (ai != null)
-		{
-			ai.Dispose();
 		}
 	}
 
@@ -412,20 +337,16 @@ internal class Engine : IDisposable
 		bool flag = sourceApp == "@cable";
 		if (sourceApp != sourceKey)
 		{
-			source.Restore();
 			full = true;
 			sourceKey = sourceApp;
 		}
 		if (full)
 		{
-			sourcePids = (flag ? new HashSet<int>() : AppProcess.Pids(sourceApp));
 			sourcePid = ((!flag) ? AppProcess.RootPid(sourceApp) : 0);
 			CablePresent = Wasapi.Find(0, CableInName) != null && Wasapi.Find(1, CableOutName) != null;
 			SourceFound = (flag ? CablePresent : (sourcePid != 0));
 			Mics = ListMics();
 			Sources = ListSources(sourceApp);
-			Outputs = ListOutputs();
-			defaultOut = Wasapi.DefaultOutput(out var _);
 		}
 		int pid = sourcePid;
 		bool useCable = UseCable;
@@ -460,7 +381,6 @@ internal class Engine : IDisposable
 		voiceBoost = ((mic == "quest") ? (1f / headsetGain) : 1f);
 		voiceKey = mic;
 		LoadDenoiser(mic != "");
-		LoadAi(mic != "");
 		if (release && released.WaitOne(0) && ServerPid() != releasedPid)
 		{
 			release = false;
@@ -468,7 +388,6 @@ internal class Engine : IDisposable
 		if (release)
 		{
 			headset.Restore();
-			source.Restore();
 			released.Set();
 		}
 		else
@@ -477,13 +396,7 @@ internal class Engine : IDisposable
 			{
 				headset.Update(new IMMDevice[1] { Wasapi.Find(0, Device) }, (int p) => true, useCable ? 1f : VoiceVolume, !useCable && (VoiceMuted || mic != ""));
 			}
-			if (full || ListenWanted || source.Ratio < 0.999f)
-			{
-				HashSet<int> pids = sourcePids;
-				source.Update(Wasapi.All(0), (int p) => pids.Contains(p), (ListenWanted && !flag && pid != 0) ? 0.01f : 1f, mute: false);
-			}
 		}
-		UpdateListen(flag);
 		headsetPresent = MicFound && headset.Present;
 		string text3 = (SourceConflict ? L.T("L'entrée VB-Cable est déjà la sortie du micro : choisissez une autre source", "The VB-Cable input is already the mic output: choose another source") : null);
 		bool flag2 = MicFound && (Enabled || mic != "");
@@ -517,7 +430,7 @@ internal class Engine : IDisposable
 				render = new Render(target, Fill, useCable && LowLatency && fastBroken != target);
 			}
 		}
-		bool flag3 = ((Enabled && flag2) || ListenActive) && SourceFound && !SourceConflict;
+		bool flag3 = Enabled && flag2 && SourceFound && !SourceConflict;
 		string text4 = (flag ? "@cable" : (sourceApp + "#" + pid));
 		if (capture != null && (!flag3 || capture.Failed || text4 != capturedSource))
 		{
@@ -537,7 +450,6 @@ internal class Engine : IDisposable
 			string cableOut = CableOutName;
 			capture = (flag ? new Capture(() => Wasapi.Client(Wasapi.Find(1, cableOut)), loopback: false, OnMusic) : new Capture(() => Wasapi.ProcessClient(pid), loopback: true, OnMusic));
 		}
-		UpdateMonitor(flag2 && mic != "");
 		if (voice != null && (mic != voiceOpen || voice.Failed || !flag2))
 		{
 			if (voice.Failed)
@@ -548,7 +460,7 @@ internal class Engine : IDisposable
 			voice.Dispose();
 			voice = null;
 			rawVoice = 0f;
-			DenoiseActive = (AiActive = false);
+			DenoiseActive = false;
 		}
 		if (voice == null && flag2 && mic != "" && DateTime.UtcNow >= voiceRetry)
 		{
@@ -559,8 +471,8 @@ internal class Engine : IDisposable
 			{
 				func = () => (!(mic == "quest")) ? OpenMic(mic) : Wasapi.Client(Wasapi.Find(0, Device));
 			}
-			denoiseReset = (changerReset = (aiReset = true));
-			voiceWrite = VoiceOut;
+			denoiseReset = true;
+			voiceWrite = (float[] buffer, int count) => voiceRing.Write(buffer, count);
 			voice = new Capture(func, loopback, OnVoice);
 		}
 		Error = text3 ?? "";
@@ -644,25 +556,6 @@ internal class Engine : IDisposable
 		return list.ToArray();
 	}
 
-	public static string[] ListOutputsPublic()
-	{
-		return ListOutputs();
-	}
-
-	private static string[] ListOutputs()
-	{
-		List<string> list = new List<string>();
-		foreach (IMMDevice item in Wasapi.All(0))
-		{
-			string text = Wasapi.Name(item);
-			if (!text.Contains("Steam Streaming Microphone") && !text.Contains("CABLE In"))
-			{
-				list.Add(text);
-			}
-		}
-		return list.ToArray();
-	}
-
 	private static string Title(string name, int pid)
 	{
 		if (titles.TryGetValue(name, out var value))
@@ -692,77 +585,6 @@ internal class Engine : IDisposable
 		return value;
 	}
 
-	private void UpdateListen(bool cableSrc)
-	{
-		string text;
-		if (ListenDevice != "")
-		{
-			text = ListenDevice;
-		}
-		else
-		{
-			text = (cableSrc ? defaultOut : source.Device);
-		}
-		bool flag = !cableSrc && source.Ratio < 0.999f;
-		bool flag2 = ListenWanted && SourceFound && !SourceConflict && text != "" && (cableSrc || flag);
-		musicBoost = ((flag2 && flag) ? (1f / source.Ratio) : 1f);
-		if (listen != null && (!flag2 || listen.Failed || text != ListenOpen))
-		{
-			StopListen();
-		}
-		if (flag2 && listen == null)
-		{
-			ListenOpen = text;
-			listenRing = Ring.Music();
-			listenGain = 0f;
-			listen = new Render(text, FillListen);
-		}
-		ListenActive = flag2;
-	}
-
-	private void UpdateMonitor(bool voiceOn)
-	{
-		string text = defaultOut;
-		bool flag = MonitorVoice && voiceOn && text != "";
-		if (monitor != null && (!flag || monitor.Failed || text != monitorOpen))
-		{
-			StopMonitor();
-		}
-		if (flag && monitor == null)
-		{
-			monitorOpen = text;
-			monitorRing = Ring.Voice();
-			monitor = new Render(text, (float[] b, int n) =>
-			{
-				monitorRing.Read(b, n);
-			});
-		}
-		MonitorActive = monitor != null;
-	}
-
-	private void StopMonitor()
-	{
-		if (monitor != null)
-		{
-			monitor.Dispose();
-			monitor = null;
-		}
-		MonitorActive = false;
-		monitorOpen = "";
-	}
-
-	private void StopListen()
-	{
-		if (listen != null)
-		{
-			listen.Dispose();
-			listen = null;
-		}
-		ListenActive = false;
-		ListenOpen = "";
-		ListenPeak = 0f;
-	}
-
 	private void StopCapture()
 	{
 		if (capture != null)
@@ -776,54 +598,8 @@ internal class Engine : IDisposable
 
 	private void OnMusic(float[] b, int n)
 	{
-		float num = musicBoost;
-		if (num != 1f)
-		{
-			for (int i = 0; i < n; i++)
-			{
-				b[i] *= num;
-			}
-		}
-		bool listenActive = ListenActive;
-		bool preview = Preview;
-		if (listenActive && !preview)
-		{
-			if (eqTmp.Length < n)
-			{
-				eqTmp = new float[n];
-			}
-			Array.Copy(b, eqTmp, n);
-			ListenEq.Process(eqTmp, n);
-			listenRing.Write(eqTmp, n);
-		}
 		Eq.Process(b, n);
 		ring.Write(b, n);
-		if (listenActive && preview)
-		{
-			listenRing.Write(b, n);
-		}
-	}
-
-	private void FillListen(float[] b, int n)
-	{
-		listenRing.Read(b, n);
-		float listenVolume = ListenVolume;
-		float num = 0f;
-		for (int i = 0; i < n; i++)
-		{
-			if ((i & 1) == 0)
-			{
-				listenGain += (listenVolume - listenGain) * 0.002f;
-			}
-			b[i] *= listenGain;
-			float num2 = Math.Abs(b[i]);
-			if (num2 > num)
-			{
-				num = num2;
-			}
-		}
-		listenLimiter.Process(b, n);
-		ListenPeak = Math.Max(num, ListenPeak * 0.9f);
 	}
 
 	private void Suspend(Exception e)
@@ -908,103 +684,7 @@ internal class Engine : IDisposable
 			}
 		}
 		DenoiseActive = false;
-		VoiceOut(b, n);
-	}
-
-	private void LoadAi(bool needed)
-	{
-		if (!AiVoiceOn)
-		{
-			AiError = "";
-			AiActive = false;
-		}
-		if (AiError != "" && DateTime.UtcNow > aiRetry)
-		{
-			AiError = "";
-			aiReset = true;
-		}
-		if ((!AiVoiceOn || !needed) && ai != null && !aiLoading)
-		{
-			AiVoice aiVoice = ai;
-			ai = null;
-			lock (aiLock)
-			{
-				aiVoice.Dispose();
-			}
-		}
-		if (!AiVoiceOn || !needed || ai != null || aiLoading || AiError != "" || !AiVoice.Available)
-		{
-			return;
-		}
-		aiLoading = true;
-		ThreadPool.QueueUserWorkItem((object param0) =>
-		{
-			try
-			{
-				ai = new AiVoice(AiVoice.ModelPath, 1);
-				aiReset = true;
-			}
-			catch (Exception ex)
-			{
-				aiRetry = DateTime.UtcNow.AddSeconds(10.0);
-				AiError = ex.Message;
-			}
-			aiLoading = false;
-		});
-	}
-
-	private void VoiceOut(float[] b, int n)
-	{
-		bool aiActive = false;
-		if (AiVoiceOn && AiError == "" && ai != null)
-		{
-			lock (aiLock)
-			{
-				AiVoice aiVoice = ai;
-				if (aiVoice != null)
-				{
-					try
-					{
-						if (aiReset)
-						{
-							aiVoice.Reset();
-							aiReset = false;
-						}
-						aiVoice.Process(b, n);
-						aiActive = true;
-					}
-					catch (Exception ex)
-					{
-						aiRetry = DateTime.UtcNow.AddSeconds(10.0);
-						AiError = ex.Message;
-						aiReset = true;
-					}
-				}
-			}
-		}
-		else
-		{
-			aiReset = true;
-		}
-		AiActive = aiActive;
-		if (Changer.Preset > 0)
-		{
-			if (changerReset)
-			{
-				Changer.Reset();
-				changerReset = false;
-			}
-			Changer.Process(b, n);
-		}
-		else
-		{
-			changerReset = true;
-		}
 		voiceRing.Write(b, n);
-		if (MonitorActive)
-		{
-			monitorRing.Write(b, n);
-		}
 	}
 
 	public static IAudioClient OpenMic(string id)
@@ -1094,7 +774,7 @@ internal class Engine : IDisposable
 		{
 			voice.Dispose();
 			voice = null;
-			DenoiseActive = (AiActive = false);
+			DenoiseActive = false;
 		}
 		if (render != null)
 		{

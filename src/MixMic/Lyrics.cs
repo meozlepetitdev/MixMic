@@ -68,7 +68,7 @@ internal class Lyrics : IDisposable
 		wake.Set();
 	}
 
-	private static string Key(NowPlaying n)
+	public static string TrackKey(NowPlaying n)
 	{
 		return n.Title + "\n" + n.Artist + "\n" + n.Album + "\n" + Math.Round(n.Duration);
 	}
@@ -111,7 +111,7 @@ internal class Lyrics : IDisposable
 			Current = null;
 			return;
 		}
-		string text = Key(now);
+		string text = TrackKey(now);
 		LyricsSet current = Current;
 		if (current != null && current.Key == text && (current.State != 5 || DateTime.UtcNow < retryAt))
 		{
@@ -144,7 +144,7 @@ internal class Lyrics : IDisposable
 				Remember(text, lyricsSet2);
 			}
 			NowPlaying now2 = media.Now;
-			if (Enabled && now2 != null && Key(now2) == text)
+			if (Enabled && now2 != null && TrackKey(now2) == text)
 			{
 				Current = lyricsSet2;
 			}

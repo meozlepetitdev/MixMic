@@ -16,10 +16,20 @@ jobs:
       - name: Build MixMic release
         shell: powershell
         run: .\build.cmd release
+      - name: Find release notes
+        id: notes
+        shell: pwsh
+        run: |
+          $path = "docs/releases/$($env:GITHUB_REF_NAME).md"
+          if (Test-Path -LiteralPath $path) {
+            "path=$path" >> $env:GITHUB_OUTPUT
+          }
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           name: MixMic ${{ github.ref_name }}
+          body_path: ${{ steps.notes.outputs.path }}
+          fail_on_unmatched_files: true
           files: |
             dist/MixMic-*.zip
             dist/MixMic-*.zip.sha256

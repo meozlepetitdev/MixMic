@@ -16,7 +16,9 @@ internal class Media : IDisposable
 
 	public volatile NowPlaying Now;
 
-	public volatile Bitmap Cover;
+	private readonly object coverLock = new object();
+
+	public Bitmap Cover { get; private set; }
 
 	public volatile string Error = "";
 
@@ -32,15 +34,19 @@ internal class Media : IDisposable
 
 	private GlobalSystemMediaTransportControlsSessionManager manager;
 
+	private GlobalSystemMediaTransportControlsSession session;
+
+	private string selectedApp = "";
+
+	private int sessionsDirty = 1;
+
+	private int propertiesDirty = 1;
+
+	private int playbackDirty = 1;
+
 	private string coverKey = "";
 
-	private int coverHash;
-
-	private int coverTries;
-
 	private DateTime holdUntil;
-
-	private Bitmap retired;
 
 	public Media()
 	{
@@ -88,18 +94,34 @@ internal class Media : IDisposable
 		Send((GlobalSystemMediaTransportControlsSession s) => s.TrySkipPreviousAsync());
 	}
 
+	public bool DrawCover(Graphics graphics, Rectangle area, Bitmap expected)
+	{
+		lock (coverLock)
+		{
+			if (Cover == null || Cover != expected)
+				return false;
+			graphics.DrawImage(Cover, area);
+			return true;
+		}
+	}
+
+	private void SetCover(Bitmap value)
+	{
+		lock (coverLock)
+		{
+			Bitmap previous = Cover;
+			Cover = value;
+			previous?.Dispose();
+		}
+	}
+
 	public void Seek(double seconds)
 	{
 		NowPlaying now = Now;
 		if (now != null && now.CanSeek)
 		{
-			NowPlaying nowPlaying = new NowPlaying();
-			nowPlaying.Title = now.Title;
-			nowPlaying.Artist = now.Artist;
-			nowPlaying.Album = now.Album;
-			nowPlaying.Playing = now.Playing;
-			nowPlaying.CanSeek = true;
-			nowPlaying.Duration = now.Duration;
+			seconds = Math.Max(0, Math.Min(now.Duration, seconds));
+			NowPlaying nowPlaying = now.Copy();
 			nowPlaying.Position = seconds;
 			nowPlaying.At = DateTime.UtcNow;
 			holdUntil = DateTime.UtcNow.AddSeconds(1.5);
@@ -131,21 +153,75 @@ internal class Media : IDisposable
 
 	private void Run()
 	{
-		while (!stop)
+		try
+		{
+			while (!stop)
+			{
+				try
+				{
+					Step();
+					Error = "";
+				}
+				catch (Exception ex)
+				{
+					Error = ex.Message;
+					ResetManager();
+				}
+				// App is a public setting and can change without a WinRT event.
+				wake.WaitOne(1000);
+			}
+		}
+		finally { ResetManager(); }
+	}
+
+	private void SessionsChanged(GlobalSystemMediaTransportControlsSessionManager sender, object args)
+	{
+		Interlocked.Exchange(ref sessionsDirty, 1);
+		wake.Set();
+	}
+
+	private void PropertiesChanged(GlobalSystemMediaTransportControlsSession sender, object args)
+	{
+		Interlocked.Exchange(ref propertiesDirty, 1);
+		wake.Set();
+	}
+
+	private void PlaybackChanged(GlobalSystemMediaTransportControlsSession sender, object args)
+	{
+		Interlocked.Exchange(ref playbackDirty, 1);
+		wake.Set();
+	}
+
+	private void UnsubscribeSession()
+	{
+		if (session == null) return;
+		try
+		{
+			session.MediaPropertiesChanged -= PropertiesChanged;
+			session.PlaybackInfoChanged -= PlaybackChanged;
+			session.TimelinePropertiesChanged -= PlaybackChanged;
+		}
+		catch (Exception) { }
+		session = null;
+	}
+
+	private void ResetManager()
+	{
+		UnsubscribeSession();
+		if (manager != null)
 		{
 			try
 			{
-				Step();
-				Error = "";
+				manager.SessionsChanged -= SessionsChanged;
+				manager.CurrentSessionChanged -= SessionsChanged;
 			}
-			catch (Exception ex)
-			{
-				Error = ex.Message;
-				Now = null;
-				manager = null;
-			}
-			wake.WaitOne(400);
+			catch (Exception) { }
 		}
+		manager = null;
+		Now = null;
+		SetCover(null);
+		coverKey = "";
+		Interlocked.Exchange(ref sessionsDirty, 1);
 	}
 
 	private void Step()
@@ -153,29 +229,51 @@ internal class Media : IDisposable
 		if (manager == null)
 		{
 			manager = Get(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+			manager.SessionsChanged += SessionsChanged;
+			manager.CurrentSessionChanged += SessionsChanged;
+			Interlocked.Exchange(ref sessionsDirty, 1);
 		}
-		GlobalSystemMediaTransportControlsSession globalSystemMediaTransportControlsSession = null;
 		string app = App;
-		if (app != "")
+		if (Interlocked.Exchange(ref sessionsDirty, 0) != 0 || selectedApp != app)
 		{
-			foreach (GlobalSystemMediaTransportControlsSession session in manager.GetSessions())
+			selectedApp = app;
+			GlobalSystemMediaTransportControlsSession candidate = null;
+			if (!string.IsNullOrEmpty(app))
 			{
-				if (session.SourceAppUserModelId.IndexOf(app, StringComparison.OrdinalIgnoreCase) >= 0)
+				foreach (GlobalSystemMediaTransportControlsSession s in manager.GetSessions())
 				{
-					globalSystemMediaTransportControlsSession = session;
-					break;
+					if ((s.SourceAppUserModelId ?? "").IndexOf(app, StringComparison.OrdinalIgnoreCase) >= 0)
+					{
+						candidate = s;
+						break;
+					}
 				}
 			}
+			candidate = candidate ?? manager.GetCurrentSession();
+			// Refresh the session on topology changes, even when its app ID is unchanged.
+			UnsubscribeSession();
+			session = candidate;
+			if (session != null)
+			{
+				session.MediaPropertiesChanged += PropertiesChanged;
+				session.PlaybackInfoChanged += PlaybackChanged;
+				session.TimelinePropertiesChanged += PlaybackChanged;
+				Interlocked.Exchange(ref propertiesDirty, 1);
+				Interlocked.Exchange(ref playbackDirty, 1);
+			}
+			else
+			{
+				Now = null;
+				SetCover(null);
+				coverKey = "";
+			}
 		}
-		if (globalSystemMediaTransportControlsSession == null)
+		if (session == null)
 		{
 			lock (commands)
 			{
 				commands.Clear();
 			}
-			Now = null;
-			Cover = null;
-			coverKey = "";
 			return;
 		}
 		while (true)
@@ -188,50 +286,54 @@ internal class Media : IDisposable
 					break;
 				}
 				func = commands.Dequeue();
-				goto IL_00ff;
 			}
-			IL_00ff:
-			Get(func(globalSystemMediaTransportControlsSession));
+			Get(func(session));
+			Interlocked.Exchange(ref playbackDirty, 1);
 		}
-		GlobalSystemMediaTransportControlsSessionMediaProperties globalSystemMediaTransportControlsSessionMediaProperties = Get(globalSystemMediaTransportControlsSession.TryGetMediaPropertiesAsync());
-		GlobalSystemMediaTransportControlsSessionPlaybackInfo playbackInfo = globalSystemMediaTransportControlsSession.GetPlaybackInfo();
-		GlobalSystemMediaTransportControlsSessionTimelineProperties timelineProperties = globalSystemMediaTransportControlsSession.GetTimelineProperties();
-		NowPlaying nowPlaying = new NowPlaying();
-		nowPlaying.Title = globalSystemMediaTransportControlsSessionMediaProperties.Title ?? "";
-		nowPlaying.Artist = globalSystemMediaTransportControlsSessionMediaProperties.Artist ?? "";
-		nowPlaying.Album = globalSystemMediaTransportControlsSessionMediaProperties.AlbumTitle ?? "";
+		bool metadataChanged = Interlocked.Exchange(ref propertiesDirty, 0) != 0 || Now == null;
+		Interlocked.Exchange(ref playbackDirty, 0);
+		// Timeline events are not delivered reliably by every player. Refresh the
+		// inexpensive playback state once per second as a fallback.
+		NowPlaying nowPlaying = Now?.Copy() ?? new NowPlaying();
+		if (metadataChanged)
+		{
+			GlobalSystemMediaTransportControlsSessionMediaProperties p = Get(session.TryGetMediaPropertiesAsync());
+			nowPlaying.Title = p.Title ?? "";
+			nowPlaying.Artist = p.Artist ?? "";
+			nowPlaying.Album = p.AlbumTitle ?? "";
+			nowPlaying.AppId = session.SourceAppUserModelId ?? "";
+			string key = nowPlaying.Title + "\n" + nowPlaying.Artist + "\n" + nowPlaying.Album;
+			if (key != coverKey || Cover == null)
+			{
+				if (key != coverKey) SetCover(null);
+				coverKey = key;
+				try { LoadCover(p); }
+				catch (Exception) { /* Artwork is optional. */ }
+			}
+		}
+		GlobalSystemMediaTransportControlsSessionPlaybackInfo playbackInfo = session.GetPlaybackInfo();
+		GlobalSystemMediaTransportControlsSessionTimelineProperties timelineProperties = session.GetTimelineProperties();
 		nowPlaying.Playing = playbackInfo.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
 		nowPlaying.Duration = (timelineProperties.EndTime - timelineProperties.StartTime).TotalSeconds;
 		nowPlaying.Position = (timelineProperties.Position - timelineProperties.StartTime).TotalSeconds;
 		nowPlaying.At = timelineProperties.LastUpdatedTime.UtcDateTime;
+		if (nowPlaying.At == DateTime.MinValue || nowPlaying.At > DateTime.UtcNow)
+			nowPlaying.At = DateTime.UtcNow;
 		nowPlaying.CanSeek = playbackInfo.Controls.IsPlaybackPositionEnabled && nowPlaying.Duration > 0.0;
+		nowPlaying.CanToggle = playbackInfo.Controls.IsPlayEnabled || playbackInfo.Controls.IsPauseEnabled;
+		nowPlaying.CanPrevious = playbackInfo.Controls.IsPreviousEnabled;
+		nowPlaying.CanNext = playbackInfo.Controls.IsNextEnabled;
 		NowPlaying now = Now;
-		if (now == null || DateTime.UtcNow > holdUntil || now.Title != nowPlaying.Title)
+		if (now == null || DateTime.UtcNow > holdUntil || now.Title != nowPlaying.Title || now.Artist != nowPlaying.Artist || now.Playing != nowPlaying.Playing)
 		{
 			Now = nowPlaying;
 		}
-		LoadCover(globalSystemMediaTransportControlsSessionMediaProperties, nowPlaying.Title + "\n" + nowPlaying.Artist + "\n" + globalSystemMediaTransportControlsSessionMediaProperties.AlbumTitle);
 	}
 
-	private void LoadCover(GlobalSystemMediaTransportControlsSessionMediaProperties p, string key)
+	private void LoadCover(GlobalSystemMediaTransportControlsSessionMediaProperties p)
 	{
-		if (key != coverKey)
-		{
-			coverKey = key;
-			coverTries = 0;
-		}
-		if (coverTries >= 6)
-		{
-			return;
-		}
-		coverTries++;
 		if (p.Thumbnail == null)
 		{
-			if (coverTries == 6)
-			{
-				Cover = null;
-				coverHash = 0;
-			}
 			return;
 		}
 		byte[] array;
@@ -247,27 +349,13 @@ internal class Media : IDisposable
 			array = new byte[dataReaderLoadOperation.GetResults()];
 			dataReader.ReadBytes(array);
 		}
-		int num = 17;
-		byte[] array2 = array;
-		foreach (byte b in array2)
+		Bitmap cover;
+		using (MemoryStream stream = new MemoryStream(array))
+		using (Image img = Image.FromStream(stream))
 		{
-			num = num * 31 + b;
+			cover = Rounded(img);
 		}
-		if (num != coverHash || Cover == null)
-		{
-			Bitmap cover;
-			using (Image img = Image.FromStream(new MemoryStream(array)))
-			{
-				cover = Rounded(img);
-			}
-			if (retired != null)
-			{
-				retired.Dispose();
-			}
-			retired = Cover;
-			Cover = cover;
-			coverHash = num;
-		}
+		SetCover(cover);
 	}
 
 	public static Bitmap Rounded(Image img)

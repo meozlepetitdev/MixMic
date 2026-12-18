@@ -1,33 +1,43 @@
 # MixMic
 
-**Envoyez la musique d’une application dans votre micro VRChat, mélangée à votre voix.** MixMic capture uniquement l’application choisie et fonctionne comme fenêtre de bureau ou panneau SteamVR.
+MixMic mélange la musique d’une application et votre voix dans le micro utilisé par VRChat. Il fonctionne sur Windows et dans SteamVR.
 
-## Lecteur au poignet
+![Lecteur MixMic sur Windows](docs/screenshots/fr/ecran0.png)
 
-Le lecteur VR a été redessiné comme une montre compacte :
+## Le cadran VR
 
-- titre, artiste, pochette et progression du morceau ;
-- paroles synchronisées, ligne actuelle et suivante ;
-- état du micro, niveau d’entrée, volume musical et état de transmission ;
-- commandes accessibles au toucher : précédent, lecture/pause, suivant, volume −/+ et transmission.
+![Montre MixMic](docs/screenshots/fr/poignet.png)
 
-![Lecteur montre MixMic au poignet](docs/screenshots/fr/poignet.png)
+Le cadran vertical affiche l’heure locale, le morceau, l’artiste, la progression et les paroles. Il donne accès aux commandes du lecteur, au micro et à l’envoi de musique. Dans **Paroles › Lecteur au poignet**, choisissez **Gauche** ou **Droite**, puis tournez le poignet vers vous. Touchez les commandes avec l’autre contrôleur.
 
-Dans **Paroles**, activez le lecteur au poignet et choisissez **Gauche** ou **Droite**. Regardez le dos du poignet et touchez un bouton avec l’autre contrôleur. Le panneau se masque quand vous détournez le regard.
+- **Batteries VR** affiche le niveau du casque, des manettes et des trackers quand SteamVR le fournit. La montre signale aussi la charge et la batterie faible.
+- **Recalage** s’ouvre avec l’icône en haut à droite du cadran. Choisissez un axe, réglez la position, les angles ou la taille, puis enregistrez pour ce poignet. Les mêmes réglages sont accessibles dans **Paramètres › Apparence › Placement au poignet**.
+- **Apparence** propose quatre palettes et une couleur personnalisée qui s’applique au bureau et à la montre. L’option **Réduire les animations** coupe les transitions.
 
-## Installation et configuration
+[Voir les batteries](docs/screenshots/fr/poignet-batteries.png) · [Voir le recalage](docs/screenshots/fr/poignet-recalage.png) · [Voir les couleurs](docs/screenshots/fr/apparence.png)
 
-1. Téléchargez `MixMic-<version>.zip` depuis les [releases GitHub](https://github.com/meozlepetitdev/MixMic/releases).
-2. Décompressez l’archive dans un dossier permanent, puis lancez `MixMic.exe`.
-3. Dans **Microphone › Voix**, choisissez votre micro. Avec Quest et Steam Link, gardez **Micro Steam Link (Quest)**.
-4. Dans VRChat, choisissez **Steam Streaming Microphone** comme micro (ou **CABLE Output** si la sortie par câble virtuel est activée).
-5. Dans **Musique › Source**, choisissez l’application, puis activez **Transmettre la musique**.
-6. Dans VRChat, désactivez **Noise Suppression**, sinon la musique risque d’être filtrée.
+Les paroles viennent de [LRCLIB](https://lrclib.net/docs). MixMic met en évidence la ligne active ou le mot chanté lorsque le fichier contient les temps de chaque mot. Sans minutage, l’onglet **Paroles** affiche le texte à faire défiler manuellement. La recherche est facultative et transmet à LRCLIB le titre, l’artiste, l’album et la durée du morceau.
 
-MixMic comprend aussi la capture audio par application, le mixage voix/musique, l’atténuation de la musique quand vous parlez, deux égaliseurs, la suppression de bruit locale et les paroles synchronisées LRCLIB.
+## Installation
+
+1. Décompressez l’[archive Windows](https://github.com/meozlepetitdev/MixMic/releases) dans un dossier permanent et lancez `MixMic.exe`.
+2. Dans **Microphone › Entrée**, choisissez votre micro. Pour un Quest avec Steam Link, gardez **Micro Steam Link (Quest)**.
+3. Dans VRChat, choisissez **Steam Streaming Microphone**, ou **CABLE Output** si vous utilisez la sortie par câble virtuel.
+4. Dans **Musique › Source**, choisissez l’application à capturer. Revenez dans **Lecteur** pour activer l’envoi.
+5. Pour que VRChat préserve la musique envoyée, désactivez sa propre suppression du bruit.
+
+## Anti-bruit du micro
+
+MixMic utilise [FastEnhancer Base 48 kHz](https://github.com/aask1357/fastenhancer) sur CPU avant de mélanger la voix à la musique. Le filtre ajoute environ 21 ms au traitement interne de MixMic. La latence totale dépend aussi de Windows, du micro et de la sortie. Le filtre nécessite Windows 11 24H2 ou une version ultérieure. Pour filtrer directement le micro Steam Link, activez la sortie par câble virtuel et choisissez **CABLE Output** dans VRChat.
+
+MixMic comporte aussi un égaliseur pour la musique envoyée, un réglage d’atténuation pendant la parole et une vue des performances système.
+
+## Mise à jour
+
+Dans **Paramètres › À propos**, **Installer** télécharge l’archive de la release, vérifie son SHA-256 et ferme MixMic pour remplacer ses fichiers. Les réglages sont conservés. Depuis une ancienne version dont la mise à jour intégrée échoue, décompressez une fois la nouvelle archive dans le dossier d’installation après avoir quitté MixMic.
 
 ## Compiler
 
-Sur Windows 11, lancez `build.cmd`. Le script récupère le compilateur C# Microsoft épinglé, vérifie son SHA-256 et écrit l’application dans `out\MixMic\`. `build.cmd release` crée l’archive et son empreinte SHA-256 dans `dist\`.
+Sous Windows 11, `build.cmd` compile l’application dans `out\MixMic`. `build.cmd release` ajoute une archive ZIP et son SHA-256 dans `dist`.
 
-Le code est sous licence MIT. Le modèle FastEnhancer est également sous licence MIT ; les autres dépendances externes sont décrites dans [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Le projet et le modèle FastEnhancer sont sous [licence MIT](LICENSE). Voir les [dépendances tierces](THIRD-PARTY-NOTICES.md).

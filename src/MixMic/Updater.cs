@@ -90,7 +90,11 @@ internal class Updater
 
 	private string hashUrl;
 
+	private string assetDigest;
+
 	private string staged;
+
+	private DateTime nextAutomaticCheck;
 
 	private readonly object busy = new object();
 
@@ -154,7 +158,7 @@ internal class Updater
 
 	public void CheckDaily()
 	{
-		if (Settings.Updates && State != 3 && State != 4 && State != 5 && (!DateTime.TryParse(Settings.LastUpdateCheck, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var result) || !((DateTime.UtcNow - result).TotalHours < 20.0)))
+		if (Settings.Updates && DateTime.UtcNow >= nextAutomaticCheck && State != Available && State != Downloading && State != Ready && (!DateTime.TryParse(Settings.LastUpdateCheck, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var result) || !((DateTime.UtcNow - result).TotalHours < 20.0)))
 		{
 			Check();
 		}
@@ -167,6 +171,7 @@ internal class Updater
 			return;
 		}
 		State = 1;
+		nextAutomaticCheck = DateTime.UtcNow.AddMinutes(30);
 		Error = "";
 		Run(() =>
 		{
@@ -207,20 +212,33 @@ internal class Updater
 					throw new Exception(L.T("Réponse de GitHub illisible", "Unreadable answer from GitHub"));
 				}
 				Version version = Parse(Net.Str(obj, "tag_name"));
+				// The original release used the non-version tag "Release".
+				// Its ZIP name still contains the version.
+				if (version == null && (obj as IDictionary<string, object>)?.TryGetValue("assets", out var legacyAssets) == true && legacyAssets is object[] legacyList)
+				{
+					foreach (object asset in legacyList)
+					{
+						string name = Net.Str(asset, "name") ?? "";
+						if (name.StartsWith("MixMic-", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.Ordinal))
+							version = Parse(name.Substring(7, name.Length - 11));
+					}
+				}
 				Version current = Current;
 				string text2 = Net.Str(obj, "html_url");
 				if (text2 != null && text2.StartsWith("https://github.com/meozlepetitdev/MixMic/"))
 				{
 					Page = text2;
 				}
-				if (version == null || current == null || version <= current)
+				if (version == null || current == null)
+					throw new Exception(L.T("Version GitHub illisible", "Unreadable GitHub release version"));
+				if (version <= current)
 				{
 					return false;
 				}
 				string text3 = version.ToString(3);
 				string text4 = "MixMic-" + text3 + ".zip";
 				IDictionary<string, object> dictionary = obj as IDictionary<string, object>;
-				zipUrl = (hashUrl = null);
+				zipUrl = (hashUrl = assetDigest = null);
 				if (dictionary != null && dictionary.TryGetValue("assets", out var value) && value is object[])
 				{
 					object[] array = (object[])value;
@@ -233,7 +251,10 @@ internal class Updater
 							if (text5 == text4)
 							{
 								zipUrl = text6;
-								Size = (long)Net.Num(o, "size");
+								double size = Net.Num(o, "size");
+								Size = double.IsNaN(size) || size < 0 || size > 67108864 ? 0 : (long)size;
+								string digest = Net.Str(o, "digest");
+								if (digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) assetDigest = digest.Substring(7);
 							}
 							else if (text5 == text4 + ".sha256")
 							{
@@ -242,9 +263,9 @@ internal class Updater
 						}
 					}
 				}
-				if (zipUrl == null || hashUrl == null)
+				if (zipUrl == null || (hashUrl == null && assetDigest == null))
 				{
-					return false;
+					throw new Exception(L.T("Cette version ne contient pas une archive et une empreinte vérifiables. Utilisez la page GitHub pour l’installation manuelle.", "This release has no verifiable archive and checksum. Install it manually from GitHub."));
 				}
 				Latest = text3;
 				return true;
@@ -281,20 +302,19 @@ internal class Updater
 
 	private string Fetch()
 	{
-		string text = Path.Combine(Path.GetTempPath(), "MixMic-update");
-		if (Directory.Exists(text))
-		{
-			Directory.Delete(text, recursive: true);
-		}
+		string text = Path.Combine(Path.GetTempPath(), "MixMic-update-" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(text);
 		string text2 = Path.Combine(text, "MixMic-" + Latest + ".zip");
-		string text3 = Net.Get(hashUrl, null, out var status, out var _);
-		if (status != 200 || text3 == null)
+		string text3 = assetDigest;
+		if (hashUrl != null)
 		{
-			throw new Exception(L.T("Empreinte SHA-256 introuvable", "SHA-256 checksum not found"));
+			text3 = Net.Get(hashUrl, null, out var status, out var _);
+			if (status != 200) text3 = assetDigest;
 		}
-		string text4 = text3.Trim().Split(' ', '\t')[0].ToLowerInvariant();
-		if (text4.Length != 64)
+		if (string.IsNullOrWhiteSpace(text3))
+			throw new Exception(L.T("Empreinte SHA-256 introuvable", "SHA-256 checksum not found"));
+		string text4 = text3.Trim().Split(' ', '\t', '\r', '\n')[0].ToLowerInvariant();
+		if (text4.Length != 64 || !System.Text.RegularExpressions.Regex.IsMatch(text4, "\\A[0-9a-f]{64}\\z"))
 		{
 			throw new Exception(L.T("Empreinte SHA-256 illisible", "Unreadable SHA-256 checksum"));
 		}
@@ -336,8 +356,11 @@ internal class Updater
 		string value = Path.GetFullPath(text6) + Path.DirectorySeparatorChar;
 		using (ZipArchive zipArchive = ZipFile.OpenRead(text2))
 		{
+			long expanded = 0;
 			foreach (ZipArchiveEntry entry in zipArchive.Entries)
 			{
+				if (entry.Length > 67108864 || (expanded += entry.Length) > 134217728)
+					throw new Exception(L.T("Archive décompressée trop grande", "Expanded archive too large"));
 				if (entry.FullName.StartsWith("MixMic/", StringComparison.Ordinal) && !entry.FullName.EndsWith("/"))
 				{
 					string fullPath = Path.GetFullPath(Path.Combine(text6, entry.FullName.Substring(7).Replace('/', Path.DirectorySeparatorChar)));
@@ -355,6 +378,8 @@ internal class Updater
 		{
 			throw new Exception(L.T("Archive refusée : MixMic.exe absent", "Archive rejected: MixMic.exe missing"));
 		}
+		if (!File.Exists(Path.Combine(text6, "MixMic.exe.config")) || !File.Exists(Path.Combine(text6, "model", "fastenhancer_b_spec.onnx")))
+			throw new Exception(L.T("Archive incomplète : configuration ou modèle absent", "Incomplete archive: configuration or model missing"));
 		FileVersionInfo versionInfo = FileVersionInfo.GetVersionInfo(text7);
 		if (versionInfo.FileDescription != "MixMic" || Parse(versionInfo.ProductVersion) == null || Parse(versionInfo.ProductVersion).ToString(3) != Latest)
 		{
@@ -368,115 +393,23 @@ internal class Updater
 		return text6;
 	}
 
-	public string Apply()
+	public void StartInstall(bool tray, bool vr)
 	{
-		if (State != 5 || staged == null)
-		{
-			throw new InvalidOperationException();
-		}
-		List<string> list = new List<string>();
-		List<string> list2 = new List<string>();
+		if (State != Ready || staged == null) throw new InvalidOperationException();
 		try
 		{
-			string[] files = Directory.GetFiles(staged, "*", SearchOption.AllDirectories);
-			foreach (string text in files)
-			{
-				string path = text.Substring(staged.Length + 1);
-				string text2 = Path.Combine(ExeDir, path);
-				Directory.CreateDirectory(Path.GetDirectoryName(text2));
-				if (File.Exists(text2))
-				{
-					if (Same(text, text2))
-					{
-						continue;
-					}
-					string text3 = text2 + ".old";
-					if (File.Exists(text3))
-					{
-						File.Delete(text3);
-					}
-					File.Move(text2, text3);
-					list.Add(text2);
-				}
-				File.Copy(text, text2);
-				list2.Add(text2);
-			}
+			UpdateInstaller.Start(staged, ExeDir, tray, vr);
 		}
 		catch (Exception ex)
 		{
-			foreach (string item in list2)
-			{
-				try
-				{
-					File.Delete(item);
-				}
-				catch (IOException)
-				{
-				}
-				catch (UnauthorizedAccessException)
-				{
-				}
-			}
-			foreach (string item2 in list)
-			{
-				try
-				{
-					File.Move(item2 + ".old", item2);
-				}
-				catch (IOException)
-				{
-				}
-				catch (UnauthorizedAccessException)
-				{
-				}
-			}
-			State = 6;
-			Error = ((ex is UnauthorizedAccessException) ? L.T("Dossier protégé : installez la nouvelle version à la main", "Protected folder: install the new version by hand") : ex.Message);
+			State = Failed;
+			Error = ex is UnauthorizedAccessException ? L.T("Dossier protégé : installez la nouvelle version à la main", "Protected folder: install the new version manually") : ex.Message;
 			throw;
 		}
-		return Path.Combine(ExeDir, "MixMic.exe");
 	}
 
-	private static bool Same(string a, string b)
-	{
-		FileInfo fileInfo = new FileInfo(a);
-		FileInfo fileInfo2 = new FileInfo(b);
-		if (fileInfo.Length != fileInfo2.Length)
-		{
-			return false;
-		}
-		using SHA256 sHA = SHA256.Create();
-		using FileStream inputStream = File.OpenRead(a);
-		using FileStream inputStream2 = new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-		return Convert.ToBase64String(sHA.ComputeHash(inputStream)) == Convert.ToBase64String(sHA.ComputeHash(inputStream2));
-	}
-
-	public static void Clean()
-	{
-		try
-		{
-			string[] files = Directory.GetFiles(ExeDir, "*.old", SearchOption.AllDirectories);
-			foreach (string path in files)
-			{
-				try
-				{
-					File.Delete(path);
-				}
-				catch (IOException)
-				{
-				}
-				catch (UnauthorizedAccessException)
-				{
-				}
-			}
-		}
-		catch (IOException)
-		{
-		}
-		catch (UnauthorizedAccessException)
-		{
-		}
-	}
+	// Legacy versions created .old files. Leave unrelated files untouched.
+	public static void Clean() { }
 
 	[DllImport("wintrust.dll", CharSet = CharSet.Unicode)]
 	private static extern int WinVerifyTrust(IntPtr hwnd, ref Guid action, ref TrustData data);

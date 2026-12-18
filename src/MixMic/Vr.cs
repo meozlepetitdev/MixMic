@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -10,8 +11,51 @@ using System.Text.RegularExpressions;
 
 namespace MixMic;
 
+internal sealed class VrDeviceStatus
+{
+	public string Name;
+	public int Battery;
+	public bool Charging;
+	public bool IsHeadset;
+
+	public VrDeviceStatus(string name, int battery = -1, bool charging = false, bool isHeadset = false)
+	{
+		Name = name;
+		Battery = battery;
+		Charging = charging;
+		IsHeadset = isHeadset;
+	}
+}
+
 internal class Vr
 {
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate int DDeviceClass(uint device);
+
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	[return: MarshalAs(UnmanagedType.I1)]
+	private delegate bool DConnected(uint device);
+
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate int DControllerRole(uint device);
+
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate float DFloatProperty(uint device, int property, ref int error);
+
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	[return: MarshalAs(UnmanagedType.I1)]
+	private delegate bool DBoolProperty(uint device, int property, ref int error);
+
+	private DDeviceClass deviceClass;
+	private DConnected deviceConnected;
+	private DControllerRole controllerRole;
+	private DFloatProperty floatProperty;
+	private DBoolProperty boolProperty;
+	private long lastBatteryTick;
+	public volatile VrDeviceStatus[] Devices = Array.Empty<VrDeviceStatus>();
+	private WristPlacement appliedPlacement;
+	private float[] wristTransform = Pose.WristFromController;
+	private float wristScale = 1f;
 	[UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
 	private delegate uint DInit(ref int err, int type, string info);
 
@@ -183,6 +227,12 @@ internal class Vr
 
 	private readonly IntPtr poseBuf = Marshal.AllocHGlobal(5120);
 
+	private readonly float[] headsetPose = new float[12];
+	private readonly float[] watchPose = new float[12];
+	private readonly float[] pointerPose = new float[12];
+	private byte[] rawScratch;
+	private byte[] watchScratch;
+
 	private ulong wrist;
 
 	private uint wristDevice = uint.MaxValue;
@@ -192,6 +242,16 @@ internal class Vr
 	private float wristAlpha;
 
 	private bool wristShown;
+
+	private bool wristFacing;
+
+	private long lastWristTick;
+
+	private long lastTrackingTick;
+
+	private long facingChangeTick;
+
+	private bool facingCandidate;
 
 	private bool armed = true;
 
@@ -404,6 +464,11 @@ internal class Vr
 				setScale = Fn<DScale>(intPtr, 49);
 				poses = Fn<DPoses>(intPtr2, 11);
 				role = Fn<DRole>(intPtr2, 18);
+				deviceClass = Fn<DDeviceClass>(intPtr2, 20);
+				deviceConnected = Fn<DConnected>(intPtr2, 21);
+				controllerRole = Fn<DControllerRole>(intPtr2, 19);
+				boolProperty = Fn<DBoolProperty>(intPtr2, 22);
+				floatProperty = Fn<DFloatProperty>(intPtr2, 23);
 				int num = Fn<DCreate>(intPtr, 65)("local.mixmic", "MixMic", ref main, ref thumb);
 				if (num != 0)
 				{
@@ -473,26 +538,31 @@ internal class Vr
 
 	public void Trim()
 	{
-		if (gpu != null && (DateTime.UtcNow - lastSeen).TotalSeconds > 30.0)
+		if ((DateTime.UtcNow - lastSeen).TotalSeconds > 30.0)
 		{
-			gpu.Dispose();
+			gpu?.Dispose();
 			gpu = null;
+			rawScratch = null;
 		}
 	}
 
-	private void Upload(ulong handle, Bitmap b)
+	private bool Upload(ulong handle, Bitmap b)
 	{
+		int length = b.Width * b.Height * 4;
+		ref byte[] scratch = ref (handle == wrist ? ref watchScratch : ref rawScratch);
+		if (scratch == null || scratch.Length < length)
+			scratch = new byte[length];
+		byte[] array = scratch;
 		BitmapData bitmapData = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-		byte[] array = new byte[b.Width * b.Height * 4];
 		try
 		{
-			Marshal.Copy(bitmapData.Scan0, array, 0, array.Length);
+			Marshal.Copy(bitmapData.Scan0, array, 0, length);
 		}
 		finally
 		{
 			b.UnlockBits(bitmapData);
 		}
-		for (int i = 0; i < array.Length; i += 4)
+		for (int i = 0; i < length; i += 4)
 		{
 			byte b2 = array[i];
 			array[i] = array[i + 2];
@@ -501,7 +571,7 @@ internal class Vr
 		GCHandle gCHandle = GCHandle.Alloc(array, GCHandleType.Pinned);
 		try
 		{
-			setRaw(handle, gCHandle.AddrOfPinnedObject(), (uint)b.Width, (uint)b.Height, 4u);
+			return setRaw(handle, gCHandle.AddrOfPinnedObject(), (uint)b.Width, (uint)b.Height, 4u) == 0;
 		}
 		finally
 		{
@@ -574,12 +644,16 @@ internal class Vr
 		if (Connected)
 		{
 			Connected = false;
+			Devices = Array.Empty<VrDeviceStatus>();
+			lastBatteryTick = 0;
+			appliedPlacement = null;
 			Status = L.T("SteamVR arrêté", "SteamVR not running");
 			if (wrist != 0)
 			{
 				destroy(wrist);
 				wrist = 0uL;
 			}
+			watchScratch = rawScratch = null;
 			destroy(main);
 			shutdown();
 			if (gpu != null)
@@ -590,7 +664,7 @@ internal class Vr
 		}
 	}
 
-	private float[] PoseOf(uint device)
+	private float[] PoseOf(uint device, float[] array)
 	{
 		if (device >= 64)
 		{
@@ -601,11 +675,7 @@ internal class Vr
 		{
 			return null;
 		}
-		float[] array = new float[12];
-		for (int i = 0; i < 12; i++)
-		{
-			array[i] = BitConverter.ToSingle(BitConverter.GetBytes(Marshal.ReadInt32(poseBuf, num + i * 4)), 0);
-		}
+		Marshal.Copy(IntPtr.Add(poseBuf, num), array, 0, array.Length);
 		return array;
 	}
 
@@ -617,7 +687,72 @@ internal class Vr
 			wristShown = false;
 		}
 		wristAlpha = 0f;
-		view = null;
+	}
+
+	private void UpdateWristVisibility(bool tracked, bool facing)
+	{
+		long now = Stopwatch.GetTimestamp();
+		double dt = lastWristTick == 0 ? 0.045 : Math.Min(0.1, (now - lastWristTick) / (double)Stopwatch.Frequency);
+		lastWristTick = now;
+		if (tracked) lastTrackingTick = now;
+		bool recent = lastTrackingTick != 0 && (now - lastTrackingTick) / (double)Stopwatch.Frequency < 0.35;
+		// Brief tracking gaps should not hide and re-create the overlay.
+		bool desired = tracked ? facing : (recent && wristFacing);
+		if (desired != facingCandidate)
+		{
+			facingCandidate = desired;
+			facingChangeTick = now;
+		}
+		if (desired != wristFacing && (now - facingChangeTick) / (double)Stopwatch.Frequency >= (desired ? 0.12 : 0.22))
+			wristFacing = desired;
+		float step = Settings.ReduceMotion ? 1f : (float)(dt / 0.18);
+		wristAlpha = wristFacing ? Math.Min(1f, wristAlpha + step) : Math.Max(0f, wristAlpha - step);
+	}
+
+	private void UpdateDevices()
+	{
+		long now = Stopwatch.GetTimestamp();
+		if (lastBatteryTick != 0 && (now - lastBatteryTick) / (double)Stopwatch.Frequency < 5.0) return;
+		lastBatteryTick = now;
+		List<VrDeviceStatus> result = new List<VrDeviceStatus>();
+		int tracker = 0, controller = 0;
+		for (uint i = 0; i < 64; i++)
+		{
+			if (!deviceConnected(i)) continue;
+			int type = deviceClass(i);
+			string name;
+			if (type == 1) name = L.T("Casque", "Headset");
+			else if (type == 2)
+			{
+				int r = controllerRole(i);
+				controller++;
+				name = r == 1 ? L.T("Manette gauche", "Left controller") :
+					r == 2 ? L.T("Manette droite", "Right controller") : L.T("Manette ", "Controller ") + controller;
+			}
+			else if (type == 3) name = L.T("Tracker ", "Tracker ") + (++tracker);
+			else continue;
+			int error = 0, battery = -1;
+			bool charging = false;
+			// Drivers may omit battery support or return an error for individual properties.
+			bool provides = boolProperty(i, 1026, ref error);
+			if (provides || error != 0)
+			{
+				error = 0;
+				float level = floatProperty(i, 1012, ref error);
+				if (error == 0 && !float.IsNaN(level) && level >= 0f && level <= 1f)
+					battery = (int)Math.Round(level * 100f);
+				error = 0;
+				bool isCharging = boolProperty(i, 1011, ref error);
+				charging = error == 0 && isCharging;
+			}
+			result.Add(new VrDeviceStatus(name, battery, charging, type == 1));
+		}
+		VrDeviceStatus[] old = Devices;
+		bool same = old.Length == result.Count;
+		for (int i = 0; same && i < old.Length; i++)
+			same = old[i].Name == result[i].Name && old[i].Battery == result[i].Battery &&
+				old[i].Charging == result[i].Charging && old[i].IsHeadset == result[i].IsHeadset;
+		if (!same) Devices = result.ToArray();
 	}
 
 	public void UpdateWrist(int hand, WristView v)
@@ -626,6 +761,8 @@ internal class Vr
 		{
 			return;
 		}
+		UpdateDevices();
+		v.Devices = Devices;
 		if (hand == 0)
 		{
 			if (wrist != 0)
@@ -635,6 +772,10 @@ internal class Vr
 				wristShown = false;
 				wristAlpha = 0f;
 				wristDevice = uint.MaxValue;
+				watchScratch = null;
+				view = null;
+				wristFacing = facingCandidate = false;
+				lastWristTick = lastTrackingTick = facingChangeTick = 0;
 			}
 			return;
 		}
@@ -646,9 +787,14 @@ internal class Vr
 				return;
 			}
 			wrist = h;
+			appliedPlacement = null;
 			wristDevice = uint.MaxValue;
 			wristShown = false;
 			wristAlpha = 0f;
+			view = null;
+			wristFacing = facingCandidate = false;
+			lastWristTick = lastTrackingTick = facingChangeTick = 0;
+			alpha(wrist, 0f);
 			setWidth(wrist, WristView.WidthMeters);
 			setInput(wrist, 1);
 			Vec2 v2 = default;
@@ -656,36 +802,45 @@ internal class Vr
 			v2.y = WristView.H;
 			setScale(wrist, ref v2);
 		}
+		WristPlacement placement = v.CalibrationPlacement ?? (hand == 1 ? Settings.WristLeft : Settings.WristRight) ?? WristPlacement.Default;
+		if (appliedPlacement == null || !appliedPlacement.Matches(placement) || wristHand != hand)
+		{
+			appliedPlacement = placement.Copy();
+			wristTransform = Pose.Placement(appliedPlacement);
+			wristScale = Pose.EffectiveScale(appliedPlacement);
+			setWidth(wrist, WristView.WidthMeters * wristScale);
+			wristDevice = uint.MaxValue;
+		}
 		uint num = role((hand == 1) ? 1 : 2);
 		uint num2 = role((hand != 1) ? 1 : 2);
-		if (num >= 64)
+		if (num < 64 && (num != wristDevice || hand != wristHand))
 		{
-			HideWrist();
-			return;
-		}
-		if (num != wristDevice || hand != wristHand)
-		{
-			relative(wrist, num, Pose.WristFromController);
-			wristDevice = num;
-			wristHand = hand;
+			if (relative(wrist, num, wristTransform) == 0)
+			{
+				wristDevice = num;
+				wristHand = hand;
+			}
 		}
 		poses(1, 0f, poseBuf, 64u);
-		float[] array = PoseOf(0u);
-		float[] array2 = PoseOf(num);
-		float[] array3 = PoseOf(num2);
-		if (array == null || array2 == null)
+		float[] array = PoseOf(0u, headsetPose);
+		float[] array2 = PoseOf(num, watchPose);
+		bool tracked = array != null && array2 != null && wristDevice == num;
+		bool flag = false;
+		if (tracked)
 		{
-			HideWrist();
-			return;
+			float num3 = Pose.Facing(array2, array, wristTransform, out float distance);
+			// Different enter and exit thresholds avoid flicker near the edge.
+			flag = num3 > (wristFacing ? 0.43f : 0.58f) && distance < (wristFacing ? 0.95f : 0.88f);
+			if (v.Adjusting && distance < 1f) flag = true;
 		}
-		float num3 = Pose.Facing(array2, array, out var distance);
-		bool flag = num3 > 0.55f && distance < 0.9f;
+		UpdateWristVisibility(tracked, flag);
 		string text = "";
-		if (flag && array3 != null)
+		float[] array3 = tracked && wristFacing && flag ? PoseOf(num2, pointerPose) : null;
+		if (tracked && wristFacing && flag && array3 != null)
 		{
-			float[] array4 = Pose.ToPanel(array2, Pose.Tip(array3));
+			float[] array4 = Pose.ToPanel(array2, Pose.Tip(array3), wristTransform);
 			float num4 = array4[2];
-			string text2 = WristView.At(Pose.Pixel(array4));
+			string text2 = v.At(Pose.Pixel(array4, wristScale));
 			if (num4 < 0.05f && num4 > -0.04f)
 			{
 				text = text2;
@@ -713,11 +868,11 @@ internal class Vr
 			switch (num5)
 			{
 			case 300:
-				laserHover = WristView.At(p);
+				laserHover = v.At(p);
 				break;
 			case 301:
 			{
-				string text3 = WristView.At(p);
+				string text3 = v.At(p);
 				if (text3 != "")
 				{
 					v.Click(text3);
@@ -736,12 +891,6 @@ internal class Vr
 			v.Pressed = "";
 		}
 		v.Hover = ((text != "") ? text : laserHover);
-		float num6 = (flag ? 1 : 0);
-		wristAlpha += (num6 - wristAlpha) * 0.3f;
-		if (Math.Abs(num6 - wristAlpha) < 0.03f)
-		{
-			wristAlpha = num6;
-		}
 		if (wristAlpha <= 0f)
 		{
 			HideWrist();
@@ -749,14 +898,17 @@ internal class Vr
 		}
 		if (v.Render() || view != v)
 		{
-			Upload(wrist, v.Image);
+			if (!Upload(wrist, v.Image))
+			{
+				view = null;
+				return;
+			}
 			view = v;
 		}
 		alpha(wrist, wristAlpha);
 		if (!wristShown)
 		{
-			show(wrist);
-			wristShown = true;
+			wristShown = show(wrist) == 0;
 		}
 	}
 

@@ -36,8 +36,6 @@ internal class MainForm : Form
 
 	private ToolStripMenuItem itemSend;
 
-	private ToolStripMenuItem itemListen;
-
 	private ToolStripMenuItem itemMute;
 
 	private static readonly Rectangle Full = new Rectangle(0, 0, 1280, 720);
@@ -80,6 +78,7 @@ internal class MainForm : Form
 		panel.Lyrics = lyrics;
 		wristView = new WristView(engine, media);
 		wristView.Lyrics = lyrics;
+		panel.CalibrateWrist = wristView.BeginPlacement;
 		if (!Settings.StartupAsked)
 		{
 			panel.AskStartup = true;
@@ -172,12 +171,6 @@ internal class MainForm : Form
 			engine.Dirty = true;
 			Settings.Save(engine);
 		});
-		itemListen = new ToolStripMenuItem(L.T("Écoute via MixMic", "Listen through MixMic"), null, (object param0, EventArgs param1) =>
-		{
-			engine.Listen = !engine.Listen;
-			engine.Dirty = true;
-			Settings.Save(engine);
-		});
 		itemMute = new ToolStripMenuItem(L.T("Désactiver le micro", "Mute the mic"), null, (object param0, EventArgs param1) =>
 		{
 			engine.VoiceMuted = !engine.VoiceMuted;
@@ -185,7 +178,6 @@ internal class MainForm : Form
 			Settings.Save(engine);
 		});
 		menu.Items.Add(itemSend);
-		menu.Items.Add(itemListen);
 		menu.Items.Add(itemMute);
 		menu.Items.Add(new ToolStripSeparator());
 		menu.Items.Add(L.T("Quitter", "Quit"), null, (object param0, EventArgs param1) =>
@@ -195,7 +187,6 @@ internal class MainForm : Form
 		menu.Opening += (object param0, CancelEventArgs param1) =>
 		{
 			itemSend.Checked = engine.Enabled;
-			itemListen.Checked = engine.Listen;
 			itemMute.Checked = engine.VoiceMuted;
 		};
 		tray.ContextMenuStrip = menu;
@@ -264,7 +255,7 @@ internal class MainForm : Form
 			bool flag = Visible && WindowState != FormWindowState.Minimized;
 			try
 			{
-				Process.Start(exe, "--wait " + Process.GetCurrentProcess().Id + (flag ? "" : " --tray") + (byVr ? " --vr" : "") + ((updater.State == 5) ? " --updated" : ""));
+				Process.Start(exe, "--wait " + Process.GetCurrentProcess().Id + (flag ? "" : " --tray") + (byVr ? " --vr" : ""));
 			}
 			catch (Win32Exception)
 			{
@@ -283,11 +274,14 @@ internal class MainForm : Form
 			notified = updater.Latest;
 			tray.ShowBalloonTip(5000, L.F("MixMic {0} est disponible", "MixMic {0} is available", updater.Latest), L.T("Cliquez ici, ou Paramètres › À propos.", "Click here, or Settings › About."), ToolTipIcon.None);
 		}
-		if (updater.State == 5 && !restarting)
+		if (updater.State == Updater.Ready && !restarting)
 		{
 			try
 			{
-				Restart(updater.Apply());
+				bool trayMode = !Visible || WindowState == FormWindowState.Minimized;
+				updater.StartInstall(trayMode, byVr);
+				restarting = true;
+				Quit();
 			}
 			catch (Exception)
 			{
@@ -322,6 +316,10 @@ internal class MainForm : Form
 		base.OnHandleCreated(e);
 		int v = 1;
 		DwmSetWindowAttribute(Handle, 20, ref v, 4);
+		int caption = ColorTranslator.ToWin32(Panel.SideBg);
+		int text = ColorTranslator.ToWin32(Panel.Text);
+		DwmSetWindowAttribute(Handle, 35, ref caption, 4);
+		DwmSetWindowAttribute(Handle, 36, ref text, 4);
 	}
 
 	private Point Map(Point p)
@@ -405,7 +403,6 @@ internal class MainForm : Form
 			panel.OutputBluetooth = bluetooth;
 			panel.CableBuffer = ReadCableBuffer();
 			panel.StartWithWindows = Startup.Enabled;
-			media.App = (engine.SourceIsCable ? "" : engine.SourceApp);
 			perf.SourceExe = engine.SourceApp + ".exe";
 			perf.SourceTitle = (engine.SourceIsCable ? "VB-Cable" : engine.SourceApp);
 			string text = "MixMic · " + (engine.Enabled ? L.T("musique transmise", "music on") : L.T("musique non transmise", "music off")) + (engine.VoiceMuted ? L.T(" · micro coupé", " · mic muted") : "");
@@ -415,21 +412,13 @@ internal class MainForm : Form
 				GC.Collect();
 			}
 		}
+		media.App = engine.SourceIsCable ? "" : engine.SourceApp;
 		vr.Pump();
-		vr.UpdateWrist(Settings.Wrist, wristView);
+		int wristHand = wristView.Adjusting ? wristView.CalibrationHand : Settings.Wrist;
+		vr.UpdateWrist(wristHand, wristView);
 		bool flag = Visible && WindowState != FormWindowState.Minimized;
 		bool isVisible = vr.IsVisible;
 		perf.Detailed = (flag || isVisible) && panel.Tab == 6;
-		if (!flag && !isVisible)
-		{
-			panel.PreviewWanted = false;
-		}
-		bool flag2 = panel.PreviewWanted && panel.Tab == 2 && panel.EqTarget == 0;
-		if (flag2 != engine.Preview)
-		{
-			engine.Preview = flag2;
-			engine.Dirty = true;
-		}
 		if (flag || isVisible)
 		{
 			foreach (Rectangle item in panel.Update())
@@ -457,12 +446,14 @@ internal class MainForm : Form
 		int num;
 		if (!flag && !isVisible)
 		{
-			num = ((vr.Connected && Settings.Wrist > 0) ? 45 : 200);
+			num = ((vr.Connected && wristHand > 0) ? 33 : 200);
 		}
 		else
 		{
 			num = (panel.Busy ? 15 : 45);
 		}
+		if (vr.WristShown && wristView.IsAnimating)
+			num = Math.Min(16, num);
 		if (timer.Interval != num)
 		{
 			timer.Interval = num;

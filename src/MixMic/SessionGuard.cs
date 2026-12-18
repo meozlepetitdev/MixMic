@@ -91,6 +91,46 @@ internal class SessionGuard
 		}
 	}
 
+	// Restore saved sessions even when the previous source is no longer selected.
+	public void RecoverPending(IList<IMMDevice> devices)
+	{
+		if (originals.Count == 0)
+		{
+			return;
+		}
+		foreach (IMMDevice device in devices)
+		{
+			if (device == null)
+			{
+				continue;
+			}
+			try
+			{
+				Guid iid = typeof(IAudioSessionManager2).GUID;
+				device.Activate(ref iid, 23, IntPtr.Zero, out var obj);
+				((IAudioSessionManager2)obj).GetSessionEnumerator(out var sessions);
+				sessions.GetCount(out var count);
+				for (int i = 0; i < count; i++)
+				{
+					sessions.GetSession(i, out var session);
+					IAudioSessionControl2 control = (IAudioSessionControl2)session;
+					control.GetSessionIdentifier(out var key);
+					if (key != null && originals.TryGetValue(key, out var saved))
+					{
+						ISimpleAudioVolume volume = (ISimpleAudioVolume)session;
+						volume.SetMasterVolume(saved.Volume, ref ctx);
+						volume.SetMute(saved.Mute, ref ctx);
+						originals.Remove(key);
+					}
+				}
+			}
+			catch (COMException)
+			{
+			}
+		}
+		Save();
+	}
+
 	private void Save()
 	{
 		if (originals.Count == 0)

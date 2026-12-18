@@ -29,9 +29,75 @@ internal class LyricsSet
 
 	private static readonly Regex Stamp = new Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?\\]");
 
-	private static readonly Regex Word = new Regex("<\\d{1,3}:\\d{1,2}(?:[.:]\\d{1,3})?>");
+	private static readonly Regex Word = new Regex("<(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?>");
 
 	private static readonly Regex Offset = new Regex("^\\[offset:\\s*([+-]?\\d+)\\]", RegexOptions.IgnoreCase);
+
+	public bool Matches(NowPlaying now)
+	{
+		return now != null && Key == Lyrics.TrackKey(now);
+	}
+
+	public int WordAt(int lineIndex, double time)
+	{
+		if (lineIndex < 0 || lineIndex >= Lines.Length)
+		{
+			return -1;
+		}
+		LyricWord[] words = Lines[lineIndex].Words;
+		int low = 0, high = words.Length - 1, result = -1;
+		while (low <= high)
+		{
+			int mid = (low + high) / 2;
+			if (words[mid].Time <= time)
+			{
+				result = mid;
+				low = mid + 1;
+			}
+			else
+			{
+				high = mid - 1;
+			}
+		}
+		return result;
+	}
+
+	private static double Timestamp(Match match)
+	{
+		string fraction = match.Groups[3].Value;
+		return int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 60
+			+ int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)
+			+ (fraction.Length == 0 ? 0 : int.Parse(fraction, CultureInfo.InvariantCulture) / Math.Pow(10, fraction.Length));
+	}
+
+	private static LyricWord[] ParseWords(string text, double shift)
+	{
+		MatchCollection marks = Word.Matches(text);
+		if (marks.Count < 2 || marks.Count > 128 || marks[0].Index != 0)
+		{
+			return new LyricWord[0];
+		}
+		List<LyricWord> words = new List<LyricWord>();
+		double previous = -1;
+		for (int i = 0; i < marks.Count; i++)
+		{
+			Match mark = marks[i];
+			double time = Timestamp(mark) + shift;
+			if (time < previous || time < 0)
+			{
+				return new LyricWord[0];
+			}
+			previous = time;
+			int start = mark.Index + mark.Length;
+			int end = i + 1 < marks.Count ? marks[i + 1].Index : text.Length;
+			string part = text.Substring(start, end - start);
+			if (!string.IsNullOrWhiteSpace(part))
+			{
+				words.Add(new LyricWord { Time = time, Text = part });
+			}
+		}
+		return words.Count >= 2 ? words.ToArray() : new LyricWord[0];
+	}
 
 	public int LineAt(double t)
 	{
@@ -87,12 +153,21 @@ internal class LyricsSet
 		List<LyricLine> list = new List<LyricLine>();
 		double num = 0.0;
 		string[] array = lrc.Replace("\r", "").Split('\n');
+		foreach (string line in array)
+		{
+			Match offset = Offset.Match(line.Trim());
+			if (offset.Success && int.TryParse(offset.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int milliseconds))
+			{
+				num = milliseconds / 1000.0;
+				break;
+			}
+		}
+		int wordBudget = 16384;
 		foreach (string text in array)
 		{
 			Match match = Offset.Match(text.Trim());
 			if (match.Success)
 			{
-				num = (double)int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) / 1000.0;
 				continue;
 			}
 			int j = 0;
@@ -112,13 +187,23 @@ internal class LyricsSet
 			{
 				continue;
 			}
-			string text2 = Word.Replace(text.Substring(j), "").Trim();
+			string raw = text.Substring(j).Trim();
+			string text2 = Word.Replace(raw, "").Trim();
 			foreach (double item2 in list2)
 			{
+				if (list.Count >= 4096)
+				{
+					break;
+				}
 				double num2 = item2;
 				LyricLine lyricLine = new LyricLine();
 				lyricLine.Time = Math.Max(0.0, num2 - num);
 				lyricLine.Text = text2;
+				if (wordBudget > 0)
+				{
+					lyricLine.Words = ParseWords(raw, num2 - list2[0] - num);
+					wordBudget -= lyricLine.Words.Length;
+				}
 				list.Add(lyricLine);
 			}
 		}

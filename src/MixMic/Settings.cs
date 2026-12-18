@@ -19,6 +19,16 @@ internal static class Settings
 
 	public static int Wrist;
 
+	public static string Theme = "orchid";
+
+	public static string CustomColor = "#DCC1FF";
+
+	public static bool ReduceMotion;
+
+	public static WristPlacement WristLeft = WristPlacement.Default;
+
+	public static WristPlacement WristRight = WristPlacement.Default;
+
 	public static string Lang = "";
 
 	public static string LastUpdateCheck = "";
@@ -63,6 +73,32 @@ internal static class Settings
 	private static string Gains(Equalizer e)
 	{
 		return string.Join("/", Array.ConvertAll(e.Gains, (float x) => x.ToString(CultureInfo.InvariantCulture)));
+	}
+
+	private static WristPlacement Placement(Dictionary<string, string> d, string key)
+	{
+		WristPlacement p = WristPlacement.Default;
+		if (!d.TryGetValue(key, out string value)) return p;
+		string[] parts = value.Split('/');
+		if (parts.Length != 7) return p;
+		float[] v = new float[7];
+		for (int i = 0; i < v.Length; i++)
+		{
+			if (!float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) || float.IsNaN(v[i]) || float.IsInfinity(v[i])) return p;
+		}
+		p.X = Math.Max(-0.2f, Math.Min(0.2f, v[0]));
+		p.Y = Math.Max(-0.2f, Math.Min(0.2f, v[1]));
+		p.Z = Math.Max(-0.2f, Math.Min(0.2f, v[2]));
+		p.Pitch = Math.Max(-180f, Math.Min(180f, v[3]));
+		p.Yaw = Math.Max(-180f, Math.Min(180f, v[4]));
+		p.Roll = Math.Max(-180f, Math.Min(180f, v[5]));
+		p.Scale = Math.Max(0.75f, Math.Min(1.5f, v[6]));
+		return p;
+	}
+
+	private static string Placement(WristPlacement p)
+	{
+		return string.Join("/", Array.ConvertAll(new float[] { p.X, p.Y, p.Z, p.Pitch, p.Yaw, p.Roll, p.Scale }, x => x.ToString(CultureInfo.InvariantCulture)));
 	}
 
 	public static void Migrate()
@@ -136,20 +172,22 @@ internal static class Settings
 		e.Volume = F(dictionary, "volume", e.Volume);
 		e.VoiceVolume = F(dictionary, "voice", e.VoiceVolume);
 		e.DuckAmount = F(dictionary, "duckAmount", e.DuckAmount);
-		e.ListenVolume = F(dictionary, "listenVolume", e.ListenVolume);
 		e.Enabled = B(dictionary, "enabled", def: false);
 		e.Duck = B(dictionary, "duck", def: true);
 		e.VoiceMuted = B(dictionary, "mute", def: false);
 		e.Denoise = B(dictionary, "denoise", def: false);
 		e.Cable = B(dictionary, "cable", def: false);
 		e.Eq.Enabled = B(dictionary, "eq", def: false);
-		e.ListenEq.Enabled = B(dictionary, "listenEq", def: false);
 		e.LowLatency = B(dictionary, "lowLatency", def: true);
-		e.Listen = B(dictionary, "listen", def: false);
 		CloseToTray = B(dictionary, "closeToTray", def: true);
 		StartupAsked = B(dictionary, "startupAsked", def: false);
 		Lyrics = B(dictionary, "lyrics", def: false);
 		Updates = B(dictionary, "updates", def: true);
+		if (dictionary.TryGetValue("theme", out var theme) && Array.IndexOf(new string[] { "orchid", "soda", "forest", "dusk", "custom" }, theme) >= 0) Theme = theme;
+		if (dictionary.TryGetValue("customColor", out var color) && color.Length == 7 && color[0] == '#' && int.TryParse(color.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)) CustomColor = color;
+		ReduceMotion = B(dictionary, "reduceMotion", def: false);
+		WristLeft = Placement(dictionary, "wristLeft");
+		WristRight = Placement(dictionary, "wristRight");
 		if (dictionary.TryGetValue("mic", out var value))
 		{
 			e.MicId = value;
@@ -158,25 +196,11 @@ internal static class Settings
 		{
 			e.SourceApp = value;
 		}
-		if (dictionary.TryGetValue("listenDevice", out value))
-		{
-			e.ListenDevice = value;
-		}
 		if (dictionary.TryGetValue("wrist", out value))
 		{
 			int.TryParse(value, out Wrist);
 		}
 		Wrist = Math.Max(0, Math.Min(2, Wrist));
-		int result = 0;
-		if (dictionary.TryGetValue("voiceChanger", out value))
-		{
-			int.TryParse(value, out result);
-		}
-		e.Changer.Preset = Math.Max(0, Math.Min(3, result));
-		e.Changer.Semitones = Math.Max(-12f, Math.Min(12f, F(dictionary, "vcPitch", 0f)));
-		e.Changer.Timbre = Math.Max(-30f, Math.Min(30f, F(dictionary, "vcTimbre", 0f)));
-		e.Changer.Robot = B(dictionary, "vcRobot", def: false);
-		e.AiVoiceOn = B(dictionary, "aiVoice", def: false);
 		if (dictionary.TryGetValue("lang", out value))
 		{
 			Lang = value;
@@ -186,7 +210,6 @@ internal static class Settings
 			LastUpdateCheck = value;
 		}
 		Gains(dictionary, "eqGains", e.Eq);
-		Gains(dictionary, "listenEqGains", e.ListenEq);
 	}
 
 	public static void Save(Engine e)
@@ -195,37 +218,32 @@ internal static class Settings
 		try
 		{
 			Directory.CreateDirectory(Dir);
-			File.WriteAllLines(FilePath, new string[30]
+			File.WriteAllLines(FilePath, new string[]
 			{
 				"volume=" + e.Volume.ToString(invariantCulture),
 				"voice=" + e.VoiceVolume.ToString(invariantCulture),
 				"duckAmount=" + e.DuckAmount.ToString(invariantCulture),
-				"listenVolume=" + e.ListenVolume.ToString(invariantCulture),
 				"enabled=" + (e.Enabled ? 1 : 0),
 				"duck=" + (e.Duck ? 1 : 0),
 				"mute=" + (e.VoiceMuted ? 1 : 0),
 				"denoise=" + (e.Denoise ? 1 : 0),
 				"cable=" + (e.Cable ? 1 : 0),
 				"eq=" + (e.Eq.Enabled ? 1 : 0),
-				"listenEq=" + (e.ListenEq.Enabled ? 1 : 0),
 				"lowLatency=" + (e.LowLatency ? 1 : 0),
-				"listen=" + (e.Listen ? 1 : 0),
 				"closeToTray=" + (CloseToTray ? 1 : 0),
 				"startupAsked=" + (StartupAsked ? 1 : 0),
 				"lyrics=" + (Lyrics ? 1 : 0),
 				"wrist=" + Wrist,
-				"voiceChanger=" + e.Changer.Preset,
-				"vcPitch=" + e.Changer.Semitones.ToString(invariantCulture),
-				"vcTimbre=" + e.Changer.Timbre.ToString(invariantCulture),
-				"vcRobot=" + (e.Changer.Robot ? 1 : 0),
-				"aiVoice=" + (e.AiVoiceOn ? 1 : 0),
+				"theme=" + Theme,
+				"customColor=" + CustomColor,
+				"reduceMotion=" + (ReduceMotion ? 1 : 0),
+				"wristLeft=" + Placement(WristLeft),
+				"wristRight=" + Placement(WristRight),
 				"updates=" + (Updates ? 1 : 0),
 				"lang=" + Lang,
 				"lastUpdateCheck=" + LastUpdateCheck,
 				"eqGains=" + Gains(e.Eq),
-				"listenEqGains=" + Gains(e.ListenEq),
 				"source=" + e.SourceApp,
-				"listenDevice=" + e.ListenDevice,
 				"mic=" + e.MicId
 			});
 		}

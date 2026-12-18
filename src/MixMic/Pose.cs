@@ -3,6 +3,18 @@ using System.Drawing;
 
 namespace MixMic;
 
+[Serializable]
+internal sealed class WristPlacement
+{
+	public float X = 0f, Y = 0.025f, Z = 0.11f;
+	public float Pitch = -75f, Yaw = 0f, Roll = 0f;
+	public float Scale = 1f;
+	public static WristPlacement Default => new WristPlacement();
+	public WristPlacement Copy() => (WristPlacement)MemberwiseClone();
+	public bool Matches(WristPlacement p) => p != null && X == p.X && Y == p.Y && Z == p.Z &&
+		Pitch == p.Pitch && Yaw == p.Yaw && Roll == p.Roll && Scale == p.Scale;
+}
+
 internal static class Pose
 {
 	public static readonly float[] WristFromController = RotX(-75.0, 0f, 0.025f, 0.11f);
@@ -82,9 +94,47 @@ internal static class Pose
 		return Apply(Inverse(Mul(controller, WristFromController)), p[0], p[1], p[2]);
 	}
 
+	private static float Limit(float value, float min, float max, float fallback)
+	{
+		return float.IsNaN(value) || float.IsInfinity(value) ? fallback : Math.Max(min, Math.Min(max, value));
+	}
+
+	public static float EffectiveScale(WristPlacement p)
+	{
+		return p == null ? 1f : Limit(p.Scale, 0.75f, 1.5f, 1f);
+	}
+
+	public static float[] Placement(WristPlacement p)
+	{
+		p = p ?? WristPlacement.Default;
+		float pitch = Limit(p.Pitch, -180f, 180f, -75f);
+		float yaw = Limit(p.Yaw, -180f, 180f, 0f) * (float)Math.PI / 180f;
+		float roll = Limit(p.Roll, -180f, 180f, 0f) * (float)Math.PI / 180f;
+		float cy = (float)Math.Cos(yaw), sy = (float)Math.Sin(yaw);
+		float cr = (float)Math.Cos(roll), sr = (float)Math.Sin(roll);
+		float[] ry = { cy, 0f, sy, 0f, 0f, 1f, 0f, 0f, -sy, 0f, cy, 0f };
+		float[] rz = { cr, -sr, 0f, 0f, sr, cr, 0f, 0f, 0f, 0f, 1f, 0f };
+		float[] m = Mul(Mul(ry, RotX(pitch, 0f, 0f, 0f)), rz);
+		m[3] = Limit(p.X, -0.2f, 0.2f, 0f);
+		m[7] = Limit(p.Y, -0.2f, 0.2f, 0.025f);
+		m[11] = Limit(p.Z, -0.2f, 0.2f, 0.11f);
+		return m;
+	}
+
+	public static float[] ToPanel(float[] controller, float[] p, float[] placement)
+	{
+		return Apply(Inverse(Mul(controller, placement)), p[0], p[1], p[2]);
+	}
+
 	public static PointF Pixel(float[] local)
 	{
 		return new PointF((local[0] / WristView.WidthMeters + 0.5f) * WristView.W, (0.5f - local[1] / WristView.HeightMeters) * WristView.H);
+	}
+
+	public static PointF Pixel(float[] local, float scale)
+	{
+		return new PointF((local[0] / (WristView.WidthMeters * scale) + 0.5f) * WristView.W,
+			(0.5f - local[1] / (WristView.HeightMeters * scale)) * WristView.H);
 	}
 
 	public static float[] Tip(float[] other)
@@ -94,7 +144,12 @@ internal static class Pose
 
 	public static float Facing(float[] controller, float[] hmd, out float distance)
 	{
-		float[] array = Mul(controller, WristFromController);
+		return Facing(controller, hmd, WristFromController, out distance);
+	}
+
+	public static float Facing(float[] controller, float[] hmd, float[] placement, out float distance)
+	{
+		float[] array = Mul(controller, placement);
 		float num = hmd[3] - array[3];
 		float num2 = hmd[7] - array[7];
 		float num3 = hmd[11] - array[11];

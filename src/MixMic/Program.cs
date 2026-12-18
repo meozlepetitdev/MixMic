@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -18,6 +17,10 @@ internal static class Program
 		List<string> list = new List<string>(args);
 		int num = list.IndexOf("--lang");
 		L.Set((num >= 0 && num + 1 < list.Count) ? list[num + 1] : (Settings.Peek("lang") ?? ""));
+		if (list.Contains("--apply-update"))
+		{
+			return UpdateInstaller.Run(args);
+		}
 		int num2 = list.IndexOf("--wait");
 		if (num2 >= 0 && num2 + 1 < list.Count && int.TryParse(list[num2 + 1], out var result))
 		{
@@ -97,144 +100,106 @@ internal static class Program
 		return sourceInfo;
 	}
 
-	private static LyricsSet ShotLyrics()
+	private static LyricsSet ShotLyrics(NowPlaying track)
 	{
-		string[] array = new string[8] { "Lights are fading on the avenue", "We keep on running through the night", "", "Every echo calls your name", "Hold on, the city's waking up", "Neon skyline, take me home", "Neon skyline, don't let go", "We were young and we were gold" };
-		LyricsSet lyricsSet = new LyricsSet();
-		lyricsSet.State = 1;
-		lyricsSet.Key = "shot";
-		lyricsSet.Lines = new LyricLine[array.Length];
-		for (int i = 0; i < array.Length; i++)
+		string sample = L.T(
+			"[01:11.00]Les fenêtres éteintes\n[01:17.00]On quitte le dernier train\n[01:23.00]<01:23.00>La ville <01:24.00>respire <01:25.00>sous nos pas\n[01:30.00]Et le vent ramène l’écho\n[01:35.00]Les lumières du quai",
+			"[01:11.00]The windows go dark\n[01:17.00]We leave the last train\n[01:23.00]<01:23.00>The city <01:24.00>breathes <01:25.00>under our feet\n[01:30.00]And the wind brings back the echo\n[01:35.00]The lights on the platform");
+		return new LyricsSet
 		{
-			lyricsSet.Lines[i] = new LyricLine();
-			lyricsSet.Lines[i].Time = 68 + i * 5;
-			lyricsSet.Lines[i].Text = array[i];
-		}
-		return lyricsSet;
+			Key = Lyrics.TrackKey(track),
+			State = LyricsSet.Synced,
+			Lines = LyricsSet.ParseLrc(sample)
+		};
 	}
 
 	private static int Shots(string dir)
 	{
-		Engine engine = new Engine("Spotify", "Steam Streaming Microphone");
-		MicInfo micInfo = new MicInfo();
-		micInfo.Id = "shot";
-		micInfo.Title = "Microphone";
-		micInfo.Detail = L.T("Micro USB", "USB Microphone");
-		engine.Mics = new MicInfo[1] { micInfo };
-		string text = L.T("Haut-parleurs", "Speakers");
-		engine.MicFound = (engine.SourceFound = (engine.Enabled = true));
+		Directory.CreateDirectory(dir);
+		using var engine = new Engine("Spotify", "Steam Streaming Microphone");
+		engine.Mics = new[] { new MicInfo { Id = "demo", Title = "Microphone", Detail = "USB" } };
+		engine.MicFound = engine.SourceFound = engine.Enabled = true;
+		engine.MicId = "demo";
+		engine.Denoise = engine.DenoiseActive = true;
 		engine.Peak = 0.5f;
 		engine.VoicePeak = 0.2f;
-		if (engine.Mics.Length > 0)
-		{
-			engine.MicId = engine.Mics[0].Id;
-			engine.Denoise = (engine.DenoiseActive = true);
-			typeof(Engine).GetField("voiceKey", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(engine, engine.MicId);
-		}
-		Media media = new Media();
-		NowPlaying nowPlaying = new NowPlaying();
-		nowPlaying.Title = L.T("Titre du morceau", "Song title");
-		nowPlaying.Artist = L.T("Artiste", "Artist");
-		nowPlaying.CanSeek = (nowPlaying.Playing = true);
-		nowPlaying.Duration = 214.0;
-		nowPlaying.Position = 83.0;
-		nowPlaying.At = DateTime.UtcNow;
-		media.Now = nowPlaying;
-		using (Bitmap bitmap = new Bitmap(300, 300))
-		{
-			using (Graphics graphics = Graphics.FromImage(bitmap))
-			{
-				using LinearGradientBrush brush = new LinearGradientBrush(new Rectangle(0, 0, 300, 300), Color.MediumVioletRed, Color.DarkSlateBlue, 45f);
-				graphics.FillRectangle(brush, 0, 0, 300, 300);
-			}
-			media.Cover = Media.Rounded(bitmap);
-		}
-		Perf perf = new Perf();
-		perf.Detailed = true;
-		perf.Start();
-		Thread.Sleep(3500);
-		perf.GpuName = L.T("Carte graphique", "Graphics card");
-		for (int i = 0; i < 60; i++)
-		{
-			perf.Cpu[i] = 30f + 14f * (float)Math.Sin((double)i * 0.4) + (float)(i % 7);
-			perf.Gpu[i] = 55f + 22f * (float)Math.Sin((double)i * 0.23) + (float)(i % 5);
-		}
-		Panel panel = new Panel(engine, new Vr(), media, perf);
-		panel.NoiseSuppression = true;
-		panel.OutputName = text + " (Realtek(R) Audio)";
-		panel.OutputBluetooth = false;
-		panel.CableBuffer = 2048;
-		engine.Cable = (engine.CablePresent = true);
-		panel.RoundCorners = true;
-		panel.SetScale(1.25f);
+		engine.Volume = 0.64f;
+		engine.Duck = true;
+		engine.DuckAmount = 0.35f;
+		engine.Sources = new[] { Src("Spotify", "Spotify", true), Src("chrome", "Google Chrome", false) };
 		engine.Eq.SetGains(Equalizer.Presets[1].Gains);
 		engine.Eq.Enabled = true;
-		engine.ListenEq.SetGains(Equalizer.Presets[2].Gains);
-		engine.ListenEq.Enabled = true;
-		engine.Listen = (engine.ListenActive = true);
-		engine.ListenOpen = (engine.ListenDevice = "");
-		engine.Outputs = new string[4]
+
+		using var media = new Media();
+		media.Now = new NowPlaying
 		{
-			text + " (Realtek(R) Audio)",
-			L.T("Casque", "Headphones") + " (USB Headset)",
-			text + " (Steam Streaming Speakers)",
-			"Realtek Digital Output (Realtek(R) Audio)"
-		};
-		engine.Sources = new SourceInfo[3]
-		{
-			Src("Spotify", "Spotify", p: true),
-			Src("chrome", "Google Chrome", p: true),
-			Src("Discord", "Discord", p: false)
+			Title = L.T("Les lumières du quai", "The Lights on the Platform"),
+			Artist = "Ciel Morse",
+			AppId = "Spotify",
+			CanSeek = true, CanPrevious = true, CanToggle = true, CanNext = true,
+			Playing = true, Duration = 208, Position = 84.1, At = DateTime.UtcNow
 		};
 		Settings.Lyrics = true;
 		Settings.Wrist = 1;
-		Lyrics lyrics = new Lyrics(media);
-		lyrics.Current = ShotLyrics();
-		panel.Lyrics = lyrics;
-		Updater updater = new Updater();
-		updater.State = 2;
-		panel.Updater = updater;
-		for (int j = 0; j <= 10; j++)
+		using var lyrics = new Lyrics(media);
+		lyrics.Current = ShotLyrics(media.Now);
+
+		using var perf = new Perf();
+		perf.GpuName = L.T("Carte graphique", "Graphics card");
+		for (int i = 0; i < 60; i++)
 		{
-			panel.Tab = j;
+			perf.Cpu[i] = 30 + 14 * (float)Math.Sin(i * 0.4) + i % 7;
+			perf.Gpu[i] = 55 + 22 * (float)Math.Sin(i * 0.23) + i % 5;
+		}
+		var panel = new Panel(engine, new Vr(), media, perf)
+		{
+			Lyrics = lyrics,
+			OutputName = L.T("Haut-parleurs", "Speakers") + " (Realtek Audio)"
+		};
+		using var wrist = new WristView(engine, media)
+		{
+			Lyrics = lyrics,
+			Devices = new[]
+			{
+				new VrDeviceStatus(L.T("Casque", "Headset"), 84, isHeadset: true),
+				new VrDeviceStatus(L.T("Manette gauche", "Left controller"), 68),
+				new VrDeviceStatus(L.T("Manette droite", "Right controller"), 72, charging: true),
+				new VrDeviceStatus("Tracker 1", 39),
+				new VrDeviceStatus("Tracker 2")
+			}
+		};
+		var sampleTime = new DateTime(2026, 12, 15, 21, 38, 0);
+		wrist.Render(sampleTime);
+		wrist.Image.Save(Path.Combine(dir, "poignet.png"));
+		wrist.PreviewScreen("batteries");
+		wrist.Render(sampleTime);
+		wrist.Image.Save(Path.Combine(dir, "poignet-batteries.png"));
+		wrist.PreviewScreen("adjust");
+		wrist.Render(sampleTime);
+		wrist.Image.Save(Path.Combine(dir, "poignet-recalage.png"));
+
+		foreach (int tab in new[] { 0, 1, 2, 4, 5, 6, 7, 8, 9 })
+		{
+			media.Now.At = DateTime.UtcNow;
+			panel.Tab = tab;
 			do
 			{
 				panel.Update();
 			}
 			while (panel.Busy);
-			panel.Image.Save(Path.Combine(dir, "ecran" + j + ".png"));
+			panel.Image.Save(Path.Combine(dir, "ecran" + tab + ".png"));
 		}
-		panel.Tab = 0;
-		panel.AskStartup = true;
-		do
-		{
-			panel.Update();
-		}
-		while (panel.Busy);
-		panel.Image.Save(Path.Combine(dir, "demarrage.png"));
-		panel.AskStartup = false;
-		WristView wristView = new WristView(engine, media);
-		wristView.Lyrics = lyrics;
-		wristView.Render();
-		wristView.Image.Save(Path.Combine(dir, "poignet.png"));
-		Console.WriteLine("mesure de charge : {0:F2} ms, carte '{1}'", perf.SampleMs, perf.GpuName);
-		perf.Dispose();
-		panel.Tab = 4;
-		panel.Update();
-		Stopwatch stopwatch = Stopwatch.StartNew();
-		for (int k = 0; k < 50; k++)
-		{
-			panel.Redraw();
-			panel.Update();
-		}
-		Console.WriteLine("rendu complet={0:F1} ms", (double)stopwatch.ElapsedMilliseconds / 50.0);
-		stopwatch = Stopwatch.StartNew();
-		for (int l = 0; l < 100; l++)
-		{
-			engine.VoicePeak = ((l % 2 == 0) ? 0.5f : 0.05f);
-			panel.Update();
-		}
-		Console.WriteLine("rendu d'un niveau={0:F2} ms", (double)stopwatch.ElapsedMilliseconds / 100.0);
+		panel.PreviewAppearance(false);
+		do { panel.Update(); } while (panel.Busy);
+		panel.Image.Save(Path.Combine(dir, "apparence.png"));
+		panel.PreviewAppearance(true);
+		do { panel.Update(); } while (panel.Busy);
+		panel.Image.Save(Path.Combine(dir, "montre-reglages.png"));
+		media.Now = null;
+		engine.Enabled = false;
+		wrist.PreviewScreen("player");
+		wrist.Render(sampleTime);
+		wrist.Image.Save(Path.Combine(dir, "poignet-repos.png"));
 		return 0;
 	}
 

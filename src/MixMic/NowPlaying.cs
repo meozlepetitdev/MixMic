@@ -14,11 +14,24 @@ internal class NowPlaying
 
 	public bool CanSeek;
 
+	public bool CanToggle;
+
+	public bool CanPrevious;
+
+	public bool CanNext;
+
+	public string AppId = "";
+
 	public double Position;
 
 	public double Duration;
 
 	public DateTime At;
+
+	public NowPlaying Copy()
+	{
+		return (NowPlaying)MemberwiseClone();
+	}
 
 	public double Current
 	{
