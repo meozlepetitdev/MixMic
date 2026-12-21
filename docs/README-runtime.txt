@@ -24,6 +24,11 @@ Settings > Appearance lets you choose colors and reduce motion.
 Choose Background image there to match colors to a local picture.
 Adjust dimming and card opacity, or turn off Watch background for a solid dial.
 Remove deletes the saved copy and leaves the original picture intact.
+Choose the Image disc in Appearance to restore colors from the picture.
+With the SteamVR dashboard open, aim at the watch and hold both hands steady
+briefly to refine pointing for this session. Tracking depends on the driver.
+Open the update banner or watch badge to see Settings > About on the PC.
+Choose Install to proceed. Dismiss the banner to hide this version's reminder.
 
 FastEnhancer noise suppression runs on the mic before music is mixed in.
 Voice filtering needs Windows 11 24H2 or later. Leave VRChat's own

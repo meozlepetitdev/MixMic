@@ -93,6 +93,32 @@ internal static class WristViewTests
         Check(!WristPointer.Project(Pose.RotX(0,0,0,-.4f),1,out _), "behind");
         Check(!WristPointer.Project(Pose.RotX(0,0,0,2),1,out _), "out of reach");
         Check(WristPointer.Project(Pose.RotX(0,.06f,0,.25f),1.5f,out var p) && p.X > 360, "scaled face");
+        var correction = new WristAim();
+        var reference = new PointF(189, 291);
+        var origin = Pose.RotX(4, .005f, -.012f, .34f);
+        var optical = Pose.Mul(origin, Pose.RotX(-3, -.012f, .014f, -.016f));
+        for (int i = 0; i < 4; i++) correction.Observe(optical, reference, 1.2f);
+        Check(WristPointer.Project(optical,1.2f,out var projected,correction.X,correction.Y) &&
+            Math.Abs(projected.X-reference.X)<.001f && Math.Abs(projected.Y-reference.Y)<.001f, "dashboard match");
+        var prior = correction.X;
+        correction.Observe(optical,new PointF(float.NaN,22),1);
+        correction.Observe(optical,new PointF(13,580),1);
+        Check(correction.X == prior, "ignore invalid or isolated events");
+        correction.Reset();
+        Check(correction.X == 0 && correction.Y == 0, "controller reset");
+        var scratch = new float[12];
+        Check(ReferenceEquals(scratch,Pose.Mul(origin,Pose.Inverse(origin),scratch)) &&
+            Math.Abs(scratch[11]) < .00001f && Pose.IsRigid(scratch), "reused pose buffer");
+        view.UpdateVersion = "1.8.3";
+        bool opened = false;
+        view.ShowUpdate = () => opened = true;
+        view.Render();
+        view.Image.Save(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "watch-notification.png"));
+        Hit(98,102,"update",true);
+        Check(opened, "watch update action");
+        view.UpdateVersion = "";
+        view.Render();
+        Hit(98,102,"tools");
         var now = new DateTime(2026,12,15,21,38,0);
         long tick = System.Diagnostics.Stopwatch.Frequency;
         bool Frame(int ms, double pos, bool reduced = false) =>

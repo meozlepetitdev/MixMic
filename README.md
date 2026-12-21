@@ -15,6 +15,10 @@ Choose **Settings › Appearance › Background image** to pick a local JPG, PNG
 
 [Player preview](docs/screenshots/fr/lecteur-fond.png) · [Watch preview](docs/screenshots/fr/poignet-fond.png)
 
+Under **Appearance**, select a three-tone disc to change palettes. The **Image** disc restores the wallpaper palette. When an update is available, click the banner, Windows notification or watch badge to open **Settings › About**. Choose **Install** to proceed. Dismiss the banner to silence reminders for that release.
+
+While connected to SteamVR, MixMic raises its process priority from Normal to Above Normal and limits background PC repaints. It respects an existing custom priority. To refine wrist pointing, aim the opposite controller at the watch with the dashboard open and hold both hands steady briefly. MixMic uses the [driver tip pose](https://github.com/ValveSoftware/openvr/wiki/Input-Profiles) where available and compares it with dashboard laser samples for the session. Accuracy depends on tracking and driver support.
+
 ## Features
 
 - **Any app as the source**: Spotify, a browser, a media player… Only that app is captured, never VRChat or the rest of your PC. The VB-Cable input works too.

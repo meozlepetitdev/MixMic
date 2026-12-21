@@ -327,6 +327,36 @@ internal class Vr
 
 	private DGetControllerState getControllerState;
 	private DDashboardVisible dashboardVisible;
+	// IVRRenderModels_006 slot 14. The tip is the pointing pose supplied by
+	// the driver (https://github.com/ValveSoftware/openvr/wiki/Input-Profiles).
+	[UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
+	[return: MarshalAs(UnmanagedType.I1)]
+	private delegate bool DComponent(string model, string component, ref WristControllerState state,
+		ref byte mode, IntPtr result);
+
+	private DComponent componentState;
+	private uint aimDevice = uint.MaxValue;
+	private bool hasTip;
+	private readonly WristAim aimCorrection = new WristAim();
+	private readonly float[] tipPose = new float[12], watchWorld = new float[12], worldToWatch = new float[12],
+		pointerLocal = new float[12], tipLocal = new float[12];
+
+	private unsafe void ResolveTip(uint device, WristControllerState state)
+	{
+		aimDevice = device;
+		aimCorrection.Reset();
+		hasTip = false;
+		if (componentState == null) return;
+		string model = DeviceString(device, 1003);
+		if (model.Length == 0) return;
+		// RenderModel_ComponentState_t contains two 3x4 matrices and a uint.
+		float* result = stackalloc float[25];
+		byte mode = 0;
+		if (!componentState(model, "tip", ref state, ref mode, (IntPtr)result)) return;
+		Marshal.Copy((IntPtr)(result + 12), tipPose, 0, 12);
+		hasTip = Pose.IsRigid(tipPose);
+	}
+
 	private readonly WristPointer directPointer = new WristPointer();
 
 	private string laserHover = "";
@@ -560,6 +590,9 @@ internal class Vr
 				int optionalError = 0;
 				IntPtr settings = dGeneric("FnTable:IVRSettings_002", ref optionalError);
 				readSetting = settings == IntPtr.Zero ? null : Fn<DReadSetting>(settings, 9);
+				optionalError = 0;
+				IntPtr models = dGeneric("FnTable:IVRRenderModels_006", ref optionalError);
+				componentState = models == IntPtr.Zero ? null : Fn<DComponent>(models, 14);
 				int num = Fn<DCreate>(intPtr, 65)("local.mixmic", "MixMic", ref main, ref thumb);
 				if (num != 0)
 				{
@@ -676,10 +709,7 @@ internal class Vr
 		}
 	}
 
-	private float F(int off)
-	{
-		return BitConverter.ToSingle(BitConverter.GetBytes(Marshal.ReadInt32(ev, off)), 0);
-	}
+	private unsafe float F(int off) => *(float*)((byte*)ev + off);
 
 	public void Pump()
 	{
@@ -724,7 +754,10 @@ internal class Vr
 		pointerDevice = -1;
 		while (Connected && poll(ev, 64u))
 		{
-			if (Marshal.ReadInt32(ev) == 700)
+			int kind = Marshal.ReadInt32(ev);
+			if ((kind == 100 || kind == 101 || kind == 102) && (uint)Marshal.ReadInt32(ev, 4) == aimDevice)
+				aimDevice = uint.MaxValue;
+			if (kind == 700)
 			{
 				if (Quit != null)
 				{
@@ -789,6 +822,7 @@ internal class Vr
 
 	private void ReleaseWrist()
 	{
+		aimDevice = uint.MaxValue;
 		if (wrist != 0)
 		{
 			destroy(wrist);
@@ -1081,7 +1115,7 @@ internal class Vr
 		bool facing = false;
 		if (tracked)
 		{
-			float front = Pose.Facing(controller, head, wristTransform, out float distance);
+			float front = Pose.Facing(controller, head, wristTransform, out float distance, watchWorld);
 			float gaze = Pose.ViewingDirection(controller, head, wristTransform);
 			// Different enter and exit thresholds avoid flicker near the edge.
 			facing = front > (wristFacing ? .33f : .48f) && gaze > (wristFacing ? 0f : .18f) &&
@@ -1095,19 +1129,32 @@ internal class Vr
 		if (!dashboard) laserHover = "";
 		string hover = "";
 		v.CursorPoint = null;
-		float[] pointer = wristInteractive && !dashboard && otherDevice != device ? PoseOf(otherDevice, pointerPose) : null;
-		if (pointer == null)
+		float[] pointer = wristInteractive && otherDevice != device ? PoseOf(otherDevice, pointerPose) : null;
+		float[] ray = null;
+		if (pointer != null)
+		{
+			Pose.Inverse(watchWorld, worldToWatch);
+			Pose.Mul(worldToWatch, pointer, pointerLocal);
+			if (aimDevice != otherDevice)
+			{
+				getControllerState(otherDevice, out WristControllerState initialState, 64);
+				ResolveTip(otherDevice, initialState);
+			}
+			ray = hasTip ? Pose.Mul(pointerLocal, tipPose, tipLocal) : pointerLocal;
+		}
+		if (pointer == null || dashboard)
 		{
 			directPointer.Reset();
 			if (!dashboardSlide) v.EndSlide();
 		}
 		else
 		{
-			float[] local = Pose.Mul(Pose.Inverse(Pose.Mul(controller, wristTransform)), pointer);
 			bool valid = getControllerState(otherDevice, out WristControllerState state, 64);
-			string hit = directPointer.Update(v, otherDevice, local, wristScale, valid, state, out hover);
+			string hit = directPointer.Update(v, otherDevice, pointerLocal, wristScale, valid, state, out hover,
+				ray, aimCorrection.X, aimCorrection.Y);
 			if (hit != "") WristClick(v, hit, otherDevice);
 		}
+		PointF? reference = null;
 		while (pollOverlay(wrist, ev, 64u))
 		{
 			int num5 = Marshal.ReadInt32(ev);
@@ -1118,6 +1165,8 @@ internal class Vr
 				if (dashboard)
 				{
 					laserHover = v.At(p);
+					if (ray != null && (uint)Marshal.ReadInt32(ev, 4) == otherDevice && F(8) < .05f)
+						reference = p;
 					if (dashboardSlide) v.Slide(p.X);
 				}
 				break;
@@ -1139,6 +1188,8 @@ internal class Vr
 				break;
 			}
 		}
+		if (reference.HasValue && IsSteady(device) && IsSteady(otherDevice))
+			aimCorrection.Observe(ray, reference.Value, wristScale);
 		if (v.Pressed != "" && Stopwatch.GetTimestamp() - lastContactTick > Stopwatch.Frequency * .12)
 		{
 			v.Pressed = "";

@@ -90,6 +90,9 @@ internal sealed partial class Panel : IDisposable
 	public Action<bool> SetStartup;
 	public Action<string> SetLanguage;
 	public Updater Updater;
+	public Action DismissUpdate;
+	public string PendingVersion => Updater?.State == Updater.Available &&
+		Updater.Latest != Settings.DismissedVersion ? Updater.Latest : "";
 	public bool StartWithWindows;
 	public bool AskStartup;
 	public bool Auto;
@@ -245,7 +248,7 @@ internal sealed partial class Panel : IDisposable
 	{
 		int state = 17;
 		void Mix<T>(T value) => state = unchecked(state * 31 + EqualityComparer<T>.Default.GetHashCode(value));
-		Mix(Wallpaper.Revision); Mix(Settings.BackgroundDim); Mix(Settings.CardOpacity); Mix(Settings.WristImage);
+		Mix(PendingVersion); Mix(Wallpaper.Revision); Mix(Settings.BackgroundDim); Mix(Settings.CardOpacity); Mix(Settings.WristImage);
 		Mix(Theme); Mix(Settings.ReduceMotion); Mix(page); Mix(settingsPage); Mix(AskStartup); Mix(vr.Connected);
 		Mix(engine.Enabled); Mix(engine.SourceFound); Mix(engine.MicFound); Mix(engine.VoiceMuted);
 		Mix(engine.SourceApp); Mix(engine.Error);
@@ -336,7 +339,7 @@ internal sealed partial class Panel : IDisposable
 				using var mask = RoundPath(Canvas, 23);
 				g.SetClip(mask, CombineMode.Intersect);
 			}
-			Wallpaper.Current.Draw(g, Theme, false);
+			Wallpaper.Current.DrawPanel(g, Theme, scale);
 			g.Restore(saved);
 		}
 		DrawTop();
@@ -373,6 +376,15 @@ internal sealed partial class Panel : IDisposable
 
 	private void DrawTop()
 	{
+		string version = PendingVersion;
+		if (page != 9 && version != "")
+		{
+			Button("new-version", new RectangleF(418, 36, 380, 53),
+				L.F("MixMic {0} disponible", "MixMic {0} available", version),
+				() => Navigate(9), filled: true, glyph: "arrow", restRadius: 27, persist: false);
+			Button("later", new RectangleF(804, 36, 53, 53), "", DismissUpdate,
+				glyph: "close", restRadius: 27, persist: false);
+		}
 		RectangleF mark = new RectangleF(32, 34, 57, 57);
 		Card(mark, Theme.Accent, 21);
 		Glyph(g, "wave", mark.X + 28, mark.Y + 28, 34, Theme.OnAccent);

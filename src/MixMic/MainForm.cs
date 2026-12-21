@@ -43,6 +43,7 @@ internal class MainForm : Form
 	private Rectangle vrRect = Full;
 
 	private DateTime nextCheck;
+	private long nextBackgroundPaint;
 
 	private int checks;
 
@@ -56,7 +57,7 @@ internal class MainForm : Form
 
 	private readonly bool byVr;
 
-	private string notified = "";
+	private bool vrPriorityOwned, lastVrActive;
 	private ExpressiveTheme appliedTheme;
 
 	private readonly Updater updater = new Updater();
@@ -111,6 +112,22 @@ internal class MainForm : Form
 			panel.StartWithWindows = Startup.Enabled;
 		};
 		panel.Updater = updater;
+		wristView.ShowUpdate = () =>
+		{
+			if (panel.PendingVersion == "") return;
+			panel.Tab = 9;
+			panel.DismissUpdate();
+			ShowWindow();
+		};
+		panel.DismissUpdate = () =>
+		{
+			Settings.DismissedVersion = updater.Latest;
+			wristView.UpdateVersion = "";
+			Settings.Save(engine);
+		};
+		// If we exited with an unread update, refresh the asset URLs on startup.
+		if (Settings.Updates && Updater.Parse(Settings.NotifiedVersion) > Updater.Current &&
+			Settings.NotifiedVersion != Settings.DismissedVersion) Settings.LastUpdateCheck = "";
 		panel.SetLanguage = (string code) =>
 		{
 			Settings.Lang = code;
@@ -215,7 +232,7 @@ internal class MainForm : Form
 		};
 		tray.BalloonTipClicked += (object param0, EventArgs param1) =>
 		{
-			if (updater.State == 3)
+			if (updater.State == Updater.Available)
 			{
 				panel.Tab = 9;
 			}
@@ -348,10 +365,17 @@ internal class MainForm : Form
 	private void WatchUpdates()
 	{
 		updater.CheckDaily();
-		if (updater.State == 3 && notified != updater.Latest)
+		wristView.UpdateVersion = panel.PendingVersion;
+		if (panel.PendingVersion != "" && Settings.NotifiedVersion != updater.Latest)
 		{
-			notified = updater.Latest;
-			tray.ShowBalloonTip(5000, L.F("MixMic {0} est disponible", "MixMic {0} is available", updater.Latest), L.T("Cliquez ici, ou Paramètres › À propos.", "Click here, or Settings › About."), ToolTipIcon.None);
+			Settings.NotifiedVersion = updater.Latest;
+			Settings.Save(engine);
+			try
+			{
+				tray.ShowBalloonTip(5000, L.F("MixMic {0} est disponible", "MixMic {0} is available", updater.Latest),
+					L.T("Clique ici ou ouvre Réglages › À propos.", "Click here, or Settings › About."), ToolTipIcon.Info);
+			}
+			catch (Win32Exception) { /* The in-app banner remains available. */ }
 		}
 		if (updater.State == Updater.Ready && !restarting)
 		{
@@ -512,6 +536,28 @@ internal class MainForm : Form
 		base.OnFormClosed(e);
 	}
 
+	// Boost only a normal process and only for the lifetime of the VR session.
+	// Keep any priority chosen explicitly by the user. Audio uses MMCSS separately.
+	private void UpdateVrPriority(bool active)
+	{
+		if (lastVrActive == active) return;
+		lastVrActive = active;
+		try
+		{
+			using var process = Process.GetCurrentProcess();
+			if (active && process.PriorityClass == ProcessPriorityClass.Normal)
+			{
+				process.PriorityClass = ProcessPriorityClass.AboveNormal;
+				vrPriorityOwned = true;
+			}
+			else if (!active && vrPriorityOwned && process.PriorityClass == ProcessPriorityClass.AboveNormal)
+				process.PriorityClass = ProcessPriorityClass.Normal;
+		}
+		catch (Exception error) when (error is Win32Exception || error is InvalidOperationException ||
+			error is NotSupportedException || error is System.Security.SecurityException) { }
+		if (!active) vrPriorityOwned = false;
+	}
+
 	private void Tick(object s, EventArgs e)
 	{
 		if (appliedTheme != ExpressiveTheme.Current)
@@ -546,20 +592,22 @@ internal class MainForm : Form
 			perf.SourceTitle = (engine.SourceIsCable ? "VB-Cable" : engine.SourceApp);
 			string text = "MixMic · " + (engine.Enabled ? L.T("musique transmise", "music on") : L.T("musique non transmise", "music off")) + (engine.VoiceMuted ? L.T(" · micro coupé", " · mic muted") : "");
 			tray.Text = ((text.Length > 63) ? (text.Substring(0, 62) + "…") : text);
-			if (++checks == 3)
-			{
-				GC.Collect();
-			}
+			checks++;
 		}
 		media.App = engine.SourceIsCable ? "" : engine.SourceApp;
 		vr.Pump();
+		UpdateVrPriority(vr.Connected);
 		int wristHand = wristView.Adjusting ? wristView.CalibrationHand : Settings.Wrist;
 		vr.UpdateWrist(wristHand, wristView);
 		bool flag = Visible && WindowState != FormWindowState.Minimized;
 		bool isVisible = vr.IsVisible;
 		perf.Detailed = (flag || isVisible) && panel.Tab == 6;
-		if (flag || isVisible)
+		// Limit the unfocused PC mirror independently of wrist input and rendering.
+		bool background = vr.Connected && !isVisible && !ContainsFocus && !panel.Busy;
+		long paintTime = Stopwatch.GetTimestamp();
+		if (isVisible || (flag && (!background || paintTime >= nextBackgroundPaint)))
 		{
+			nextBackgroundPaint = paintTime + Stopwatch.Frequency / 10;
 			foreach (Rectangle item in panel.Update())
 			{
 				if (flag)
@@ -585,7 +633,7 @@ internal class MainForm : Form
 		}
 		else
 		{
-			num = (panel.Busy ? 15 : 45);
+			num = panel.Busy ? 15 : background && wristHand == 0 ? 100 : 45;
 		}
 		if (vr.WristAnimating || (vr.WristShown && (wristView.IsAnimating || wristView.CursorPoint.HasValue)))
 			num = Math.Min(16, num);

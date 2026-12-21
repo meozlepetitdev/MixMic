@@ -16,11 +16,21 @@ Les images JPG, PNG, BMP et GIF sont limitées à 32 Mo et 36 mégapixels, avec 
 
 [Voir le lecteur](docs/screenshots/fr/lecteur-fond.png) · [Voir la montre](docs/screenshots/fr/poignet-fond.png)
 
+Dans **Apparence**, chaque disque montre les trois tons de sa palette. La coche indique la sélection. Le disque **Image** réapparaît dès qu’un fond est chargé. Vous pouvez revenir à cette palette après avoir essayé une couleur personnalisée.
+
+## Notifications et performances
+
+Lorsqu’une nouvelle version est détectée, MixMic affiche un bouton dans le bandeau supérieur, un badge sous l’heure de la montre et une notification Windows si le système l’autorise. Cliquez sur l’alerte pour ouvrir **Réglages › À propos**. L’installation nécessite de sélectionner **Installer**. La croix masque le rappel de cette version. Vous pouvez désactiver les vérifications automatiques dans cette même page.
+
+Pendant une session SteamVR, MixMic passe de la priorité normale à la priorité supérieure à la normale. Il conserve les priorités déjà personnalisées. La fenêtre PC en arrière-plan limite les rafraîchissements lorsque le tableau de bord est fermé. Le rendu de la montre et le traitement audio restent indépendants de cette limite.
+
 ## Le cadran VR
 
 ![Montre MixMic](docs/screenshots/fr/poignet.png)
 
 Le cadran vertical affiche l’heure locale, le morceau, l’artiste, la progression et les paroles. Il donne accès aux commandes du lecteur, au micro et à l’envoi de musique. Dans **Paroles › Lecteur au poignet**, choisissez **Gauche** ou **Droite**, puis tournez le poignet vers vous. Menu SteamVR fermé, visez le cadran avec la manette opposée. Quand le point apparaît sur la commande, appuyez sur la gâchette puis relâchez-la avant le clic suivant. MixMic ne bloque pas la gâchette dans VRChat. Pour éviter une action simultanée en jeu ou si la gâchette est indisponible, touchez le bouton directement avec la manette.
+
+Pour affiner la visée, ouvrez le tableau de bord SteamVR, visez la montre avec la manette opposée et stabilisez les deux mains un instant. MixMic compare les positions reçues du laser à la [pose de visée de la manette](https://github.com/ValveSoftware/openvr/wiki/Input-Profiles) et conserve la correction pour la session. Si le pilote ne fournit pas cette pose, MixMic part de l’axe de la manette. La précision dépend du suivi et du pilote.
 
 Sélectionnez la ligne de paroles synchronisées pour l’agrandir. Les mots se colorent progressivement si la source donne leurs horaires. La flèche en haut à droite ramène au lecteur.
 

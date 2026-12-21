@@ -118,6 +118,10 @@ internal sealed partial class WristView : IDisposable
 	public VrDeviceStatus[] Devices = Array.Empty<VrDeviceStatus>();
 	public readonly Bitmap Image = new Bitmap(W, H, PixelFormat.Format32bppArgb);
 	public Point? CursorPoint;
+	public string UpdateVersion = "";
+	public Action ShowUpdate;
+	private string lastVersion = "";
+	private static readonly RectangleF UpdateBadge = new RectangleF(24, 86, 161, 36);
 	private Point? lastCursor;
 	private (int Revision, bool Enabled, float Dim) lastPhoto;
 	public string Hover = "";
@@ -145,6 +149,7 @@ internal sealed partial class WristView : IDisposable
 
 	public string At(PointF point)
 	{
+		if (screen == Screen.Player && UpdateVersion != "" && UpdateBadge.Contains(point)) return "update";
 		if (ToolsOpen) return ToolAt(point);
 		if (screen == Screen.Batteries)
 		{
@@ -187,6 +192,7 @@ internal sealed partial class WristView : IDisposable
 
 	public void Click(string id)
 	{
+		if (id == "update" && screen == Screen.Player && UpdateVersion != "") { ShowUpdate?.Invoke(); return; }
 		if (id == "tools" && screen == Screen.Player) { ChangeScreen(Screen.Volume); return; }
 		if (ToolsOpen) { ClickTool(id); return; }
 		if (screen == Screen.Batteries && PowerClick(id)) return;
@@ -497,7 +503,7 @@ internal sealed partial class WristView : IDisposable
 			screen == Screen.Placement ? null : Devices, batteryPage, axis, editingHand,
 			Adjusting ? DisplayedPlacement(Placement) : 0, Alignment, reduced);
 		var photo = (Wallpaper.Revision, Settings.WristImage, Settings.BackgroundDim);
-		if (hasImage && lastPhoto == photo && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last)) return false;
+		if (hasImage && lastVersion == UpdateVersion && lastPhoto == photo && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last)) return false;
 		using (Graphics g = Graphics.FromImage(Image))
 		{
 			g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -555,6 +561,7 @@ internal sealed partial class WristView : IDisposable
 			}
 		}
 		lastTools = tools;
+		lastVersion = UpdateVersion;
 		lastPhoto = photo;
 		lastCursor = CursorPoint;
 		last = state;
@@ -605,6 +612,12 @@ internal sealed partial class WristView : IDisposable
 		x += separatorWidth;
 		Numeral(time.Minute / 10);
 		Numeral(time.Minute % 10);
+		if (UpdateVersion != "")
+		{
+			Fill(g, UpdateBadge, 18, Hover == "update" ? t.Alternate : t.Accent);
+			Label(g, L.T("MAJ ", "Update ") + UpdateVersion, 18, 2, t.OnAccent, UpdateBadge, Center);
+			return;
+		}
 		string locale = L.Code == "pt" ? "pt-BR" : L.Code == "zh" ? "zh-CN" : L.Code;
 		Label(g, time.ToString("dddd d MMM", CultureInfo.GetCultureInfo(locale)), 20, 2, t.Muted,
 			new RectangleF(30, 89, 158, 26), Left);

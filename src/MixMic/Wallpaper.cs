@@ -18,6 +18,9 @@ internal sealed class Wallpaper : IDisposable
 	public readonly Color Seed;
 	public readonly Bitmap Desktop;
 	public readonly Bitmap Wrist;
+	private Bitmap panelCache;
+	private ExpressiveTheme cachedTheme;
+	private float cachedDim = -1;
 
 	private Wallpaper(Bitmap source)
 	{
@@ -32,6 +35,7 @@ internal sealed class Wallpaper : IDisposable
 
 	public void Dispose()
 	{
+		panelCache?.Dispose();
 		Desktop?.Dispose();
 		Wrist?.Dispose();
 	}
@@ -155,6 +159,29 @@ internal sealed class Wallpaper : IDisposable
 	{
 		File.Delete(Location);
 		Use(null);
+	}
+
+	// Compose the scaled photo and readability layers once, not once per meter
+	// change. Reuse the same allocation while dragging the dim slider.
+	public void DrawPanel(Graphics g, ExpressiveTheme theme, float scale)
+	{
+		int width = (int)(1280 * scale);
+		if (panelCache == null || panelCache.Width != width)
+		{
+			panelCache?.Dispose();
+			panelCache = new Bitmap(width, (int)(720 * scale), PixelFormat.Format32bppPArgb);
+			cachedTheme = null;
+		}
+		if (cachedTheme != theme || cachedDim != Settings.BackgroundDim)
+		{
+			using var layer = Graphics.FromImage(panelCache);
+			layer.ScaleTransform(scale, scale);
+			Draw(layer, theme, false);
+			cachedDim = Settings.BackgroundDim;
+			cachedTheme = theme;
+		}
+		g.ResetTransform(); // Caller restores the saved transform and rounded clip.
+		g.DrawImageUnscaled(panelCache, 0, 0);
 	}
 
 	public void Draw(Graphics g, ExpressiveTheme theme, bool wrist)

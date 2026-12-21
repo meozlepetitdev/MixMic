@@ -74,6 +74,31 @@ internal static class WallpaperTests
 			panel.Up();
 			Refresh();
 		}
+		panel.PreviewAppearance(false);
+		Click(371, 257);
+		Assert(Settings.Theme == "orchid" && !Settings.MatchImage, "Choose cobalt");
+		Click(681, 257);
+		Assert(Settings.Theme == "forest", "Choose forest");
+		Click(1145, 257);
+		Assert(Settings.MatchImage && Settings.Theme == "forest", "Restore wallpaper palette");
+		panel.SetScale(1.25f);
+		Refresh();
+		Assert(panel.Image.Width == 1600, "VR panel scale");
+		panel.Image.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "demo-photo", "palettes-vr.png"));
+		panel.SetScale(1);
+		panel.Updater = new Updater { State = Updater.Available, Latest = "1.8.3" };
+		panel.DismissUpdate = () => Settings.DismissedVersion = panel.Updater.Latest;
+		Refresh();
+		panel.Image.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "demo-photo", "notification.png"));
+		Click(516, 59);
+		Assert(panel.Tab == 9, "Open updates");
+		panel.PreviewAppearance(false);
+		Click(831, 61);
+		Assert(panel.PendingVersion == "", "Dismiss update");
+		panel.Updater.Latest = "1.8.4";
+		Assert(panel.PendingVersion == "1.8.4", "Next update is visible");
+		panel.Updater = null;
+		Click(1050, 152);
 		Click(945, 250);
 		Assert(!Settings.MatchImage && ExpressiveTheme.Current == original, "Manual palette");
 		Click(945, 340);
@@ -81,9 +106,11 @@ internal static class WallpaperTests
 		Settings.BackgroundDim = .61f;
 		Settings.CardOpacity = .32f;
 		Settings.Save(engine);
+		Settings.DismissedVersion = "";
 		Settings.MatchImage = Settings.WristImage = true;
 		Settings.BackgroundDim = Settings.CardOpacity = 0;
 		Settings.Load(engine);
+		Assert(Settings.DismissedVersion == "1.8.3", "Dismissal persisted");
 		Assert(!Settings.MatchImage && !Settings.WristImage && Settings.BackgroundDim == .61f &&
 			Settings.CardOpacity == .32f, "Preferences not saved");
 		Click(504, 550);

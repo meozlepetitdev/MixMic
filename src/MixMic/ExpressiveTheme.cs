@@ -55,6 +55,14 @@ internal sealed class ExpressiveTheme
 		get
 		{
 			if (!Wallpaper.Active || !Settings.MatchImage) return Get(Settings.Theme);
+			return ImagePalette;
+		}
+	}
+
+	public static ExpressiveTheme ImagePalette
+	{
+		get
+		{
 			Color seed = Wallpaper.Current.Seed;
 			if (photoPalette == null || photoSeed != seed)
 			{

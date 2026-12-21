@@ -136,37 +136,68 @@ internal sealed partial class Panel
 		Text(label, new RectangleF(105, 121, 1060, 57), 35, Theme.Text, true);
 	}
 
+	private void DrawPalettes()
+	{
+		bool photo = Wallpaper.Active && Settings.MatchImage;
+		string imageName = L.T("Image", "Image");
+		Text(L.T("Palettes", "Palettes"), new RectangleF(65, 225, 194, 54), 33, Theme.Text, true);
+		Text(photo ? L.T("D’après l’image", "From image") : ExpressiveTheme.Name(Settings.Theme),
+			new RectangleF(67, 278, 190, 33), 19, Theme.Accent, true);
+		Card(new RectangleF(270, 229, 2, 94), Theme.OutlineVariant, 1);
+		string[] keys = ExpressiveTheme.Keys;
+		int count = keys.Length + (Wallpaper.Active ? 1 : 0);
+		float step = 928f / count;
+		for (int i = 0; i < count; i++)
+		{
+			bool image = i == keys.Length;
+			string key = image ? "image" : keys[i];
+			var palette = image ? ExpressiveTheme.ImagePalette : ExpressiveTheme.Get(key);
+			bool selected = image ? photo : !photo && key == Settings.Theme;
+			string id = "palette-" + key;
+			float cx = 294 + (i + .5f) * step, cy = 257;
+			var tile = new RectangleF(cx - step / 2 + 3, 202, step - 6, 148);
+			Add(id, tile, () =>
+			{
+				Settings.MatchImage = image;
+				if (!image) Settings.Theme = key;
+			});
+			if (!connectedMotion.TryGetValue(id, out var motion))
+				motion = (new MotionSpring(selected ? 1 : 0), new MotionSpring(selected ? 1 : 0));
+			AdvanceControl(ref motion.Shape, selected ? 1 : 0, MotionTokens.DesktopSpatialFast);
+			AdvanceControl(ref motion.Color, selected ? 1 : 0, MotionTokens.DesktopEffectsFast);
+			connectedMotion[id] = motion;
+			float amount = Clamp(motion.Color.Value), press = Clamp(PressLevel(id));
+			float r = 37 + 3 * motion.Shape.Value - press * 5;
+			if (hover == id || focus == id)
+				Card(new RectangleF(cx - 51, cy - 51, 102, 102), Color.FromArgb(32, Theme.Text), 51);
+			if (focus == id) MaterialPaint.Stroke(g, tile, 32, Theme.Focus, 2);
+			// Android-style palette disc: primary above two supporting tones.
+			using var primary = new SolidBrush(palette.Accent);
+			using var secondary = new SolidBrush(ExpressiveTheme.Blend(palette.Container, palette.Accent, .29f));
+			using var tertiary = new SolidBrush(palette.Alternate);
+			g.FillEllipse(primary, cx-r, cy-r, r*2, r*2);
+			g.FillPie(secondary, cx-r, cy-r, r*2, r*2, 90, 90);
+			g.FillPie(tertiary, cx-r, cy-r, r*2, r*2, 0, 90);
+			if (amount > .01f)
+			{
+				using var ring = new Pen(Color.FromArgb((int)(amount * 255), Theme.Accent), 3.5f);
+				g.DrawEllipse(ring, cx-r-6, cy-r-6, r*2+12, r*2+12);
+				float size = Math.Max(1, 34 * motion.Shape.Value);
+				Card(new RectangleF(cx - size/2, cy - size/2, size, size), palette.Background, size/2);
+				if (size > 9) Glyph(g, "check", cx, cy, size * .72f, palette.Accent);
+			}
+			Text(image ? imageName : ExpressiveTheme.Name(key), new RectangleF(tile.X, 309, tile.Width, 32),
+				18, selected ? Theme.Accent : Theme.Text, selected, StringAlignment.Center);
+		}
+	}
+
 	private void DrawAppearance()
 	{
 		DrawSettingsHeader(L.T("Apparence", "Appearance"));
 		Button("wallpaper", new RectangleF(926, 122, 322, 54), L.T("Image de fond", "Background image"),
 			() => SettingsPage(4), filled: true, glyph: "photo", restRadius: 27, persist: false);
 		Card(new RectangleF(32, 194, 1216, 166), Theme.SurfaceLow, 36);
-		Text(L.T("Palettes", "Palettes"), new RectangleF(58, 207, 424, 45), 26, Theme.Text, true);
-		if (Wallpaper.Active && Settings.MatchImage)
-			Text(L.T("Couleurs de l’image actives", "Image colors active"), new RectangleF(685, 210, 534, 37),
-				18, Theme.Alternate, true, StringAlignment.Far);
-		string[] keys = ExpressiveTheme.Keys;
-		for (int i = 0; i < keys.Length; i++)
-		{
-			string key = keys[i];
-			var palette = ExpressiveTheme.Get(key);
-			RectangleF tile = new RectangleF(55 + i * 236, 265, 223, 71);
-			Add("palette-" + key, tile, () => { Settings.Theme = key; Settings.MatchImage = false; });
-			bool selected = Settings.Theme == key && !(Wallpaper.Active && Settings.MatchImage);
-			RectangleF shape = ControlShape("palette-" + key, tile, selected, out float radius, pill: !selected);
-			Color ink = selected ? Theme.OnPrimaryContainer : Theme.Text;
-			Color fill = selected ? Theme.PrimaryContainer : Theme.Container;
-			if (hover == "palette-" + key) fill = ExpressiveTheme.Blend(fill, ink, .08f);
-			Card(shape, fill, radius);
-			Card(new RectangleF(tile.X + 14, tile.Y + 17, 40, 37), palette.Accent, 18);
-			Card(new RectangleF(tile.X + 40, tile.Y + 17, 25, 18), palette.SecondaryContainer, 6);
-			Card(new RectangleF(tile.X + 40, tile.Y + 36, 25, 18), palette.Alternate, 6);
-			Text(ExpressiveTheme.Name(key), new RectangleF(tile.X + 76, tile.Y, tile.Width - (selected ? 108 : 88), tile.Height),
-				18, ink, true);
-			if (selected) Glyph(g, "check", tile.Right - 18, tile.Y + tile.Height / 2, 17, ink);
-			if (focus == "palette-" + key) MaterialPaint.Stroke(g, shape, radius, Theme.Focus, 2);
-		}
+		DrawPalettes();
 
 		Card(new RectangleF(32, 376, 724, 227), Theme.Container, 32);
 		Card(new RectangleF(773, 376, 475, 227), Theme.SurfaceLow, 32);

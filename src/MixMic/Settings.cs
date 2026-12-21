@@ -37,6 +37,7 @@ internal static class Settings
 
 	public static string Lang = "";
 
+	public static string NotifiedVersion = "", DismissedVersion = "";
 	public static string LastUpdateCheck = "";
 
 	private static string FilePath => Path.Combine(Dir, "settings.txt");
@@ -226,6 +227,8 @@ internal static class Settings
 		{
 			LastUpdateCheck = value;
 		}
+		if (dictionary.TryGetValue("notifiedVersion", out value)) NotifiedVersion = value;
+		if (dictionary.TryGetValue("dismissedVersion", out value)) DismissedVersion = value;
 		Gains(dictionary, "eqGains", e.Eq);
 	}
 
@@ -266,6 +269,8 @@ internal static class Settings
 				"updates=" + (Updates ? 1 : 0),
 				"lang=" + Lang,
 				"lastUpdateCheck=" + LastUpdateCheck,
+				"notifiedVersion=" + NotifiedVersion,
+				"dismissedVersion=" + DismissedVersion,
 				"eqGains=" + Gains(e.Eq),
 				"source=" + e.SourceApp,
 				"mic=" + e.MicId

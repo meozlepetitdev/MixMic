@@ -43,9 +43,9 @@ internal static class Pose
 		};
 	}
 
-	public static float[] Mul(float[] a, float[] b)
+	public static float[] Mul(float[] a, float[] b, float[] output = null)
 	{
-		float[] array = new float[12];
+		float[] array = output ?? new float[12];
 		for (int i = 0; i < 3; i++)
 		{
 			for (int j = 0; j < 4; j++)
@@ -67,26 +67,16 @@ internal static class Pose
 		};
 	}
 
-	public static float[] Inverse(float[] m)
+	public static float[] Inverse(float[] m, float[] output = null)
 	{
-		float[] array = new float[12]
-		{
-			m[0],
-			m[4],
-			m[8],
-			0f,
-			m[1],
-			m[5],
-			m[9],
-			0f,
-			m[2],
-			m[6],
-			m[10],
-			0f
-		};
+		float[] array = output ?? new float[12];
 		for (int i = 0; i < 3; i++)
 		{
-			array[i * 4 + 3] = 0f - (array[i * 4] * m[3] + array[i * 4 + 1] * m[7] + array[i * 4 + 2] * m[11]);
+			int k = i * 4;
+			array[k] = m[i];
+			array[k+1] = m[4+i];
+			array[k+2] = m[8+i];
+			array[k+3] = -(m[i] * m[3] + m[4+i] * m[7] + m[8+i] * m[11]);
 		}
 		return array;
 	}
@@ -216,7 +206,7 @@ internal static class Pose
 
 	private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
-	private static bool IsRigid(float[] m)
+	internal static bool IsRigid(float[] m)
 	{
 		if (m == null || m.Length < 12) return false;
 		for (int i = 0; i < 12; i++)
@@ -255,9 +245,9 @@ internal static class Pose
 		return Facing(controller, hmd, WristFromController, out distance);
 	}
 
-	public static float Facing(float[] controller, float[] hmd, float[] placement, out float distance)
+	public static float Facing(float[] controller, float[] hmd, float[] placement, out float distance, float[] output = null)
 	{
-		float[] array = Mul(controller, placement);
+		float[] array = Mul(controller, placement, output);
 		float num = hmd[3] - array[3];
 		float num2 = hmd[7] - array[7];
 		float num3 = hmd[11] - array[11];
