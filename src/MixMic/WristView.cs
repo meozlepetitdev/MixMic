@@ -8,46 +8,74 @@ using System.Globalization;
 
 namespace MixMic;
 
-internal sealed class WristView : IDisposable
+internal enum WristAlignment { None, Waiting, Aligned, Unavailable }
+
+internal sealed partial class WristView : IDisposable
 {
 	public const int W = 416;
 	public const int H = 640;
 	public const float WidthMeters = 0.102f;
 	public const float HeightMeters = WidthMeters * H / W;
 
-	private enum Screen { Player, Batteries, Placement }
+	private enum Screen { Player, Batteries, Placement, Words, Volume, Alerts, Timer }
 
+	private static readonly Rectangle HeaderAction = new Rectangle(324, 37, 68, 68);
+	private static readonly Rectangle Previous = new Rectangle(20, 320, 98, 80);
+	private static readonly Rectangle Playback = new Rectangle(124, 315, 168, 90);
+	private static readonly Rectangle Next = new Rectangle(298, 320, 98, 80);
+	private static readonly Rectangle Microphone = new Rectangle(24, 542, 181, 72);
+	private static readonly Rectangle Sending = new Rectangle(211, 542, 181, 72);
+	private static readonly Rectangle BatterySummary = new Rectangle(232, 27, 86, 88);
+	private static readonly Rectangle LeftPage = new Rectangle(24, 565, 78, 57);
+	private static readonly Rectangle RightPage = new Rectangle(314, 565, 78, 57);
+	private static readonly Rectangle Align = new Rectangle(24, 133, 368, 58);
+	private static readonly Rectangle LeftAxis = new Rectangle(24, 244, 78, 61);
+	private static readonly Rectangle RightAxis = new Rectangle(314, 244, 78, 61);
+	private static readonly Rectangle Minus = new Rectangle(24, 421, 182, 54);
+	private static readonly Rectangle Plus = new Rectangle(210, 421, 182, 54);
+	private static readonly Rectangle Reset = new Rectangle(24, 484, 368, 52);
+	private static readonly Rectangle Done = new Rectangle(24, 547, 368, 73);
+	private static readonly RectangleF LyricCard = new RectangleF(20, 414, 376, 116);
+	private static readonly RectangleF CurrentLyric = new RectangleF(34, 419, 322, 69);
+	private static readonly RectangleF NextLyric = new RectangleF(34, 490, 337, 30);
 	private static readonly (string Id, Rectangle Area)[] PlayerButtons =
 	{
-		("adjust", new Rectangle(320, 36, 68, 61)),
-		("prev", new Rectangle(24, 437, 92, 67)),
-		("play", new Rectangle(124, 437, 168, 67)),
-		("next", new Rectangle(300, 437, 92, 67)),
-		("mic", new Rectangle(24, 514, 180, 43)),
-		("send", new Rectangle(212, 514, 180, 43)),
-		("batteries", new Rectangle(24, 571, 368, 45))
+		("tools", new Rectangle(24, 18, 201, 102)), ("words", Rectangle.Round(LyricCard)), ("adjust", HeaderAction), ("prev", Previous), ("play", Playback), ("next", Next),
+		("mic", Microphone), ("send", Sending), ("batteries", BatterySummary)
 	};
+	private static readonly (string Id, Rectangle Area)[] WordButtons =
+	{
+		("back", HeaderAction),
+		("mic", Microphone), ("send", Sending)
+	};
+	private bool MusicPage => screen == Screen.Player || screen == Screen.Words;
+	private bool CanExpand => last.Lyrics?.State == LyricsSet.Synced && last.Lyrics.Lines.Length > 0;
 	private static readonly (string Id, Rectangle Area)[] BatteryButtons =
 	{
-		("back", PlayerButtons[0].Area),
-		("battery-prev", new Rectangle(24, 569, 84, 48)),
-		("battery-next", new Rectangle(308, 569, 84, 48))
+		("back", HeaderAction), ("battery-prev", LeftPage), ("battery-next", RightPage)
 	};
 	private static readonly (string Id, Rectangle Area)[] PlacementButtons =
 	{
-		("cancel", PlayerButtons[0].Area),
-		("axis-prev", new Rectangle(38, 229, 65, 50)),
-		("axis-next", new Rectangle(313, 229, 65, 50)),
-		("minus", new Rectangle(32, 365, 170, 64)),
-		("plus", new Rectangle(214, 365, 170, 64)),
-		("reset", new Rectangle(24, 462, 368, 46)),
-		("done", new Rectangle(24, 552, 368, 64))
+		("cancel", HeaderAction), ("align", Align), ("axis-prev", LeftAxis), ("axis-next", RightAxis),
+		("minus", Minus), ("plus", Plus), ("reset", Reset), ("done", Done)
 	};
 	private const int DevicesPerPage = 5;
+	private const float OuterCorner = 38;
+	private const float JoinedCorner = 10;
 
 	private static readonly StringFormat Left = Format(StringAlignment.Near);
 	private static readonly StringFormat Right = Format(StringAlignment.Far);
 	private static readonly StringFormat Center = Format(StringAlignment.Center);
+	private static readonly string[] Digits = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+	private const int WordFadeSteps = 48;
+
+	private static StringFormat Format(StringAlignment alignment) => new StringFormat(StringFormat.GenericTypographic)
+	{
+		Alignment = alignment,
+		LineAlignment = StringAlignment.Center,
+		Trimming = StringTrimming.EllipsisCharacter,
+		FormatFlags = StringFormatFlags.NoWrap
+	};
 	private static readonly StringFormat Wrapped = new StringFormat(StringFormat.GenericTypographic)
 	{
 		LineAlignment = StringAlignment.Center,
@@ -55,36 +83,50 @@ internal sealed class WristView : IDisposable
 		FormatFlags = StringFormatFlags.LineLimit
 	};
 
+	private static readonly StringFormat CenteredWrap = new StringFormat(Wrapped) { Alignment = StringAlignment.Center };
+
 	private readonly Engine engine;
 	private readonly Media media;
 	private (LyricsSet Set, NowPlaying Track, bool Matches) lyricMatch;
+	private string lastTitle;
+	private int titleSize = 27;
 	private bool hasImage;
 	private Screen screen;
 	private int batteryPage;
 	private int axis;
 	private int editingHand;
 	private WristPlacement draftPlacement;
-	private long moveAt;
-	private long pressAt;
-	private long morphAt;
 	private string pressedId = "";
-	private float morphFrom;
-	private float morphTarget;
-	private (long Minute, string Title, string Artist, string Source, bool Playing, int Position,
+	private string lastPress = "";
+	private MotionSpring morphMotion = new MotionSpring(0);
+	private MotionSpring screenMotion = new MotionSpring(0);
+	private MotionSpring pressMotion = new MotionSpring(0);
+	private MotionSpring pressEffects = new MotionSpring(0);
+	private MotionSpring opticalMotion = new MotionSpring(1);
+	private MotionSpring lyricMotion = new MotionSpring(-1);
+	private long lyricSample;
+	private double previousLyricPosition;
+	private readonly LyricHighlight lyricHighlight = new LyricHighlight();
+	private bool sweepingWord;
+	private (long Minute, string Title, string Artist, string Source, float Playing, int Position,
 		int Duration, Bitmap Cover, int Controls, LyricsSet Lyrics, bool LyricsOn, int Line,
-		int Word, bool MicFound, bool MicMuted, bool Sending, bool SourceFound, string Hover, string Pressed,
-		ExpressiveTheme Theme, Screen Screen, VrDeviceStatus[] Devices, int BatteryPage, int Axis,
-		float PlacementValue, bool Reduced) last;
+		int Word, int WordBlend, bool MicFound, bool MicMuted, bool Sending, bool SourceFound, string Hover, string Pressed,
+		ExpressiveTheme Theme, Screen Screen, VrDeviceStatus[] Devices, int BatteryPage, int Axis, int Hand,
+		float PlacementValue, WristAlignment Alignment, bool Reduced) last;
 
 	public Lyrics Lyrics;
 	public VrDeviceStatus[] Devices = Array.Empty<VrDeviceStatus>();
 	public readonly Bitmap Image = new Bitmap(W, H, PixelFormat.Format32bppArgb);
+	public Point? CursorPoint;
+	private Point? lastCursor;
 	public string Hover = "";
 	public string Pressed = "";
 	public bool Adjusting => screen == Screen.Placement && editingHand != 0;
 	public int CalibrationHand => Adjusting ? editingHand : 0;
 	public WristPlacement CalibrationPlacement => Adjusting ? draftPlacement : null;
-	public bool IsAnimating => previouslyAnimating;
+	public WristAlignment Alignment { get; private set; }
+	public long AlignmentRequestedAt { get; private set; }
+	public bool IsAnimating => previouslyAnimating || sweepingWord;
 
 	public WristView(Engine engine, Media media)
 	{
@@ -92,21 +134,40 @@ internal sealed class WristView : IDisposable
 		this.media = media;
 	}
 
-	public void Dispose() => Image.Dispose();
+	private readonly MaterialPaint.AlbumLandscape landscape = new MaterialPaint.AlbumLandscape();
+
+	public void Dispose()
+	{
+		landscape.Dispose();
+		Image.Dispose();
+	}
 
 	public string At(PointF point)
 	{
+		if (ToolsOpen) return ToolAt(point);
 		var buttons = screen switch
 		{
 			Screen.Batteries => BatteryButtons,
+			Screen.Words => WordButtons,
 			Screen.Placement => PlacementButtons,
 			_ => PlayerButtons
 		};
 
 		foreach (var target in buttons)
 		{
-			if (target.Area.Contains((int)Math.Floor(point.X), (int)Math.Floor(point.Y)))
-				return target.Id;
+			if (!target.Area.Contains((int)Math.Floor(point.X), (int)Math.Floor(point.Y))) continue;
+			int required = target.Id switch { "prev" => 1, "play" => 2, "next" => 4, _ => 0 };
+			if (required != 0 && (MediaControls(media.Now) & required) == 0) return "";
+			return target.Id switch
+			{
+				"words" when media.Now == null && Devices.Length > 0 => "batteries",
+				"words" when !CanExpand => "",
+				"mic" when !engine.MicFound => "",
+				"battery-prev" when batteryPage == 0 => "",
+				"battery-next" when batteryPage >= LastBatteryPage => "",
+				"align" or "done" when Alignment == WristAlignment.Waiting => "",
+				_ => target.Id
+			};
 		}
 		return "";
 	}
@@ -120,6 +181,8 @@ internal sealed class WristView : IDisposable
 
 	public void Click(string id)
 	{
+		if (id == "tools" && screen == Screen.Player) { ChangeScreen(Screen.Volume); return; }
+		if (ToolsOpen) { ClickTool(id); return; }
 		NowPlaying track = media.Now;
 		int available = MediaControls(track);
 		switch (id)
@@ -127,11 +190,17 @@ internal sealed class WristView : IDisposable
 		case "adjust" when screen == Screen.Player && Settings.Wrist != 0:
 			BeginPlacement(Settings.Wrist);
 			return;
+		case "align" when Adjusting && Alignment != WristAlignment.Waiting:
+			RequestHeadAlignment(editingHand);
+			return;
 		case "batteries" when screen == Screen.Player:
 			batteryPage = 0;
 			ChangeScreen(Screen.Batteries);
 			return;
-		case "back" when screen == Screen.Batteries:
+		case "words" when screen == Screen.Player && CanExpand:
+			ChangeScreen(Screen.Words);
+			return;
+		case "back" when screen == Screen.Batteries || screen == Screen.Words:
 			ChangeScreen(Screen.Player);
 			return;
 		case "battery-prev" when screen == Screen.Batteries && batteryPage > 0:
@@ -155,18 +224,19 @@ internal sealed class WristView : IDisposable
 			Nudge(1);
 			return;
 		case "reset" when Adjusting:
+			ClearAlignment();
 			draftPlacement = WristPlacement.Default;
 			return;
 		case "cancel" when screen == Screen.Placement:
 			EndPlacement(save: false);
 			return;
-		case "done" when Adjusting:
+		case "done" when Adjusting && Alignment != WristAlignment.Waiting:
 			EndPlacement(save: true);
 			return;
-		case "mic" when screen == Screen.Player && engine.MicFound:
+		case "mic" when MusicPage && engine.MicFound:
 			engine.VoiceMuted = !engine.VoiceMuted;
 			break;
-		case "send" when screen == Screen.Player:
+		case "send" when MusicPage:
 			engine.Enabled = !engine.Enabled;
 			break;
 		case "prev" when screen == Screen.Player && (available & 1) != 0:
@@ -205,23 +275,59 @@ internal sealed class WristView : IDisposable
 		editingHand = hand;
 		draftPlacement = Placement.Copy();
 		axis = 0;
+		ClearAlignment();
 		ChangeScreen(Screen.Placement);
+	}
+
+	public void RequestHeadAlignment(int hand)
+	{
+		BeginPlacement(hand);
+		if (CalibrationHand != hand || !Adjusting || Alignment == WristAlignment.Waiting) return;
+		Alignment = WristAlignment.Waiting;
+		AlignmentRequestedAt = Stopwatch.GetTimestamp();
+	}
+
+	public void CompleteHeadAlignment(WristPlacement placement)
+	{
+		if (!Adjusting || Alignment != WristAlignment.Waiting) return;
+		if (placement != null) draftPlacement = placement;
+		Alignment = placement != null ? WristAlignment.Aligned : WristAlignment.Unavailable;
+		AlignmentRequestedAt = 0;
+	}
+
+	public void CancelHeadAlignment(int hand)
+	{
+		if (Adjusting && CalibrationHand == hand) ClearAlignment();
+	}
+
+	public void FinishPlacement(int hand, bool save)
+	{
+		if (!Adjusting || CalibrationHand != hand || (save && Alignment == WristAlignment.Waiting)) return;
+		EndPlacement(save);
+	}
+
+	private void ClearAlignment()
+	{
+		Alignment = WristAlignment.None;
+		AlignmentRequestedAt = 0;
 	}
 
 	private void EndPlacement(bool save)
 	{
 		if (save && draftPlacement != null)
 		{
-			SetPlacement(draftPlacement);
+			SetPlacement(draftPlacement.Copy());
 			Settings.Save(engine);
 		}
 		draftPlacement = null;
 		editingHand = 0;
+		ClearAlignment();
 		ChangeScreen(Screen.Player);
 	}
 
 	private void Nudge(int sign)
 	{
+		ClearAlignment();
 		WristPlacement current = Placement.Copy();
 		switch (axis)
 		{
@@ -251,15 +357,40 @@ internal sealed class WristView : IDisposable
 
 	private void ChangeScreen(Screen next)
 	{
+		EndSlide();
 		screen = next;
 		MoveContent();
 	}
 
-	private void MoveContent() => moveAt = Stopwatch.GetTimestamp();
+	private void MoveContent()
+	{
+		long now = Stopwatch.GetTimestamp();
+		if (MotionPreferences.Reduced)
+		{
+			screenMotion.Snap((float)screen);
+			opticalMotion.Snap(1);
+			return;
+		}
+		screenMotion.Retarget((float)screen, MotionTokens.WearSpatialDefault, now);
+		opticalMotion.Advance(now);
+		if (!opticalMotion.IsActive)
+		{
+			opticalMotion.Snap(.87f);
+			opticalMotion.Retarget(1,
+				MotionTokens.WearEffectsDefault, now);
+		}
+	}
 
 	public void PreviewScreen(string name)
 	{
-		if (name == "batteries")
+		ClearAlignment();
+		draftPlacement = null;
+		editingHand = 0;
+		if (name == "volume") screen = Screen.Volume;
+		else if (name == "alerts") screen = Screen.Alerts;
+		else if (name == "chrono") screen = Screen.Timer;
+		else if (name == "words") screen = Screen.Words;
+		else if (name == "batteries")
 		{
 			screen = Screen.Batteries;
 			batteryPage = 0;
@@ -271,87 +402,142 @@ internal sealed class WristView : IDisposable
 			axis = 0;
 		}
 		else screen = Screen.Player;
-		moveAt = 0;
+		screenMotion.Snap((float)screen);
+		tabSpring.Snap((int)screen - (int)Screen.Volume);
+		opticalMotion.Snap(1);
+		lyricMotion.Snap(-1);
+		lyricSample = 0;
 	}
 
-	public bool Render(DateTime? previewTime = null)
+	public bool Render(DateTime? previewTime = null) =>
+		RenderFrame(previewTime ?? DateTime.Now, Stopwatch.GetTimestamp(), MotionPreferences.Reduced || previewTime.HasValue);
+
+	internal bool RenderFrame(DateTime time, long tick, bool reduced, double? samplePosition = null)
 	{
-		DateTime time = previewTime ?? DateTime.Now;
-		long tick = Stopwatch.GetTimestamp();
-		bool reduced = Settings.ReduceMotion || previewTime.HasValue;
 		ExpressiveTheme theme = ExpressiveTheme.Current;
-		NowPlaying track = media.Now;
+		bool player = MusicPage;
+		NowPlaying track = player ? media.Now : null;
 		Bitmap cover = track == null ? null : media.Cover;
-		bool lyricsOn = Settings.Lyrics;
-		LyricsSet lyrics = lyricsOn && track != null && screen == Screen.Player ? Lyrics?.Current : null;
+		LyricsSet lyrics = Settings.Lyrics && track != null ? Lyrics?.Current : null;
 		if (lyricMatch.Set != lyrics || lyricMatch.Track != track)
 			lyricMatch = (lyrics, track, lyrics != null && lyrics.Matches(track));
-		if (!lyricMatch.Matches)
-			lyrics = null;
-
-		double position = track?.Current ?? 0;
+		if (!lyricMatch.Matches) lyrics = null;
+		if (screen == Screen.Words && (lyrics?.State != LyricsSet.Synced || lyrics.Lines.Length == 0))
+			ChangeScreen(Screen.Player);
+		double position = samplePosition ?? track?.Current ?? 0;
 		int line = lyrics?.State == LyricsSet.Synced ? lyrics.LineAt(position) : -1;
 		int word = line >= 0 ? lyrics.WordAt(line, position) : -1;
-		int controls = MediaControls(track);
-		int seconds = (int)position;
-		bool player = screen == Screen.Player;
+		UpdateLyricMotion(lyrics, line, position, tick, reduced);
+		int wordBlend = word < 0 || reduced ? WordFadeSteps :
+			(int)Math.Round(lyrics.WordProgress(line, word, position) * WordFadeSteps);
+		sweepingWord = word >= 0 && !reduced && track?.Playing == true && wordBlend < WordFadeSteps;
+		int controls = player ? MediaControls(track) : 0;
 		batteryPage = Math.Min(batteryPage, LastBatteryPage);
-
-		if (pressedId != Pressed)
+		if (lastPress != Pressed)
 		{
-			pressedId = Pressed;
-			if (Pressed != "") pressAt = tick;
+			lastPress = Pressed;
+			if (Pressed != "" && Pressed != pressedId)
+			{
+				pressedId = Pressed;
+				pressMotion.Snap(0);
+				pressEffects.Snap(0);
+			}
 		}
-		float target = track?.Playing == true ? 1 : 0;
-		if (target != morphTarget)
+		float target = player ? (track?.Playing == true ? 1 : 0) : morphMotion.Target;
+		float down = Pressed == "" ? 0 : 1;
+		if (reduced)
 		{
-			morphFrom = hasImage && !reduced ? MorphValue(tick) : target;
-			morphTarget = target;
-			morphAt = tick;
+			morphMotion.Snap(target);
+			screenMotion.Snap((float)screen);
+			pressMotion.Snap(0);
 		}
-		float move = reduced ? 1 : AnimationTime(moveAt, tick, ExpressiveMotion.MoveMilliseconds);
-		float press = reduced ? 1 : AnimationTime(pressAt, tick, ExpressiveMotion.PressMilliseconds);
-		float morph = reduced ? target : MorphValue(tick);
-		bool animating = move < 1 || press < 1 || (!reduced && AnimationTime(morphAt, tick, ExpressiveMotion.MoveMilliseconds) < 1);
-
-		var state = (time.Ticks / TimeSpan.TicksPerMinute, player ? track?.Title : null,
-			player ? track?.Artist : null, player ? track?.AppId : null, player && target == 1,
-			player ? seconds : 0, player ? (int)(track?.Duration ?? 0) : 0, player ? cover : null,
-			player ? controls : 0, lyrics, lyricsOn, line, word, engine.MicFound, engine.VoiceMuted, engine.Enabled,
-			engine.SourceFound, Hover, Pressed, theme, screen, Devices, batteryPage, axis,
-			Adjusting ? DisplayedPlacement(Placement) : 0, reduced);
-		// Redraw the settled state once after motion. Idle screens need no continuous rendering.
-		if (hasImage && !animating && !previouslyAnimating && state.Equals(last))
-			return false;
-
+		else
+		{
+			morphMotion.Advance(tick);
+			screenMotion.Advance(tick);
+			pressMotion.Advance(tick);
+			if (morphMotion.Target != target) morphMotion.Retarget(target, MotionTokens.WearSpatialDefault, tick);
+			if (pressMotion.Target != down)
+				pressMotion.Retarget(down, down == 1 ? MotionTokens.WearSpatialFast : MotionTokens.WearSpatialDefault, tick);
+		}
+		pressEffects.Advance(tick);
+		if (pressEffects.Target != down) pressEffects.Retarget(down, MotionTokens.WearEffectsFast, tick);
+		if (reduced)
+		{
+			pressEffects.Snap(down);
+			opticalMotion.Snap(1);
+		}
+		opticalMotion.Advance(tick);
+		float move = screenMotion.Value - (float)screen;
+		float press = pressMotion.Value;
+		float morph = morphMotion.Value;
+		var tools = ToolFrame(tick, reduced);
+		bool animating = alertSwitch.IsActive || tabSpring.IsActive || morphMotion.IsActive || screenMotion.IsActive || pressMotion.IsActive ||
+			pressEffects.IsActive || opticalMotion.IsActive || lyricMotion.IsActive;
+		var state = (player ? time.Ticks / TimeSpan.TicksPerMinute : 0, track?.Title, track?.Artist, track?.AppId,
+			target, (int)position, (int)(track?.Duration ?? 0), cover, controls, lyrics, Settings.Lyrics, line, word, wordBlend,
+			player && engine.MicFound, player && engine.VoiceMuted, (player || screen == Screen.Volume) && engine.Enabled,
+			player && engine.SourceFound, Hover, Pressed, theme, screen,
+			screen == Screen.Placement ? null : Devices, batteryPage, axis, editingHand,
+			Adjusting ? DisplayedPlacement(Placement) : 0, Alignment, reduced);
+		if (hasImage && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last)) return false;
 		using (Graphics g = Graphics.FromImage(Image))
 		{
 			g.SmoothingMode = SmoothingMode.AntiAlias;
 			g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-			g.Clear(Color.Transparent);
-			Fill(g, new RectangleF(0, 0, W, H), 62, theme.Background);
-			using GraphicsPath bezel = Panel.RoundPath(new RectangleF(1, 1, W - 2, H - 2), 61);
-			using Pen outline = new Pen(theme.Outline, 1);
-			g.DrawPath(outline, bezel);
-			g.SetClip(bezel, CombineMode.Replace);
-			DrawHeader(g, theme, time, track, press);
-			GraphicsState body = g.Save();
-			g.SetClip(new RectangleF(0, 134, W, H - 134), CombineMode.Intersect);
-			g.TranslateTransform(0, (1 - ExpressiveMotion.Spring(move)) * 19);
-			switch (screen)
+			g.Clear(Color.FromArgb(0, 0, 0, 0));
+			using GraphicsPath bezel = Panel.RoundPath(new RectangleF(1, 1, W - 2, H - 2), 73);
+			using (SolidBrush bg = new SolidBrush(theme.Background)) g.FillPath(bg, bezel);
+			using (Pen edge = new Pen(theme.OutlineVariant, 2)) g.DrawPath(edge, bezel);
+			g.SetClip(bezel);
+			float offset = reduced ? 0 : Math.Max(-16, Math.Min(16, move * 11));
+			if (player)
 			{
-			case Screen.Batteries: DrawBatteries(g, theme, press); break;
-			case Screen.Placement: DrawPlacement(g, theme, press); break;
-			default: DrawPlayer(g, theme, track, cover, seconds, lyrics, line, word, controls, press, morph); break;
+				bool words = screen == Screen.Words;
+				if (words) DrawPageTitle(g, theme, track.Title, L.T("Paroles", "Lyrics"), false, press);
+				else DrawFace(g, theme, time);
+				GraphicsState content = g.Save();
+				g.TranslateTransform(offset, 0);
+				if (words) DrawContext(g, theme, lyrics, line, word, wordBlend / (float)WordFadeSteps);
+				else
+				{
+					DrawMedia(g, theme, track, cover, position);
+					DrawLyricsStrip(g, theme, lyrics, line, word, wordBlend / (float)WordFadeSteps);
+				}
+				g.Restore(content);
+				if (!words) DrawTransport(g, theme, controls, target > 0, press, morph);
+				DrawStatusChip(g, theme, Microphone, "mic", engine.VoiceMuted ? "mic-off" : "mic",
+					!engine.MicFound ? L.T("Micro absent", "No mic") : engine.VoiceMuted ? L.T("Micro coupé", "Mic off") : L.T("Micro actif", "Mic on"),
+					engine.MicFound && !engine.VoiceMuted, true, press);
+				DrawStatusChip(g, theme, Sending, "send", "source",
+					!engine.Enabled ? L.T("Envoi coupé", "Send off") : !engine.SourceFound ? L.T("Sans source", "No source") : L.T("Envoi actif", "Sending"),
+					engine.Enabled && engine.SourceFound, false, press);
+				if (!words)
+				{
+					DrawBatteryPill(g, theme, press);
+					DrawIconButton(g, HeaderAction, "adjust", "sliders", theme.SurfaceHigh, theme.Text, 34, press);
+				}
 			}
-			g.Restore(body);
-			if (move < 1)
+			else if (screen == Screen.Batteries) DrawPowerPage(g, theme, press, offset);
+			else if (ToolsOpen) DrawTools(g, theme, press, tools, offset);
+			else DrawFitPage(g, theme, press);
+			if (CursorPoint is Point cursor)
 			{
-				int opacity = (int)(72 * (1 - ExpressiveMotion.Ease(move)));
-				using SolidBrush veil = new SolidBrush(Color.FromArgb(opacity, theme.Background));
-				g.FillRectangle(veil, 0, 134, W, H - 134);
+				int r = Pressed != "" ? 5 : 8;
+				using var border = new Pen(Color.FromArgb(230, 15, 16, 23), 4);
+				using var dot = new SolidBrush(Hover == "" ? Color.White : theme.Alternate);
+				g.DrawEllipse(border, cursor.X - r, cursor.Y - r, r * 2, r * 2);
+				g.FillEllipse(dot, cursor.X - r, cursor.Y - r, r * 2, r * 2);
+			}
+			float dim = 1 - Math.Max(0, Math.Min(1, opticalMotion.Value));
+			if (dim > .001f)
+			{
+				using SolidBrush veil = new SolidBrush(Color.FromArgb((int)(dim * 255), theme.Background));
+				g.FillRectangle(veil, 0, 0, W, H);
 			}
 		}
+		lastTools = tools;
+		lastCursor = CursorPoint;
 		last = state;
 		hasImage = true;
 		previouslyAnimating = animating;
@@ -360,359 +546,422 @@ internal sealed class WristView : IDisposable
 
 	private bool previouslyAnimating;
 
-	private static float AnimationTime(long start, long now, int milliseconds)
-		=> start == 0 ? 1f : Math.Min(1f, (float)((now - start) * 1000.0 / Stopwatch.Frequency / milliseconds));
-
-	private float MorphValue(long tick)
-		=> morphFrom + (morphTarget - morphFrom) * ExpressiveMotion.Spring(AnimationTime(morphAt, tick, ExpressiveMotion.MoveMilliseconds));
-
-	private void DrawHeader(Graphics g, ExpressiveTheme theme, DateTime time, NowPlaying track, float press)
+	private void UpdateLyricMotion(LyricsSet lyrics, int line, double position, long tick, bool reduced)
 	{
-		Label(g, time.ToString("HH:mm", CultureInfo.InvariantCulture), 70, 2, theme.Text, new RectangleF(28, 23, 281, 77), Left);
-		string locale = L.Code == "pt" ? "pt-BR" : L.Code == "zh" ? "zh-CN" : L.Code;
-		Label(g, L.Upper(time.ToString("ddd d MMM", CultureInfo.GetCultureInfo(locale))), 16, 2, theme.Muted, new RectangleF(29, 100, 204, 27), Left);
-		string name = screen == Screen.Player ? SourceCaption(track) : "MixMic";
-		Label(g, L.Upper(name), 15, 2, theme.Accent, new RectangleF(226, 100, 163, 27), Right);
-		string id = screen == Screen.Player ? "adjust" : screen == Screen.Batteries ? "back" : "cancel";
-		DrawGlyphButton(g, PlayerButtons[0].Area, id, id == "adjust" ? "adjust" : "back", theme, theme.Container, theme.Accent, 24, press);
+		double seconds = (tick - lyricSample) / (double)Stopwatch.Frequency;
+		double advance = position - previousLyricPosition;
+		bool continuous = !reduced && line >= 0 && lyricSample != 0 && last.Lyrics == lyrics &&
+			seconds >= 0 && seconds < .25 && advance >= -.03 && advance < seconds + .14;
+		if (!continuous || (line != lyricMotion.Target && line != lyricMotion.Target + 1))
+			lyricMotion.Snap(line);
+		else if (line != lyricMotion.Target)
+			lyricMotion.Retarget(line, MotionTokens.WearSpatialDefault, tick, .004f);
+		lyricMotion.Advance(tick);
+		lyricSample = lyrics == null ? 0 : tick;
+		previousLyricPosition = position;
 	}
 
-	private void DrawPlayer(Graphics g, ExpressiveTheme theme, NowPlaying track, Bitmap cover, int position,
-		LyricsSet lyrics, int line, int word, int controls, float press, float morph)
+	private static readonly StringFormat WrapText = new StringFormat(StringFormat.GenericTypographic)
 	{
-		Fill(g, new RectangleF(24, 143, 368, 136), 32, theme.Surface);
-		Rectangle art = new Rectangle(39, 156, 66, 66);
-		Fill(g, art, 23, theme.Container);
-		bool hasCover = false;
-		if (cover != null)
+		LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisWord,
+		FormatFlags = StringFormatFlags.LineLimit
+	};
+
+	private void DrawFace(Graphics g, ExpressiveTheme t, DateTime time)
+	{
+		if (Hover == "tools" || Pressed == "tools")
+			Fill(g, new RectangleF(20, 17, 205, 103), 36, t.SurfaceHigh);
+		Panel.Glyph(g, "grid", 204, 102, 27, t.Alternate);
+		// Fixed numeral slots keep the time from moving as digits change.
+		const int digitWidth = 43, separatorWidth = 19;
+		int x = 24;
+		void Numeral(int value)
 		{
-			using GraphicsPath path = Panel.RoundPath(art, 23);
+			Label(g, Digits[value], 69, 2, t.Text, new RectangleF(x, 14, digitWidth, 79), Center);
+			x += digitWidth;
+		}
+		Numeral(time.Hour / 10);
+		Numeral(time.Hour % 10);
+		Label(g, ":", 66, 2, t.Accent, new RectangleF(x, 14, separatorWidth, 79), Center);
+		x += separatorWidth;
+		Numeral(time.Minute / 10);
+		Numeral(time.Minute % 10);
+		string locale = L.Code == "pt" ? "pt-BR" : L.Code == "zh" ? "zh-CN" : L.Code;
+		Label(g, time.ToString("dddd d MMM", CultureInfo.GetCultureInfo(locale)), 20, 2, t.Muted,
+			new RectangleF(30, 89, 158, 26), Left);
+	}
+
+	private void DrawMedia(Graphics g, ExpressiveTheme t, NowPlaying track, Bitmap cover, double position)
+	{
+		Color ink = t.Text;
+		Color rail = t.SecondaryContainer;
+		MaterialPaint.Fill(g, new RectangleF(20, 132, 376, 174), 40, 40, 20, 20, t.SurfaceLow);
+		Rectangle art = new Rectangle(32, track == null ? 166 : 144, 106, 106);
+		using var mask = MaterialPaint.Rosette(art, morphMotion.Value);
+		GraphicsState saved = g.Save();
+		g.SetClip(mask, CombineMode.Intersect);
+		if (cover == null || !media.DrawCover(g, art, cover)) landscape.Draw(g, art, t);
+		g.Restore(saved);
+		string title = string.IsNullOrWhiteSpace(track?.Title) ? L.T("Aucune lecture", "Nothing playing") : track.Title;
+		if (track == null)
+		{
+			Label(g, title, 26, 2, ink, new RectangleF(150, 182, 232, 38), Left);
+			Label(g, L.T("Ouvre ton lecteur", "Open your player"), 18, 1, ink,
+				new RectangleF(150, 222, 232, 28), Left);
+			return;
+		}
+		Label(g, SourceCaption(track), 15, 2, t.Alternate, new RectangleF(150, 139, 232, 21), Left);
+		RectangleF titleArea = new RectangleF(149, 159, 233, 64);
+		if (lastTitle != title)
+		{
+			lastTitle = title;
+			titleSize = 27;
+			while (titleSize > 21)
+			{
+				g.MeasureString(title, Panel.GetFont(titleSize, 2), titleArea.Size, WrapText, out int chars, out _);
+				if (chars == title.Length) break;
+				titleSize--;
+			}
+		}
+		Label(g, title, titleSize, 2, ink, titleArea, WrapText);
+		Label(g, track.Artist, 19, 1, t.Muted, new RectangleF(150, 224, 232, 26), Left);
+		float progress = track.Duration > 0 ? Math.Max(0, Math.Min(1, (float)(position / track.Duration))) : 0;
+		if (track.Playing && progress > 0)
+		{
+			float end = 101 + 214 * progress;
+			MaterialPaint.Wave(g, 103, end - 2, 276, .78f, t.Accent);
+			if (end < 309) Fill(g, new RectangleF(end + 6, 273, 309 - end, 6), 3, rail);
+		}
+		else DrawProgress(g, new RectangleF(101, 272, 214, 8), progress, t.Accent, rail);
+		Label(g, Panel.Time(position), 17, 2, ink, new RectangleF(28, 261, 70, 29), Center);
+		Label(g, track.Duration > 0 ? Panel.Time(track.Duration) : "—", 17, 2, t.Muted,
+			new RectangleF(318, 261, 70, 29), Center);
+	}
+
+	private void DrawTransport(Graphics g, ExpressiveTheme t, int controls, bool playing, float press, float morph)
+	{
+		Color inactive = ExpressiveTheme.Blend(t.SurfaceHigh, t.Muted, .48f);
+		bool canPrevious = (controls & 1) != 0;
+		bool canPlay = (controls & 2) != 0;
+		bool canNext = (controls & 4) != 0;
+		DrawIconButton(g, Previous, "prev", "prev", canPrevious ? t.SecondaryContainer : t.SurfaceLow,
+			canPrevious ? t.OnSecondaryContainer : inactive, OuterCorner, press, JoinedCorner);
+		float radius = Math.Max(12, Math.Min(29, 28 - 14 * morph));
+		DrawIconButton(g, Playback, "play", playing ? "pause" : "play", canPlay ? t.Accent : t.SurfaceLow,
+			canPlay ? t.OnAccent : inactive, radius, press, radius, 48);
+		DrawIconButton(g, Next, "next", "next", canNext ? t.SecondaryContainer : t.SurfaceLow,
+			canNext ? t.OnSecondaryContainer : inactive, JoinedCorner, press, OuterCorner);
+	}
+
+	private void DrawContext(Graphics g, ExpressiveTheme t, LyricsSet set, int line, int word, float progress)
+	{
+		float center = lyricMotion.Value;
+		float pulse = Math.Min(1, Math.Abs(lyricMotion.Velocity) / 8);
+		Fill(g, new RectangleF(20, 262 - 6 * pulse, 376, 128 + 12 * pulse), 26 + 14 * pulse, ExpressiveTheme.Blend(t.SurfaceHigh, t.Background, .76f * pulse));
+		GraphicsState saved = g.Save();
+		g.SetClip(new RectangleF(26, 130, 364, 394), CombineMode.Intersect);
+		int first = Math.Max(0, (int)Math.Floor(center) - 2);
+		int lastRow = Math.Min(set.Lines.Length - 1, (int)Math.Ceiling(center) + 2);
+		for (int index = first; index <= lastRow; index++)
+		{
+			float distance = index - center;
+			float focus = Math.Max(0, 1 - Math.Abs(distance));
+			focus *= focus * (3 - 2 * focus);
+			float opacity = .77f * Math.Max(0, Math.Min(1, (1.63f - Math.Abs(distance)) / .63f));
+			if (opacity <= 0) continue;
+			Color ink = ExpressiveTheme.Blend(ExpressiveTheme.Blend(t.Background, t.Muted, opacity), t.Text, focus);
+			// Preserve the sung colour on the departing lyric while it recedes.
+			if (index == line - 1 && set.Lines[index].Words.Length > 0)
+				ink = ExpressiveTheme.Blend(ink, t.Alternate, focus);
+			float zoom = .84f + .16f * focus;
+			GraphicsState row = g.Save();
+			g.TranslateTransform(35, 326 + distance * 126);
+			g.ScaleTransform(zoom, zoom);
+			lyricHighlight.Draw(g, set.Lines[index], index == line ? word : -1, progress,
+				new RectangleF(0, -62, 346, 124), Panel.GetFont(30, 2), ink,
+				ExpressiveTheme.Blend(ink, t.Alternate, focus), WrapText);
+			g.Restore(row);
+		}
+		g.Restore(saved);
+	}
+
+	private void DrawLyricsStrip(Graphics g, ExpressiveTheme t, LyricsSet lyrics, int line, int word, float wordProgress)
+	{
+		if (media.Now == null && Devices.Length > 0)
+		{
+			ButtonShape(g, Rectangle.Round(LyricCard), "batteries", t.SurfaceLow, t.Text, 28, pressMotion.Value);
+			int count = Math.Min(3, Devices.Length);
+			float step = 334f / count;
+			for (int i = 0; i < count; i++)
+			{
+				VrDeviceStatus device = Devices[i];
+				float x = 28 + step * (i + .5f);
+				Color color = device.Battery < 0 ? t.Muted : device.Charging ? t.Alternate :
+					device.Battery <= 20 ? t.Warning : t.Accent;
+				Gauge(g, x, 455, 28, device.Battery, color, t.SecondaryContainer);
+				Label(g, device.Battery < 0 ? "?" : device.Battery + "%", 16, 2, color,
+					new RectangleF(x - 28, 442, 56, 24), Center);
+				Label(g, device.Name, 15, 2, t.Text, new RectangleF(x - step / 2 + 3, 484, step - 6, 43),
+					CenteredWrap);
+			}
+			Panel.Glyph(g, "right", 373, 469, 26, t.Accent);
+			return;
+		}
+		if (lyrics?.State == LyricsSet.Synced && lyrics.Lines.Length > 0)
+		{
+			ButtonShape(g, Rectangle.Round(LyricCard), "words", t.SurfaceLow, t.Text, 28, pressMotion.Value);
+			Panel.Glyph(g, "right", 373, 454, 27, t.Accent);
+		}
+		if (lyrics?.State == LyricsSet.Synced && line >= 0 && line < lyrics.Lines.Length)
+		{
+			float phase = Math.Max(0, Math.Min(1, 1 + lyricMotion.Value - line));
 			GraphicsState clip = g.Save();
-			g.SetClip(path, CombineMode.Intersect);
-			hasCover = media.DrawCover(g, art, cover);
+			g.SetClip(new RectangleF(33, 418, 325, 106), CombineMode.Intersect);
+			if (phase < 1 && line > 0)
+			{
+				var leaving = CurrentLyric;
+				leaving.Offset(0, -phase * 68);
+				Color oldInk = lyrics.Lines[line - 1].Words.Length > 0 ? t.Alternate : t.Text;
+				Label(g, lyrics.Lines[line - 1].Text, 24, 2, ExpressiveTheme.Blend(oldInk, t.SurfaceLow, Math.Min(1, phase * 1.65f)), leaving, WrapText);
+			}
+			Color ink = ExpressiveTheme.Blend(t.Muted, t.Text, phase);
+			GraphicsState moving = g.Save();
+			float zoom = .84f + .16f * phase;
+			g.TranslateTransform(34, 453.5f + (1 - phase) * 51);
+			g.ScaleTransform(zoom, zoom);
+			lyricHighlight.Draw(g, lyrics.Lines[line], word, wordProgress,
+				new RectangleF(0, -34.5f, 322, 69), Panel.GetFont(24, 2), ink,
+				ExpressiveTheme.Blend(ink, t.Alternate, phase), WrapText);
+			g.Restore(moving);
+			if (line + 1 < lyrics.Lines.Length)
+			{
+				var next = NextLyric;
+				next.Offset(0, (1 - phase) * 34);
+				Label(g, lyrics.Lines[line + 1].Text, 20, 1,
+					ExpressiveTheme.Blend(t.SurfaceLow, t.Muted, Math.Max(0, 2 * phase - 1)), next, Left);
+			}
 			g.Restore(clip);
 		}
-		if (!hasCover)
-			Panel.Glyph(g, "music", 72, 189, 35, theme.Accent);
-		string title = string.IsNullOrWhiteSpace(track?.Title) ? L.T("Aucune lecture", "Nothing playing") : track.Title;
-		Label(g, title, 26, 2, theme.Text, new RectangleF(120, 157, 250, 34), Left);
-		Label(g, track == null ? L.T("Ouvre ton lecteur", "Open your player") : track.Artist, 18, 1, theme.Muted,
-			new RectangleF(120, 191, 250, 27), Left);
-		DrawBar(g, new RectangleF(43, 232, 330, 9), track?.Duration > 0 ? (float)(position / track.Duration) : 0,
-			theme.Outline, theme.Accent);
-		Label(g, track != null ? Panel.Time(position) : "—", 15, 2, theme.Muted, new RectangleF(43, 241, 150, 25), Left);
-		Label(g, track?.Duration > 0 ? Panel.Time(track.Duration) : "—", 15, 2, theme.Muted, new RectangleF(223, 241, 150, 25), Right);
-
-		DrawLyrics(g, theme, track, lyrics, line, word);
-		for (int i = 0; i < 3; i++)
+		else
 		{
-			var action = PlayerButtons[i + 1];
-			bool enabled = (controls & (1 << i)) != 0;
-			bool primary = i == 1 && enabled;
-			float radius = i == 1 ? 34 - 16 * morph : 25;
-			DrawGlyphButton(g, action.Area, action.Id, i == 1 && track?.Playing == true ? "pause" : action.Id,
-				theme, primary ? theme.Accent : theme.Container, primary ? theme.OnAccent : enabled ? theme.Text : theme.Muted,
-				radius, enabled ? press : 1);
+			string text = lyrics?.State == LyricsSet.Plain && lyrics.Lines.Length > 0 ? lyrics.Lines[0].Text :
+				!Settings.Lyrics ? L.T("Paroles désactivées", "Lyrics off") : L.T("En attente des paroles", "Waiting for lyrics");
+			Panel.Glyph(g, "lyrics", 53, 471, 27, t.Text);
+			Label(g, text, 20, 1, t.Text, new RectangleF(76, 434, 294, 74), WrapText);
 		}
-
-		string mic = !engine.MicFound ? L.T("Micro absent", "Mic missing")
-			: engine.VoiceMuted ? L.T("Micro coupé", "Mic muted") : L.T("Micro ouvert", "Mic on");
-		string send = !engine.Enabled ? L.T("Envoi coupé", "Send off")
-			: !engine.SourceFound ? L.T("Source absente", "Source missing") : L.T("Envoi actif", "Send on");
-		DrawStatus(g, theme, PlayerButtons[4], mic, engine.MicFound && !engine.VoiceMuted ? theme.Accent : theme.Warning, press);
-		DrawStatus(g, theme, PlayerButtons[5], send, !engine.Enabled ? theme.Muted : engine.SourceFound ? theme.Alternate : theme.Warning, press);
-		RectangleF summary = DrawButton(g, PlayerButtons[6].Area, "batteries", theme, theme.Surface, 22, press);
-		VrDeviceStatus headset = Array.Find(Devices, device => device.IsHeadset);
-		VrDeviceStatus low = null;
-		foreach (VrDeviceStatus device in Devices)
-		{
-			if (device.Battery >= 0 && device.Battery <= 20 && !device.Charging && (low == null || device.Battery < low.Battery))
-				low = device;
-		}
-		Color batteryInk = low == null ? theme.Accent : theme.Warning;
-		DrawSymbol(g, "battery", summary.X + 26, summary.Y + summary.Height / 2, batteryInk);
-		Label(g, low?.Name ?? L.T("Batteries VR", "VR batteries"), 17, 2, theme.Text,
-			new RectangleF(summary.X + 49, summary.Y, 200, summary.Height), Left);
-		int summaryLevel = low?.Battery ?? headset?.Battery ?? -1;
-		Label(g, summaryLevel >= 0 ? summaryLevel + " %" : "—", 17, 2, batteryInk,
-			new RectangleF(summary.Right - 124, summary.Y, 82, summary.Height), Right);
-		DrawSymbol(g, "right", summary.Right - 22, summary.Y + summary.Height / 2, theme.Muted);
 	}
 
-	private void DrawBatteries(Graphics g, ExpressiveTheme theme, float press)
+	private void DrawStatusChip(Graphics g, ExpressiveTheme t, Rectangle r, string id, string icon, string text,
+		bool active, bool leading, float press)
 	{
-		Label(g, L.T("Batteries VR", "VR batteries"), 33, 2, theme.Text, new RectangleF(26, 146, 366, 44), Left);
-		Label(g, L.T("Casque, manettes et trackers", "Headset, controllers and trackers"), 17, 1, theme.Muted,
-			new RectangleF(27, 194, 364, 26), Left);
+		Color fill = active ? t.TertiaryContainer : leading ? t.ErrorContainer : t.SurfaceLow;
+		Color ink = active ? t.Alternate : leading ? t.Warning : t.Muted;
+		ButtonShape(g, r, id, fill, ink, leading ? 36 : 14, press, leading ? 14 : 36);
+		Panel.Glyph(g, icon, r.X + 26, r.Y + r.Height / 2f, 24, ink);
+		Label(g, text, 18, 2, ink, new RectangleF(r.X + 45, r.Y, r.Width - 53, r.Height), Left);
+	}
 
+	private void DrawBatteryPill(Graphics g, ExpressiveTheme t, float press)
+	{
+		Rectangle r = BatterySummary;
+		VrDeviceStatus headset = null;
+		VrDeviceStatus low = null;
+		foreach (VrDeviceStatus d in Devices)
+		{
+			if (d.IsHeadset) headset = d;
+			if (d.Battery >= 0 && d.Battery <= 20 && !d.Charging && (low == null || d.Battery < low.Battery)) low = d;
+		}
+		Color ink = low == null ? t.Alternate : t.Warning;
+		int level = low?.Battery ?? headset?.Battery ?? -1;
+		ButtonShape(g, r, "batteries", low == null ? t.SurfaceLow : t.ErrorContainer, ink, 43, press);
+		Gauge(g, 275, 71, 37, level, ink, t.SecondaryContainer);
+		Panel.Glyph(g, low == null ? "headset" : "battery", 275, 59, 23, ink);
+		Label(g, level < 0 ? "—" : level + "%", 18, 2, ink, new RectangleF(242, 69, 66, 24), Center);
+	}
+
+	private static void Gauge(Graphics g, float x, float y, float radius, int level, Color color, Color track)
+	{
+		using var pen = new Pen(track, 5) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+		var area = new RectangleF(x - radius, y - radius, radius * 2, radius * 2);
+		g.DrawArc(pen, area, 115, 310);
+		pen.Color = color;
+		if (level > 0) g.DrawArc(pen, area, 115, 3.1f * Math.Min(100, level));
+	}
+
+	private void DrawPageTitle(Graphics g, ExpressiveTheme t, string detail, string title, bool placement, float press)
+	{
+		Label(g, title, 43, 2, t.Text, new RectangleF(26, 38, 283, 50), Left);
+		Label(g, detail, 18, 2, t.Alternate, new RectangleF(30, 94, 290, 25), Left);
+		DrawIconButton(g, HeaderAction, placement ? "cancel" : "back", placement ? "close" : "back",
+			t.SecondaryContainer, t.OnSecondaryContainer, 32, press);
+	}
+
+	private void DrawPowerPage(Graphics g, ExpressiveTheme t, float press, float offset)
+	{
+		DrawPageTitle(g, t, "SteamVR", L.T("Batteries", "Batteries"), false, press);
 		if (Devices.Length == 0)
 		{
-			RectangleF empty = new RectangleF(24, 254, 368, 195);
-			Fill(g, empty, 33, theme.Surface);
-			DrawSymbol(g, "battery", 208, 306, theme.Accent);
-			Label(g, L.T("Aucun appareil détecté", "No devices detected"), 23, 2, theme.Text,
-				new RectangleF(38, 334, 340, 37), Center);
-			Label(g, L.T("Connecte tes appareils à SteamVR.", "Connect your devices to SteamVR."), 16, 1, theme.Muted,
-				new RectangleF(38, 376, 340, 36), Center);
+			Fill(g, new RectangleF(22, 132, 372, 197), OuterCorner, t.SurfaceLow);
+			Panel.Glyph(g, "battery", 208, 200, 46, t.Alternate);
+			Label(g, L.T("Aucun appareil détecté", "No devices detected"), 22, 2, t.Text, new RectangleF(35, 241, 346, 55), Center);
+			return;
 		}
-
-		for (int i = 0; i < DevicesPerPage; i++)
+		GraphicsState content = g.Save();
+		g.TranslateTransform(offset, 0);
+		int first = batteryPage * DevicesPerPage;
+		int count = Math.Min(DevicesPerPage, Devices.Length - first);
+		for (int i = 0; i < count; i++)
 		{
-			int index = batteryPage * DevicesPerPage + i;
-			if (index >= Devices.Length) break;
-			VrDeviceStatus device = Devices[index];
-			int y = 229 + i * 64;
-			Fill(g, new RectangleF(24, y, 368, 58), i == 0 ? 24 : 15, theme.Surface);
-			Color color = device.Battery >= 0 && device.Battery <= 20 && !device.Charging ? theme.Warning : theme.Accent;
-			DrawSymbol(g, "battery", 50, y + 29, device.Battery < 0 ? theme.Muted : color);
-			Label(g, device.Name, 18, 2, theme.Text, new RectangleF(72, y + 6, 212, 27), Left);
-			if (device.Charging)
-				Label(g, L.T("En charge", "Charging"), 13, 1, theme.Alternate, new RectangleF(72, y + 32, 212, 20), Left);
-			else if (device.Battery >= 0)
-				DrawBar(g, new RectangleF(72, y + 39, 183, 5), device.Battery / 100f, theme.Outline, color);
-			else
-				Label(g, L.T("Niveau indisponible", "Level unavailable"), 13, 1, theme.Muted,
-					new RectangleF(72, y + 32, 212, 20), Left);
-			Label(g, device.Battery >= 0 ? device.Battery + " %" : "—", 22, 2, device.Battery < 0 ? theme.Muted : color,
-				new RectangleF(274, y, 99, 58), Right);
+			VrDeviceStatus d = Devices[first + i];
+			int y = 130 + i * 84;
+			float top = i == 0 ? 28 : JoinedCorner, bottom = i == count - 1 ? 28 : JoinedCorner;
+			MaterialPaint.Fill(g, new RectangleF(22, y, 372, 80), top, top, bottom, bottom, t.SurfaceLow);
+			Color ink = d.Battery < 0 ? t.Muted : d.Charging ? t.Alternate : d.Battery <= 20 ? t.Warning : t.Accent;
+			Gauge(g, 65, y + 40, 27, d.Battery, ink, t.SecondaryContainer);
+			Panel.Glyph(g, d.IsHeadset ? "headset" : "battery", 65, y + 40, 26, ink);
+			Label(g, d.Name, 20, 2, t.Text, new RectangleF(108, y + 8, 177, 64), Wrapped);
+			Label(g, d.Battery < 0 ? L.T("Inconnu", "Unknown") : d.Battery + "%",
+				d.Battery < 0 ? 17 : 26, 2, ink, new RectangleF(289, y + 8, 87, 64), Right);
+			if (d.Charging)
+			{
+				using var bolt = new Pen(t.Alternate, 2.8f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
+				g.DrawLines(bolt, new[] { new Point(292, y + 30), new Point(285, y + 40), new Point(294, y + 40), new Point(287, y + 50) });
+			}
 		}
-
+		g.Restore(content);
 		if (LastBatteryPage > 0)
 		{
-			DrawGlyphButton(g, BatteryButtons[1].Area, "battery-prev", "back", theme, theme.Container,
-				batteryPage > 0 ? theme.Text : theme.Muted, 21, press);
-			DrawGlyphButton(g, BatteryButtons[2].Area, "battery-next", "right", theme, theme.Container,
-				batteryPage < LastBatteryPage ? theme.Text : theme.Muted, 21, press);
-			Label(g, (batteryPage + 1) + " / " + (LastBatteryPage + 1), 18, 2, theme.Muted, new RectangleF(115, 569, 186, 48), Center);
-		}
-		else if (Devices.Length > 0)
-		{
-			string count = Devices.Length == 1 ? L.T("1 appareil connecté", "1 connected device")
-				: L.F("{0} appareils connectés", "{0} connected devices", Devices.Length);
-			Label(g, count, 17, 1, theme.Muted,
-				new RectangleF(24, 573, 368, 40), Center);
+			if (batteryPage > 0)
+				DrawIconButton(g, LeftPage, "battery-prev", "back", t.SecondaryContainer, t.OnSecondaryContainer, 28, press);
+			if (batteryPage < LastBatteryPage)
+				DrawIconButton(g, RightPage, "battery-next", "right", t.SecondaryContainer, t.OnSecondaryContainer, 28, press);
+			Label(g, (batteryPage + 1) + " / " + (LastBatteryPage + 1), 21, 2, t.Muted, new RectangleF(105, 565, 206, 57), Center);
 		}
 	}
 
-	private void DrawPlacement(Graphics g, ExpressiveTheme theme, float press)
+	private void DrawFitPage(Graphics g, ExpressiveTheme t, float press)
 	{
-		Label(g, L.T("Caler la montre", "Fit the watch"), 33, 2, theme.Text, new RectangleF(26, 146, 366, 44), Left);
-		Label(g, editingHand == 2 ? L.T("Poignet droit", "Right wrist") : L.T("Poignet gauche", "Left wrist"), 17, 1,
-			theme.Muted, new RectangleF(27, 194, 364, 26), Left);
-		Fill(g, new RectangleF(24, 220, 368, 225), 29, theme.Surface);
-		DrawGlyphButton(g, PlacementButtons[1].Area, "axis-prev", "back", theme, theme.Container, theme.Accent, 19, press);
-		DrawGlyphButton(g, PlacementButtons[2].Area, "axis-next", "right", theme, theme.Container, theme.Accent, 19, press);
+		DrawPageTitle(g, t, editingHand == 2 ? L.T("Poignet droit", "Right wrist") : L.T("Poignet gauche", "Left wrist"),
+			L.T("Placement", "Placement"), true, press);
+		bool waiting = Alignment == WristAlignment.Waiting;
+		Color alignFill = waiting ? t.SurfaceHigh : t.PrimaryContainer;
+		Color alignInk = waiting ? t.Muted : t.OnPrimaryContainer;
+		ButtonShape(g, Align, "align", alignFill, alignInk, 29, press);
+		Label(g, L.T("Orienter vers moi", "Face me"), 23, 2, alignInk, Align, Center);
+		string status = Alignment switch
+		{
+			WristAlignment.Waiting => L.T("Gardez le poignet immobile…", "Hold your wrist steady…"),
+			WristAlignment.Aligned => L.T("Orientation alignée", "Orientation aligned"),
+			WristAlignment.Unavailable => L.T("Casque et manette requis", "Headset and controller required"),
+			_ => L.T("Tournez le poignet comme pour lire l’heure", "Hold your wrist as you would to read the time")
+		};
+		Color statusInk = Alignment == WristAlignment.Aligned ? t.Alternate :
+			Alignment == WristAlignment.Unavailable ? t.Warning : t.Muted;
+		Label(g, status, 17, 1, statusInk, new RectangleF(30, 197, 356, 39), Center);
 
+		DrawIconButton(g, LeftAxis, "axis-prev", "back", t.SecondaryContainer, t.OnSecondaryContainer, 31, press, JoinedCorner);
+		DrawIconButton(g, RightAxis, "axis-next", "right", t.SecondaryContainer, t.OnSecondaryContainer, JoinedCorner, press, 31);
 		string label = axis switch
 		{
-			0 => L.T("Latéral", "Sideways"),
-			1 => L.T("Hauteur", "Height"),
-			2 => L.T("Distance", "Distance"),
-			3 => L.T("Inclinaison", "Tilt"),
-			4 => L.T("Orientation", "Turn"),
-			5 => L.T("Rotation", "Twist"),
-			_ => L.T("Taille", "Size")
+			0 => L.T("Latéral · X", "Sideways · X"), 1 => L.T("Hauteur · Y", "Height · Y"),
+			2 => L.T("Profondeur · Z", "Depth · Z"), 3 => L.T("Inclinaison · X", "Pitch · X"),
+			4 => L.T("Lacet · Y", "Yaw · Y"), 5 => L.T("Rotation · Z", "Roll · Z"),
+			_ => L.T("Largeur", "Width")
 		};
-		Label(g, label, 20, 2, theme.Text, new RectangleF(112, 228, 192, 51), Center);
+		Fill(g, new RectangleF(106, LeftAxis.Y, 204, LeftAxis.Height), JoinedCorner, t.SurfaceHigh);
+		Label(g, label, 22, 2, t.Text, new RectangleF(110, LeftAxis.Y, 196, LeftAxis.Height), Center);
 		float value = DisplayedPlacement(Placement);
-		float delta = value - DisplayedPlacement(WristPlacement.Default);
-		string display = axis == 6 ? Math.Round(value * 100) + " %"
-			: axis >= 3 ? delta.ToString("+0;-0;0", CultureInfo.CurrentCulture) + "°"
-			: (delta * 100).ToString("+0.0;-0.0;0", CultureInfo.CurrentCulture) + " cm";
-		Label(g, display, 50, 2, theme.Accent, new RectangleF(32, 278, 352, 78), Center);
-		DrawGlyphButton(g, PlacementButtons[3].Area, "minus", "minus", theme, theme.Container, theme.Accent, 24, press);
-		DrawGlyphButton(g, PlacementButtons[4].Area, "plus", "plus", theme, theme.Container, theme.Accent, 24, press);
-		DrawTextButton(g, PlacementButtons[5], L.T("Remettre par défaut", "Reset placement"), theme, theme.Container, theme.Text, press);
-		Label(g, L.T("Valable pour ce poignet.", "Applies to this wrist."), 16, 1, theme.Muted, new RectangleF(24, 511, 368, 34), Center);
-		DrawTextButton(g, PlacementButtons[6], L.T("Enregistrer", "Save"), theme, theme.Accent, theme.OnAccent, press);
+		string display = axis == 6 ? (value * WidthMeters * 100).ToString("0.#", CultureInfo.CurrentCulture) + " cm" :
+			axis >= 3 ? value.ToString("+0;-0;0", CultureInfo.CurrentCulture) + "°" :
+			(value * 100).ToString("+0.#;-0.#;0", CultureInfo.CurrentCulture) + " cm";
+		string guide = axis switch
+		{
+			0 => L.T("+X vers la droite", "+X to the right"),
+			1 => L.T("+Y vers le haut", "+Y upwards"),
+			2 => L.T("−Z vers l’avant", "−Z forwards"),
+			6 => L.F("{0:0} % de la taille standard", "{0:0} % of standard size", value * 100),
+			_ => L.T("Relative à la manette", "Relative to the controller")
+		};
+		MaterialPaint.Fill(g, new RectangleF(24, 310, 368, 106), 12, 12, t.SurfaceLow);
+		float position = axis == 6 ? (value - .75f) / .75f : .5f + value / (axis < 3 ? .4f : 360);
+		for (int i = 0; i <= 30; i++)
+		{
+			float height = i % 5 == 0 ? 14 : 7;
+			Fill(g, new RectangleF(57 + i * 10, 406 - height, 2, height), 1, t.Outline);
+		}
+		Fill(g, new RectangleF(55 + 300 * position, 388, 6, 21), 3, t.Alternate);
+		Label(g, display, 42, 2, t.Accent, new RectangleF(30, 311, 356, 51), Center);
+		Label(g, guide, 17, 1, t.Muted, new RectangleF(30, 363, 356, 23), Center);
+		DrawIconButton(g, Minus, "minus", "minus", t.SecondaryContainer, t.OnSecondaryContainer, 27, press, JoinedCorner, 36);
+		DrawIconButton(g, Plus, "plus", "plus", t.SecondaryContainer, t.OnSecondaryContainer, JoinedCorner, press, 27, 36);
+		ButtonShape(g, Reset, "reset", t.SurfaceLow, t.Text, 26, press);
+		Label(g, L.T("Réinitialiser", "Reset"), 22, 2, t.Text, Reset, Center);
+		Color doneInk = waiting ? t.Muted : t.OnAccent;
+		ButtonShape(g, Done, "done", waiting ? t.SurfaceHigh : t.Accent, doneInk, 34, press);
+		Label(g, L.T("Enregistrer", "Save"), 23, 2, doneInk, Done, Center);
 	}
 
 	private static string SourceCaption(NowPlaying track)
 	{
-		if (track == null) return "MixMic";
+		if (track == null) return "MIXMIC";
 		string id = track.AppId ?? "";
-		if (id.IndexOf("Spotify", StringComparison.OrdinalIgnoreCase) >= 0) return "Spotify";
-		if (id.IndexOf("Firefox", StringComparison.OrdinalIgnoreCase) >= 0) return "Firefox";
-		if (id.IndexOf("Chrome", StringComparison.OrdinalIgnoreCase) >= 0) return "Chrome";
-		if (id.IndexOf("Edge", StringComparison.OrdinalIgnoreCase) >= 0) return "Edge";
+		if (id.IndexOf("Spotify", StringComparison.OrdinalIgnoreCase) >= 0) return "SPOTIFY";
+		if (id.IndexOf("Firefox", StringComparison.OrdinalIgnoreCase) >= 0) return "FIREFOX";
+		if (id.IndexOf("Chrome", StringComparison.OrdinalIgnoreCase) >= 0) return "CHROME";
+		if (id.IndexOf("Edge", StringComparison.OrdinalIgnoreCase) >= 0) return "EDGE";
 		if (id.IndexOf("VLC", StringComparison.OrdinalIgnoreCase) >= 0) return "VLC";
-		return L.T("Lecteur Windows", "Windows media");
+		return L.T("LECTEUR WINDOWS", "WINDOWS MEDIA");
 	}
 
-	private static void DrawLyrics(Graphics g, ExpressiveTheme theme, NowPlaying track, LyricsSet lyrics, int line, int word)
+	private void DrawIconButton(Graphics g, Rectangle area, string id, string glyph, Color fill, Color ink,
+		float radius, float press, float otherRadius = -1, float iconSize = 34)
 	{
-		bool synced = lyrics?.State == LyricsSet.Synced;
-		Fill(g, new RectangleF(24, 292, 368, 130), 30, theme.Surface);
-		Fill(g, new RectangleF(40, 311, 4, 57), 2, synced ? theme.Accent : theme.Outline);
-		RectangleF current = new RectangleF(53, 302, 319, 71);
-		RectangleF next = new RectangleF(53, 378, 315, 27);
-		if (synced)
+		ButtonShape(g, area, id, fill, ink, radius, press, otherRadius);
+		if (id == "play")
+			MaterialPaint.TransportIcon(g, area.X + area.Width / 2f, area.Y + area.Height / 2f,
+				iconSize - (pressedId == id ? 4 * press : 0), ink, morphMotion.Value);
+		else Panel.Glyph(g, glyph, area.X + area.Width / 2f, area.Y + area.Height / 2f, iconSize, ink);
+	}
+
+	private void ButtonShape(Graphics g, Rectangle area, string id, Color fill, Color ink, float radius,
+		float press, float otherRadius = -1)
+	{
+		if (Hover == id) fill = ExpressiveTheme.Blend(fill, ink, .08f);
+		if (otherRadius < 0) otherRadius = radius;
+		RectangleF shape = area;
+		if (pressedId == id)
 		{
-			string text = line >= 0 ? lyrics.Lines[line].Text : "";
-			if (string.IsNullOrWhiteSpace(text))
-				Label(g, "♪", 30, 2, theme.Accent, current, Left);
-			else
-				DrawActiveLyric(g, lyrics.Lines[line], word, current, 26, theme.Text, theme.Accent);
-			if (line + 1 < lyrics.Lines.Length)
-			{
-				string after = lyrics.Lines[line + 1].Text;
-				Label(g, after == "" ? "♪" : after, 18, 1, theme.Muted, next, Left);
-			}
-			return;
+			float optical = Math.Max(0, Math.Min(1, pressEffects.Value));
+			fill = ExpressiveTheme.Blend(fill, ink, .12f * optical);
+			float spatial = Math.Max(-.10f, Math.Min(1.10f, press));
+			float inset = Math.Min(area.Width, area.Height) * .025f * spatial;
+			shape.Inflate(-inset, -inset);
+			radius = Math.Max(8, radius - 7 * spatial);
+			otherRadius = Math.Max(8, otherRadius - 7 * spatial);
 		}
-		if (lyrics?.State == LyricsSet.Plain && lyrics.Lines.Length > 0)
-		{
-			Label(g, lyrics.Lines[0].Text, 23, 1, theme.Text, current, Wrapped);
-			Label(g, L.T("Paroles non synchronisées", "Lyrics without timestamps"), 16, 1, theme.Muted, next, Left);
-			return;
-		}
-		string message = !Settings.Lyrics ? L.T("Paroles désactivées", "Lyrics off")
-			: track == null ? L.T("Les paroles apparaîtront avec le morceau.", "Lyrics will appear when music plays.")
-			: lyrics == null || lyrics.State == LyricsSet.Searching ? L.T("Recherche des paroles…", "Looking up lyrics…")
-			: lyrics.State == LyricsSet.Instrumental ? L.T("Morceau instrumental", "Instrumental track")
-			: lyrics.State == LyricsSet.Failed ? L.T("Paroles indisponibles", "Lyrics unavailable")
-			: L.T("Aucune parole trouvée", "No lyrics found");
-		Label(g, message, 22, 1, theme.Muted, new RectangleF(53, 312, 319, 86), Wrapped);
+		MaterialPaint.Fill(g, shape, radius, otherRadius, fill);
 	}
 
-	internal static void DrawActiveLyric(Graphics g, LyricLine line, int word, RectangleF area, int px, Color ink, Color accent, StringFormat format = null)
+	private static void DrawProgress(Graphics g, RectangleF area, float fraction, Color active, Color track)
 	{
-		format = format ?? Wrapped;
-		Font font = Panel.GetFont(px, 2);
-		using SolidBrush baseline = new SolidBrush(ink);
-		g.DrawString(line.Text, font, baseline, area, format);
-		if (word < 0 || word >= line.Words.Length)
-			return;
-
-		int start = 0;
-		for (int i = 0; i < word; i++)
-			start += line.Words[i].Text.Length;
-		int length = line.Words[word].Text.Length;
-		if (length == 0 || start + length > line.Text.Length)
-			return;
-
-		using StringFormat glyph = new StringFormat(format);
-		glyph.SetMeasurableCharacterRanges(new[] { new CharacterRange(start, length) });
-		using Region region = g.MeasureCharacterRanges(line.Text, font, area, glyph)[0];
-		GraphicsState clip = g.Save();
-		g.SetClip(region, CombineMode.Intersect);
-		using SolidBrush highlight = new SolidBrush(accent);
-		g.DrawString(line.Text, font, highlight, area, format);
-		g.Restore(clip);
+		float width = fraction > 0 ? Math.Min(fraction, 1) * area.Width : 0;
+		float radius = area.Height / 2;
+		if (width > 0) Fill(g, new RectangleF(area.X, area.Y, width, area.Height), radius, active);
+		float start = area.X + width + (width > 0 ? 5 : 0);
+		if (start < area.Right)
+			Fill(g, RectangleF.FromLTRB(start, area.Top, area.Right, area.Bottom), radius, track);
 	}
 
-	private void DrawStatus(Graphics g, ExpressiveTheme theme, (string Id, Rectangle Area) button, string label,
-		Color dot, float progress)
+	private static void Label(Graphics g, string text, int size, int face, Color color, RectangleF area, StringFormat format)
 	{
-		RectangleF area = DrawButton(g, button.Area, button.Id, theme, theme.Container, 21, progress);
-		using SolidBrush status = new SolidBrush(dot);
-		g.FillEllipse(status, area.X + 13, area.Y + area.Height / 2 - 4, 8, 8);
-		Label(g, label, 17, 2, theme.Text, new RectangleF(area.X + 29, area.Y, area.Width - 38, area.Height), Left);
-	}
-
-	private void DrawGlyphButton(Graphics g, Rectangle area, string action, string glyph, ExpressiveTheme theme,
-		Color fill, Color ink, float radius, float progress)
-	{
-		RectangleF shape = DrawButton(g, area, action, theme, fill, radius, progress);
-		float cx = shape.X + shape.Width / 2, cy = shape.Y + shape.Height / 2;
-		if (glyph == "prev" || glyph == "next" || glyph == "play" || glyph == "pause")
-			Panel.Glyph(g, glyph, cx, cy, 37, ink);
-		else DrawSymbol(g, glyph, cx, cy, ink);
-	}
-
-	private void DrawTextButton(Graphics g, (string Id, Rectangle Area) button, string text, ExpressiveTheme theme,
-		Color fill, Color ink, float progress)
-	{
-		RectangleF area = DrawButton(g, button.Area, button.Id, theme, fill, 25, progress);
-		Label(g, text, 19, 2, ink, area, Center);
-	}
-
-	private RectangleF DrawButton(Graphics g, Rectangle area, string id, ExpressiveTheme theme, Color fill,
-		float radius, float progress)
-	{
-		bool activated = progress < 1f && pressedId == id;
-		float scale = activated ? 0.93f + 0.07f * ExpressiveMotion.Spring(progress) : 1;
-		float w = area.Width * scale, h = area.Height * scale;
-		RectangleF shape = new RectangleF(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h);
-		if (Hover == id)
-			fill = ExpressiveTheme.Blend(fill, theme.Text, 0.10f);
-		if (activated)
-		{
-			float decay = 1 - ExpressiveMotion.Ease(progress);
-			fill = ExpressiveTheme.Blend(fill, theme.Text, decay * .13f);
-			radius -= 11 * decay;
-		}
-		else if (Pressed == id)
-			fill = ExpressiveTheme.Blend(fill, theme.Text, .12f);
-		Fill(g, shape, Math.Max(6, radius), fill);
-		return shape;
-	}
-
-	private static void DrawSymbol(Graphics g, string icon, float x, float y, Color color)
-	{
-		using Pen p = new Pen(color, 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-		switch (icon)
-		{
-		case "battery":
-			using (GraphicsPath body = Panel.RoundPath(new RectangleF(x - 9, y - 6, 17, 12), 3))
-				g.DrawPath(p, body);
-			g.DrawLine(p, x + 11, y - 2, x + 11, y + 2);
-			break;
-		case "adjust":
-			g.DrawLine(p, x - 11, y - 5, x + 11, y - 5);
-			g.DrawLine(p, x - 11, y + 5, x + 11, y + 5);
-			using (SolidBrush fill = new SolidBrush(color))
-			{
-				g.FillEllipse(fill, x - 7, y - 9, 8, 8);
-				g.FillEllipse(fill, x + 1, y + 1, 8, 8);
-			}
-			break;
-		case "right":
-		case "back":
-			int direction = icon == "right" ? 1 : -1;
-			g.DrawLine(p, x - 3 * direction, y - 7, x + 4 * direction, y);
-			g.DrawLine(p, x + 4 * direction, y, x - 3 * direction, y + 7);
-			break;
-		case "plus":
-			g.DrawLine(p, x, y - 9, x, y + 9);
-			goto case "minus";
-		case "minus":
-			g.DrawLine(p, x - 9, y, x + 9, y);
-			break;
-		}
-	}
-
-	private static void DrawBar(Graphics g, RectangleF area, float amount, Color track, Color accent)
-	{
-		Fill(g, area, area.Height / 2, track);
-		if (amount <= 0) return;
-		float width = Math.Min(1, amount) * area.Width;
-		Fill(g, new RectangleF(area.X, area.Y, width, area.Height), Math.Min(area.Height, width) / 2, accent);
-	}
-
-	private static StringFormat Format(StringAlignment alignment) => new StringFormat(StringFormat.GenericTypographic)
-	{
-		Alignment = alignment,
-		LineAlignment = StringAlignment.Center,
-		FormatFlags = StringFormatFlags.NoWrap,
-		Trimming = StringTrimming.EllipsisCharacter
-	};
-
-	private static void Label(Graphics g, string value, int size, int face, Color color, RectangleF area, StringFormat format)
-	{
-		if (string.IsNullOrEmpty(value)) return;
+		if (string.IsNullOrEmpty(text)) return;
 		using SolidBrush brush = new SolidBrush(color);
-		g.DrawString(value, Panel.GetFont(size, face), brush, area, format);
+		g.DrawString(text, Panel.GetFont(size, face), brush, area, format);
 	}
 
 	private static void Fill(Graphics g, RectangleF area, float radius, Color color)
 	{
 		using SolidBrush brush = new SolidBrush(color);
-		if (radius <= 0f)
-		{
-			g.FillRectangle(brush, area);
-			return;
-		}
 		using GraphicsPath path = Panel.RoundPath(area, radius);
 		g.FillPath(brush, path);
 	}

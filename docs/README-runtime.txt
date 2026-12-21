@@ -5,14 +5,21 @@ Extract this folder somewhere permanent, then run MixMic.exe.
 
 1. In Microphone > Input, choose your headset mic (or keep Steam Link mic for Quest with Steam Link).
 2. In VRChat, choose Steam Streaming Microphone, or CABLE Output if Virtual cable output is on.
-3. In Music > Source, choose the app to send.
-4. In Music > Player, turn Send music on.
+3. In Mixer > Source, choose the app to send.
+4. In Player, turn Send music on.
 5. To use the wrist watch, open Lyrics > Wrist player and choose Left or Right.
 
 The wrist watch shows the local time, track, progress, and active lyrics.
 Use the other controller for playback, microphone mute, and music sending.
-Open VR batteries to see the levels supported by your SteamVR devices.
-Use the top-right watch button to adjust and save its position, tilt, and size.
+With the SteamVR dashboard closed, point the other controller at the watch
+and press the trigger. VRChat may also receive the trigger. Direct touch is available.
+Select the clock or four dots to open Volume, Alerts, and Timer.
+Volume controls sent music. Alerts use two pulses at 15% by default.
+Timer shows the SteamVR connection duration and a separate stopwatch.
+Select the battery ring to see the levels supported by your SteamVR devices.
+Open the top-right watch button or Settings > Watch placement for a live preview.
+Select Face me, hold the wrist still, then adjust the position and width as needed.
+Apply saves the placement for the selected wrist.
 Settings > Appearance lets you choose colors and reduce motion.
 
 FastEnhancer noise suppression runs on the mic before music is mixed in.

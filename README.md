@@ -7,6 +7,8 @@ No mic switching, nothing injected into the game. Runs in the SteamVR dashboard 
 
 ![MixMic music panel](docs/screenshots/en/ecran0.png)
 
+The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.material.io/) interface with bottom navigation, shape-changing controls, and Roboto Flex typography. Choose a palette or reduce motion under **Settings › Appearance**. MixMic also follows the Windows animation setting. [Motion and spring settings](docs/MOTION.md)
+
 ## Features
 
 - **Any app as the source**: Spotify, a browser, a media player… Only that app is captured, never VRChat or the rest of your PC. The VB-Cable input works too.
@@ -50,8 +52,8 @@ Pick the line that matches your setup:
 Then:
 
 1. In VRChat, turn off **Noise Suppression**. Otherwise VRChat filters the music out.
-2. In MixMic, **Source** tab: choose the app to send.
-3. **Music** tab: **Send music → Yes**. The line under it tells you what is happening.
+2. In MixMic, open **Mixer › Source** and choose the app to send.
+3. In **Player**, turn on **Send music**. Its status explains what is happening.
 
 The **Settings** tab always shows which microphone to pick in VRChat.
 
@@ -59,7 +61,7 @@ The **Settings** tab always shows which microphone to pick in VRChat.
 
 | Tab | What it does |
 |---|---|
-| Music | Playback, sending on/off, music volume and lowering while you speak |
+| Player | Playback, sending on/off, music volume and lowering while you speak |
 | Lyrics | Synced lyrics, wrist player |
 | Source | The app to capture, or the VB-Cable input |
 | Equalizer | 10 bands and 8 presets for the music others hear |
@@ -82,9 +84,10 @@ Closing or minimizing the window keeps MixMic running next to the clock. Click t
 ![MixMic watch-style wrist player](docs/screenshots/en/poignet.png)
 
 - **Lyrics**: turn on *Look up lyrics online* in the Lyrics tab. MixMic sends the song's title, artist, album and length to lrclib.net, nothing else. Synced lyrics follow the active line and highlight the current word when word timing is available. Plain lyrics can be scrolled in the desktop Lyrics tab.
-- **Wrist player**: choose *Left* or *Right* in the Lyrics tab, then look at that wrist in VR. The watch shows the local time, track, progress, current and next lyric, microphone state, and send state. Touch a button with the other controller to mute the mic, toggle sending, skip tracks, or play and pause. It hides when you look away.
-- **VR batteries**: open *VR batteries* to see connected headsets, controllers, and trackers. A dash means SteamVR did not report a level.
-- **Wrist placement**: open the top-right button on the watch, adjust position, angles or size, then save for the current wrist. Desktop controls are under *Settings › Appearance › Wrist placement*.
+- **Wrist player**: choose *Left* or *Right* in the Lyrics tab, then look at that wrist in VR. The watch shows the local time, track, progress, current and next lyric, microphone state, and send state. With the SteamVR dashboard closed, aim the opposite controller at the watch. Press the trigger when the dot reaches a button, then release before the next click. VRChat may also receive the trigger. Direct touch works without the trigger. Select synced lyrics for the expanded view. It hides when you look away.
+- **Wrist tools** — Select the clock or the four dots by the date. [Volume](docs/screenshots/en/poignet-volume.png) adjusts music sent to the microphone by dragging or in 5% steps. [Alerts](docs/screenshots/en/poignet-alerts.png) sends two pulses to the watch controller when a device reports low battery while unplugged. Choose 10%, 15% (default), 20%, or 25%, or switch alerts off. [Timer](docs/screenshots/en/poignet-chrono.png) shows the time since MixMic connected to SteamVR and a separate stopwatch that keeps running across tabs. Pause before resetting.
+- **VR batteries**: select the battery ring to see connected headsets, controllers, and trackers. A dash means SteamVR did not report a level.
+- **Wrist placement**: open the top-right button on the watch or go to *Settings › Watch placement*. Select *Face me* and keep the wrist still to align it with the headset, then adjust the position and width and apply the preview for that wrist. [SteamVR placement guide](docs/WRIST-PLACEMENT.md)
 
 [Battery view](docs/screenshots/en/poignet-batteries.png) · [Wrist placement](docs/screenshots/en/poignet-recalage.png) · [Appearance](docs/screenshots/en/apparence.png)
 

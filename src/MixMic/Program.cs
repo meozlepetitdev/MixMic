@@ -116,6 +116,8 @@ internal static class Program
 	private static int Shots(string dir)
 	{
 		Directory.CreateDirectory(dir);
+		using (Bitmap mark = Panel.Icon(256, bar: false))
+			mark.Save(Path.Combine(dir, "icone.png"));
 		using var engine = new Engine("Spotify", "Steam Streaming Microphone");
 		engine.Mics = new[] { new MicInfo { Id = "demo", Title = "Microphone", Detail = "USB" } };
 		engine.MicFound = engine.SourceFound = engine.Enabled = true;
@@ -151,7 +153,7 @@ internal static class Program
 			perf.Cpu[i] = 30 + 14 * (float)Math.Sin(i * 0.4) + i % 7;
 			perf.Gpu[i] = 55 + 22 * (float)Math.Sin(i * 0.23) + i % 5;
 		}
-		var panel = new Panel(engine, new Vr(), media, perf)
+		using var panel = new Panel(engine, new Vr(), media, perf)
 		{
 			Lyrics = lyrics,
 			OutputName = L.T("Haut-parleurs", "Speakers") + " (Realtek Audio)"
@@ -171,9 +173,18 @@ internal static class Program
 		var sampleTime = new DateTime(2026, 12, 15, 21, 38, 0);
 		wrist.Render(sampleTime);
 		wrist.Image.Save(Path.Combine(dir, "poignet.png"));
+		wrist.PreviewScreen("words");
+		wrist.Render(sampleTime);
+		wrist.Image.Save(Path.Combine(dir, "poignet-paroles.png"));
 		wrist.PreviewScreen("batteries");
 		wrist.Render(sampleTime);
 		wrist.Image.Save(Path.Combine(dir, "poignet-batteries.png"));
+		foreach (string tab in new[] { "volume", "alerts", "chrono" })
+		{
+			wrist.PreviewScreen(tab);
+			wrist.Render(sampleTime);
+			wrist.Image.Save(Path.Combine(dir, "poignet-" + tab + ".png"));
+		}
 		wrist.PreviewScreen("adjust");
 		wrist.Render(sampleTime);
 		wrist.Image.Save(Path.Combine(dir, "poignet-recalage.png"));
@@ -195,6 +206,10 @@ internal static class Program
 		panel.PreviewAppearance(true);
 		do { panel.Update(); } while (panel.Busy);
 		panel.Image.Save(Path.Combine(dir, "montre-reglages.png"));
+		panel.Tab = 0;
+		panel.AskStartup = true;
+		do { panel.Update(); } while (panel.Busy);
+		panel.Image.Save(Path.Combine(dir, "demarrage.png"));
 		media.Now = null;
 		engine.Enabled = false;
 		wrist.PreviewScreen("player");

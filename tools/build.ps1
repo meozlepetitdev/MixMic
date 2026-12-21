@@ -85,6 +85,10 @@ $compilerArgs = @(
 foreach ($resource in Get-ChildItem (Join-Path $root 'lang') -Filter 'lang.*.po' -File) {
     $compilerArgs += '/resource:' + $resource.FullName + ',' + $resource.Name
 }
+foreach ($font in Get-ChildItem (Join-Path $root 'assets\fonts') -Filter '*.ttf' -File) {
+    $compilerArgs += '/resource:' + $font.FullName + ',Material.' + $font.Name
+}
+$compilerArgs += '/resource:' + (Join-Path $root 'assets\fonts\OFL.txt') + ',Material.OFL.txt'
 $compilerArgs += Get-ChildItem $source -Filter '*.cs' -Recurse -File | ForEach-Object FullName
 
 & $compiler @compilerArgs

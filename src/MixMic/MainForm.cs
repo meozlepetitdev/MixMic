@@ -57,6 +57,7 @@ internal class MainForm : Form
 	private readonly bool byVr;
 
 	private string notified = "";
+	private ExpressiveTheme appliedTheme;
 
 	private readonly Updater updater = new Updater();
 
@@ -65,20 +66,29 @@ internal class MainForm : Form
 	[DllImport("dwmapi.dll")]
 	private static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
 
+	[DllImport("user32.dll")]
+	private static extern bool DestroyIcon(IntPtr handle);
+
 	public MainForm(bool startHidden, bool startedByVr)
 	{
 		MainForm mainForm = this;
 		hidden = startHidden;
 		byVr = startedByVr;
 		engine = new Engine("Spotify", "Steam Streaming Microphone");
-		panel = new Panel(engine, vr, media, perf);
 		Settings.Load(engine);
+		MotionPreferences.Refresh();
+		panel = new Panel(engine, vr, media, perf);
 		lyrics = new Lyrics(media);
 		lyrics.Enabled = Settings.Lyrics;
 		panel.Lyrics = lyrics;
 		wristView = new WristView(engine, media);
 		wristView.Lyrics = lyrics;
 		panel.CalibrateWrist = wristView.BeginPlacement;
+		panel.AlignWrist = wristView.RequestHeadAlignment;
+		panel.CancelWristAlignment = wristView.CancelHeadAlignment;
+		panel.FinishWristPlacement = wristView.FinishPlacement;
+		panel.PreviewWristPlacement = hand => wristView.CalibrationHand == hand ? wristView.CalibrationPlacement : null;
+		panel.WristAlignmentStatus = hand => wristView.CalibrationHand == hand ? wristView.Alignment : WristAlignment.None;
 		if (!Settings.StartupAsked)
 		{
 			panel.AskStartup = true;
@@ -104,16 +114,14 @@ internal class MainForm : Form
 		lyrics.Start();
 		Rectangle workingArea = Screen.PrimaryScreen.WorkingArea;
 		bool flag = workingArea.Width >= 1300 && workingArea.Height >= 770;
-		SetStyle(ControlStyles.UserPaint | ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint, value: true);
+		SetStyle(ControlStyles.UserPaint | ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, value: true);
 		Text = "MixMic";
 		ClientSize = (flag ? new Size(1280, 720) : new Size(960, 540));
-		FormBorderStyle = FormBorderStyle.FixedSingle;
-		MaximizeBox = false;
+		FormBorderStyle = FormBorderStyle.Sizable;
+		MinimumSize = new Size(840, 500);
 		StartPosition = FormStartPosition.CenterScreen;
-		using (Bitmap bitmap = Panel.Icon(64, bar: false))
-		{
-			Icon = Icon.FromHandle(bitmap.GetHicon());
-		}
+		Icon = CreateIcon(64);
+		panel.Update();
 		BuildTray();
 		panel.Hovered += vr.Tick;
 		vr.Pointer += panel.Pointer;
@@ -155,10 +163,9 @@ internal class MainForm : Form
 
 	private void BuildTray()
 	{
-		using (Bitmap bitmap = Panel.Icon(32, bar: false))
-		{
-			tray.Icon = Icon.FromHandle(bitmap.GetHicon());
-		}
+		tray.Icon = CreateIcon(32);
+		menu.Renderer = new MaterialTrayRenderer();
+		menu.ForeColor = ExpressiveTheme.Current.Text;
 		tray.Text = "MixMic";
 		menu.Items.Add(L.T("Ouvrir MixMic", "Open MixMic"), null, (object param0, EventArgs param1) =>
 		{
@@ -206,6 +213,33 @@ internal class MainForm : Form
 			ShowWindow();
 		};
 		tray.Visible = true;
+	}
+
+	private static Icon CreateIcon(int size)
+	{
+		using Bitmap bitmap = Panel.Icon(size, bar: false);
+		IntPtr handle = bitmap.GetHicon();
+		try { using Icon native = Icon.FromHandle(handle); return (Icon)native.Clone(); }
+		finally { DestroyIcon(handle); }
+	}
+
+	private sealed class MaterialTrayRenderer : ToolStripProfessionalRenderer
+	{
+		public MaterialTrayRenderer() : base(new MaterialTrayColors()) { RoundedEdges = false; }
+	}
+
+	private sealed class MaterialTrayColors : ProfessionalColorTable
+	{
+		private static ExpressiveTheme Theme => ExpressiveTheme.Current;
+		public override Color ToolStripDropDownBackground => Theme.Surface;
+		public override Color MenuItemSelected => Theme.Container;
+		public override Color MenuItemBorder => Theme.Outline;
+		public override Color MenuBorder => Theme.Outline;
+		public override Color ImageMarginGradientBegin => Theme.Surface;
+		public override Color ImageMarginGradientMiddle => Theme.Surface;
+		public override Color ImageMarginGradientEnd => Theme.Surface;
+		public override Color SeparatorLight => Theme.Surface;
+		public override Color SeparatorDark => Theme.Outline;
 	}
 
 	protected override void SetVisibleCore(bool value)
@@ -292,10 +326,12 @@ internal class MainForm : Form
 	protected override void OnResize(EventArgs e)
 	{
 		base.OnResize(e);
+		if (panel != null && Capture) Capture = false;
 		if (WindowState == FormWindowState.Minimized && Visible)
 		{
 			HideToTray();
 		}
+		Invalidate();
 	}
 
 	protected override void OnFormClosing(FormClosingEventArgs e)
@@ -316,33 +352,90 @@ internal class MainForm : Form
 		base.OnHandleCreated(e);
 		int v = 1;
 		DwmSetWindowAttribute(Handle, 20, ref v, 4);
-		int caption = ColorTranslator.ToWin32(Panel.SideBg);
-		int text = ColorTranslator.ToWin32(Panel.Text);
+		ApplyCaptionTheme();
+	}
+
+	private void ApplyCaptionTheme()
+	{
+		appliedTheme = ExpressiveTheme.Current;
+		if (!IsHandleCreated) return;
+		int caption = ColorTranslator.ToWin32(appliedTheme.Background);
+		int text = ColorTranslator.ToWin32(appliedTheme.Text);
 		DwmSetWindowAttribute(Handle, 35, ref caption, 4);
 		DwmSetWindowAttribute(Handle, 36, ref text, 4);
 	}
 
 	private Point Map(Point p)
 	{
-		return new Point(p.X * 1280 / ClientSize.Width, p.Y * 720 / ClientSize.Height);
+		Rectangle viewport = Viewport();
+		return new Point((p.X - viewport.X) * Panel.Width / Math.Max(1, viewport.Width),
+			(p.Y - viewport.Y) * Panel.Height / Math.Max(1, viewport.Height));
+	}
+
+	private Rectangle Viewport()
+	{
+		double scale = Math.Min((double)ClientSize.Width / Panel.Width, (double)ClientSize.Height / Panel.Height);
+		int width = (int)(Panel.Width * scale), height = (int)(Panel.Height * scale);
+		return new Rectangle((ClientSize.Width - width) / 2, (ClientSize.Height - height) / 2, width, height);
 	}
 
 	protected override void OnMouseDown(MouseEventArgs e)
 	{
 		if (e.Button == MouseButtons.Left)
 		{
+			Capture = true;
 			panel.Pointer(Map(e.Location), down: true);
+			WakeMotion();
 		}
 	}
 
 	protected override void OnMouseMove(MouseEventArgs e)
 	{
 		panel.Pointer(Map(e.Location), down: false);
+		if (Capture) WakeMotion();
 	}
 
 	protected override void OnMouseUp(MouseEventArgs e)
 	{
+		if (e.Button != MouseButtons.Left || !Capture) return;
+		panel.Pointer(Map(e.Location), down: false);
 		panel.Up();
+		Capture = false;
+		WakeMotion();
+	}
+
+	protected override void OnMouseCaptureChanged(EventArgs e)
+	{
+		base.OnMouseCaptureChanged(e);
+		if (!Capture) panel?.CancelPointer();
+	}
+
+	protected override bool ProcessCmdKey(ref Message message, Keys keyData)
+	{
+		Keys key = keyData & Keys.KeyCode;
+		if (panel != null && panel.Key(key, (keyData & Keys.Shift) != 0))
+		{
+			if (key == Keys.Escape && Capture) Capture = false;
+			WakeMotion();
+			return true;
+		}
+		return base.ProcessCmdKey(ref message, keyData);
+	}
+
+	protected override void WndProc(ref Message message)
+	{
+		base.WndProc(ref message);
+		if (message.Msg == MotionPreferences.SettingsChangedMessage)
+		{
+			MotionPreferences.Refresh();
+			panel?.Redraw();
+			if (Visible || vr.Connected) WakeMotion();
+		}
+	}
+
+	private void WakeMotion()
+	{
+		if (timer.Enabled && timer.Interval > 15) timer.Interval = 15;
 	}
 
 	protected override void OnMouseLeave(EventArgs e)
@@ -352,21 +445,15 @@ internal class MainForm : Form
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		IntPtr hdc = e.Graphics.GetHdc();
-		try
-		{
-			panel.Paint(hdc, e.ClipRectangle, ClientSize);
-		}
-		finally
-		{
-			e.Graphics.ReleaseHdc(hdc);
-		}
+		e.Graphics.Clear(ExpressiveTheme.Current.Background);
+		panel?.Paint(e.Graphics, Viewport());
 	}
 
 	protected override void OnFormClosed(FormClosedEventArgs e)
 	{
 		timer.Stop();
 		tray.Visible = false;
+		tray.Icon?.Dispose();
 		tray.Dispose();
 		Settings.Save(engine);
 		vr.Close();
@@ -375,11 +462,17 @@ internal class MainForm : Form
 		perf.Dispose();
 		engine.Dispose();
 		wristView.Dispose();
+		panel.Dispose();
 		base.OnFormClosed(e);
 	}
 
 	private void Tick(object s, EventArgs e)
 	{
+		if (appliedTheme != ExpressiveTheme.Current)
+		{
+			ApplyCaptionTheme();
+			menu.ForeColor = appliedTheme.Text;
+		}
 		if (DateTime.UtcNow >= nextCheck)
 		{
 			nextCheck = DateTime.UtcNow.AddSeconds(2.5);
@@ -393,7 +486,7 @@ internal class MainForm : Form
 			vr.Trim();
 			panel.Auto = vr.AutoLaunch;
 			panel.RoundCorners = vr.Connected;
-			if (panel.Image.Width != 1280 != vr.Connected)
+			if ((panel.Image.Width != Panel.Width) != vr.Connected)
 			{
 				panel.SetScale(vr.Connected ? 1.25f : 1f);
 				vrRect = Full;
@@ -423,11 +516,7 @@ internal class MainForm : Form
 		{
 			foreach (Rectangle item in panel.Update())
 			{
-				if (flag && ClientSize.Width == 1280)
-				{
-					Invalidate(item);
-				}
-				else if (flag)
+				if (flag)
 				{
 					Invalidate();
 				}
@@ -452,7 +541,7 @@ internal class MainForm : Form
 		{
 			num = (panel.Busy ? 15 : 45);
 		}
-		if (vr.WristShown && wristView.IsAnimating)
+		if (vr.WristAnimating || (vr.WristShown && (wristView.IsAnimating || wristView.CursorPoint.HasValue)))
 			num = Math.Min(16, num);
 		if (timer.Interval != num)
 		{

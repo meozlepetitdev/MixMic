@@ -1,0 +1,189 @@
+using System;
+using System.Drawing;
+namespace MixMic;
+
+internal static class WristViewTests
+{
+    static int Main()
+    {
+        Settings.Dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MixMicTests-" + Guid.NewGuid().ToString("N"));
+        L.Set("fr");
+        Settings.ReduceMotion = true;
+        Settings.Lyrics = true;
+        Settings.Wrist = 1;
+        using var engine = new Engine("Spotify", "Steam Streaming Microphone");
+        engine.MicFound = true;
+        using var media = new Media();
+        var song = new NowPlaying { Title = "Test", Artist = "Test", CanToggle = true,
+            CanPrevious = true, CanNext = true, Duration = 120, Position = 12 };
+        media.Now = song;
+        using var lyrics = new Lyrics(media);
+        lyrics.Current = new LyricsSet { Key = Lyrics.TrackKey(song), State = LyricsSet.Synced,
+            Lines = LyricsSet.ParseLrc("[00:10.00]First line\n[00:20.00]Next line") };
+        using var view = new WristView(engine, media) { Lyrics = lyrics };
+        var devices = new VrDeviceStatus[6];
+        for (int i = 0; i < devices.Length; i++)
+            devices[i] = new VrDeviceStatus("Device " + i, 80 - 14 * i, isHeadset: i == 0);
+        view.Devices = devices;
+        int checks = 0;
+        void Hit(int x, int y, string expected, bool click = false)
+        {
+            string id = view.At(new PointF(x, y));
+            if (id != expected) throw new Exception($"At {x},{y}: {id} instead of {expected}");
+            if (click) { view.Click(id); view.Render(); }
+            checks++;
+        }
+        view.Render();
+        Hit(208,360,"play"); Hit(65,360,"prev"); Hit(349,360,"next");
+        Hit(110,575,"mic"); Hit(305,575,"send"); Hit(208,410,"");
+        Hit(220,455,"words",true);
+        Hit(110,575,"mic"); Hit(305,575,"send"); Hit(208,360,"");
+        Hit(357,70,"back",true);
+        Hit(274,71,"batteries",true);
+        Hit(61,590,""); Hit(355,590,"battery-next",true);
+        Hit(355,590,""); Hit(61,590,"battery-prev",true);
+        Hit(357,70,"back",true);
+        Hit(357,70,"adjust",true);
+        Hit(208,160,"align"); Hit(100,445,"minus"); Hit(310,445,"plus");
+        Hit(208,585,"done"); Hit(357,70,"cancel",true);
+        Hit(220,455,"words",true);
+        media.Now = new NowPlaying { Title = "Other", Artist = "Test" };
+        view.Render();
+        Hit(220,455,""); Hit(357,70,"adjust"); Hit(208,360,"");
+        media.Now = null;
+        view.Render();
+        Hit(220,455,"batteries");
+        view.Devices = Array.Empty<VrDeviceStatus>();
+        view.Render();
+        Hit(220,455,"");
+        if (view.IsAnimating || view.Render()) throw new Exception("Idle frame");
+        media.Now = song;
+        view.Render();
+        var input = new WristPointer();
+        void Check(bool ok, string description)
+        {
+            if (!ok) throw new Exception(description);
+            checks++;
+        }
+        var ray = Pose.RotX(0, 0, -.01f, .32f);
+        string Aim(float pressure, uint hand = 2, bool valid = true, ulong buttons = 0)
+        {
+            var state = new WristControllerState { Trigger = pressure, Buttons = buttons };
+            return input.Update(view, hand, ray, 1, valid, state, out _);
+        }
+        Check(Aim(1) == "" && Aim(1) == "", "held on entry");
+        Check(Aim(0) == "" && view.CursorPoint.HasValue, "cursor");
+        Check(Aim(.83f) == "play" && Aim(.95f) == "", "single trigger edge");
+        Check(Aim(.5f) == "" && Aim(.81f) == "", "hysteresis");
+        Check(Aim(0) == "" && Aim(0, buttons: 1UL << 33) == "play", "digital click");
+        Check(Aim(0) == "" && Aim(1,1) == "", "swapping hands");
+        Check(Aim(0,1) == "" && Aim(1,1,false) == "" && Aim(1,1) == "", "tracking lost");
+        ray[3] = .2f;
+        Check(Aim(0) == "" && Aim(1) == "" && !view.CursorPoint.HasValue, "miss");
+        ray[3] = 0;
+        Check(Aim(1) == "", "held across boundary");
+        Check(Aim(0) == "" && Aim(.9f) == "play", "rearmed");
+        ray[11] = .062f;
+        Check(Aim(1) == "", "no repeated click at contact");
+        ray[11] = .13f;
+        Aim(0,valid:false);
+        ray[11] = .062f;
+        Check(Aim(0,valid:false) == "play" && Aim(0,valid:false) == "", "physical touch without trigger data");
+        Check(!WristPointer.Project(Pose.RotX(180,0,0,.4f),1,out _), "ray pointing away");
+        Check(!WristPointer.Project(Pose.RotX(0,0,0,-.4f),1,out _), "behind");
+        Check(!WristPointer.Project(Pose.RotX(0,0,0,2),1,out _), "out of reach");
+        Check(WristPointer.Project(Pose.RotX(0,.06f,0,.25f),1.5f,out var p) && p.X > 360, "scaled face");
+        var now = new DateTime(2026,12,15,21,38,0);
+        long tick = System.Diagnostics.Stopwatch.Frequency;
+        bool Frame(int ms, double pos, bool reduced = false) =>
+            view.RenderFrame(now, tick + ms * tick / 1000, reduced, pos);
+        view.CursorPoint = null;
+        view.PreviewScreen("words");
+        Frame(0,19.99);
+        Frame(25,20.015);
+        Check(view.IsAnimating, "line entry");
+        Check(Frame(95,20.085), "intermediate frame");
+        Frame(110,11);
+        Check(!view.IsAnimating, "seek snaps");
+        Frame(120,19.99,true);
+        Frame(140,20.01,true);
+        Check(!view.IsAnimating && !Frame(150,20.01,true), "reduced motion");
+        view.PreviewScreen("player");
+        view.Render();
+        Hit(205,102,"tools",true);
+        Hit(208,402,"gain");
+        ray = Pose.RotX(0,0,-.02f,.35f);
+        input.Reset();
+        Aim(0);
+        string hit = Aim(1);
+        Check(hit == "gain", "gain via ray");
+        view.Click(hit);
+        Check(view.Sliding && engine.Volume == .5f,"drag start");
+        ray[3] = .045f;
+        Aim(1);
+        Check(engine.Volume == 1, "slider clamps high");
+        Aim(0);
+        Check(!view.Sliding, "trigger release");
+        ray = Pose.RotX(0,-.045f,-.02f,.062f);
+        hit = Aim(0);
+        Check(hit == "gain", "touch gain");
+        view.Click(hit);
+        Check(engine.Volume == 0, "slider clamps low");
+        ray[3] = 0;
+        Aim(0);
+        Check(engine.Volume == .5f, "touch drag");
+        ray[11] = .15f;
+        Aim(0);
+        Check(!view.Sliding, "touch release");
+        Hit(300,510,"louder",true);
+        Check(engine.Volume == .55f,"fine up");
+        Hit(110,510,"quieter",true);
+        Check(engine.Volume == .50f,"fine down");
+        Hit(204,166,"alerts-tab",true);
+        Hit(270,446,"limit2",true);
+        Check(Settings.BatteryAlert == 20, "threshold");
+        Hit(325,264,"alerts-switch",true);
+        Settings.BatteryAlertsEnabled = true;
+        Settings.BatteryAlert = 10;
+        Settings.Load(engine);
+        Check(!Settings.BatteryAlertsEnabled && Settings.BatteryAlert == 20 && engine.Volume == .50f, "preferences");
+        Hit(203,552,"pulse",true);
+        Check(view.TestVibration, "pulse request");
+        Hit(337,156,"timer-tab",true);
+        Hit(107,519,"run",true);
+        Hit(308,514,"");
+        Hit(80,144,"volume-tab",true);
+        var before = view.TimerElapsed;
+        System.Threading.Thread.Sleep(35);
+        Hit(337,156,"timer-tab",true);
+        Hit(107,519,"run",true);
+        var paused = view.TimerElapsed;
+        Check(paused > before && paused == view.TimerElapsed, "background timing and pause");
+        Hit(308,514,"clear",true);
+        Check(view.TimerElapsed == TimeSpan.Zero, "timer reset");
+        Hit(350,70,"back",true);
+        var low = new BatteryAlerts();
+        var battery = new VrDeviceStatus("tracker",16) { Index = 6 };
+        var pack = new[] { battery, new VrDeviceStatus("other", -1) { Index = 7 } };
+        low.Observe(pack,15,tick);
+        Check(!low.Pulse(tick,0),"above threshold");
+        battery.Battery = 15;
+        low.Observe(pack,15,tick);
+        Check(low.Pulse(tick,0) && !low.Pulse(tick,tick) && low.Pulse(tick+tick/4,tick),"exactly two pulses");
+        battery.Battery = 14;
+        low.Observe(pack,15,tick*2);
+        Check(!low.Pulse(tick*2,0), "no repeated alert");
+        battery.Charging = true;
+        low.Observe(pack,15,tick*3);
+        Check(!low.Pulse(tick*3,0),"charging");
+        battery.Charging = false;
+        low.Observe(pack,15,tick*4);
+        Check(low.Pulse(tick*4,0),"rearmed");
+        low.Observe(pack,0,tick*5);
+        Check(!low.Pulse(tick*5,0),"disabled");
+        System.IO.File.Delete(System.IO.Path.Combine(Settings.Dir, "settings.txt"));
+        System.IO.Directory.Delete(Settings.Dir);
+        Console.WriteLine($"{checks} checks and idle frame passed.");
+        return 0;
+    }
+}

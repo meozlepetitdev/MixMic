@@ -2,6 +2,11 @@
 
 ## Included in MixMic
 
+### Roboto Flex (typography)
+
+MixMic Flex Text and MixMic Flex Display are static subsets of [Roboto Flex](https://github.com/google/fonts/tree/main/ofl/robotoflex).
+Copyright 2017 The Roboto Flex Project Authors. The fonts are licensed under the SIL Open Font License 1.1, included in [assets/fonts/OFL.txt](assets/fonts/OFL.txt) and embedded as `Material.OFL.txt` in the executable.
+
 ### FastEnhancer (noise suppression model)
 
 `model/fastenhancer_b_spec.onnx` is the FastEnhancer Base 48 kHz model, unmodified, from

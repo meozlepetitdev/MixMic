@@ -8,14 +8,15 @@ internal sealed class ExpressiveTheme
 {
 	public static readonly string[] Keys = { "orchid", "soda", "forest", "dusk", "custom" };
 
-	private static readonly ExpressiveTheme Orchid = new ExpressiveTheme(
-		0x17131C, 0x231E29, 0x302837, 0x443650, 0x51445C, 0xF6EDF8, 0xCEC2D3, 0xDCC1FF, 0xFFB6A1);
+	// The stored preset key remains compatible with installations using 1.4.
+	private static readonly ExpressiveTheme Cobalt = new ExpressiveTheme(
+		0x151622, 0x232637, 0x30344B, 0x3E4360, 0x606580, 0xE8E7F5, 0xC6C7DB, 0xC4C9FF, 0xBAEEE5);
 	private static readonly ExpressiveTheme Soda = new ExpressiveTheme(
-		0x141820, 0x1D2634, 0x26374A, 0x334D66, 0x41586B, 0xEEF4FF, 0xBBCBDF, 0xA6DBFF, 0xF7B6DC);
+		0x101D23, 0x1C2C34, 0x273D47, 0x3E5762, 0x526B73, 0xE2F3F9, 0xC9DDE4, 0xA2D8F4, 0xEDD1FF);
 	private static readonly ExpressiveTheme Forest = new ExpressiveTheme(
-		0x131A17, 0x1D2A22, 0x28382D, 0x384E3E, 0x415949, 0xEEF5EE, 0xB9CCBE, 0xBCEDB8, 0xF5D49E);
+		0x151D17, 0x232F27, 0x2F4034, 0x405544, 0x587160, 0xE9F6EB, 0xCBDCCD, 0xC0EDB3, 0xF9D7A7);
 	private static readonly ExpressiveTheme Dusk = new ExpressiveTheme(
-		0x1B1414, 0x2C2022, 0x3B292D, 0x533640, 0x624753, 0xFFF0EE, 0xDEC0C6, 0xFFC1A7, 0xE2B8FF);
+		0x211522, 0x332333, 0x463046, 0x604160, 0x785873, 0xF9EAF8, 0xE3C9DE, 0xFBC5EF, 0xFDCFB3);
 
 	private static Color customSeed;
 	private static ExpressiveTheme customPalette;
@@ -31,6 +32,21 @@ internal sealed class ExpressiveTheme
 	public Color OnAccent { get; }
 	public Color Alternate { get; }
 	public Color Warning { get; }
+	public Color SurfaceLow { get; }
+	public Color SurfaceHigh { get; }
+	public Color SurfaceHighest { get; }
+	public Color PrimaryContainer { get; }
+	public Color OnPrimaryContainer { get; }
+	public Color SecondaryContainer { get; }
+	public Color OnSecondaryContainer { get; }
+	public Color TertiaryContainer { get; }
+	public Color OnTertiaryContainer { get; }
+	public Color ErrorContainer { get; }
+	public Color OnErrorContainer { get; }
+	public Color InverseSurface { get; }
+	public Color InverseOnSurface { get; }
+	public Color Focus { get; }
+	public Color OutlineVariant { get; }
 
 	public static ExpressiveTheme Current => Get(Settings.Theme);
 
@@ -50,9 +66,25 @@ internal sealed class ExpressiveTheme
 		Text = text;
 		Muted = muted;
 		Accent = accent;
-		OnAccent = Rgb(0x21182B);
+		OnAccent = Readable(accent, Blend(background, accent, .14f), Color.Black);
 		Alternate = alternate;
 		Warning = Rgb(0xFFB5AE);
+		SurfaceLow = Blend(background, surface, .66f);
+		SurfaceHigh = Blend(surface, container, .78f);
+		SurfaceHighest = Blend(container, text, .07f);
+		Color colorShadow = Blend(background, accent, .12f);
+		PrimaryContainer = Blend(colorShadow, accent, .29f);
+		OnPrimaryContainer = Readable(PrimaryContainer, Blend(accent, Color.White, .42f), Color.White);
+		SecondaryContainer = Blend(SurfaceHighest, muted, .07f);
+		OnSecondaryContainer = Readable(SecondaryContainer, text, Color.White);
+		TertiaryContainer = Blend(background, alternate, .24f);
+		OnTertiaryContainer = Readable(TertiaryContainer, Blend(alternate, Color.White, .37f), Color.White);
+		ErrorContainer = Blend(background, Rgb(0xF36168), .26f);
+		OnErrorContainer = Readable(ErrorContainer, Rgb(0xFFDAD6), Color.White);
+		InverseSurface = text;
+		InverseOnSurface = Readable(InverseSurface, container, Color.Black);
+		Focus = Readable(SurfaceHighest, alternate, Color.White);
+		OutlineVariant = Blend(SurfaceHighest, outline, .43f);
 	}
 
 	public static ExpressiveTheme Get(string key)
@@ -77,7 +109,7 @@ internal sealed class ExpressiveTheme
 			}
 			return customPalette;
 		default:
-			return Orchid;
+			return Cobalt;
 		}
 	}
 
@@ -89,7 +121,7 @@ internal sealed class ExpressiveTheme
 			"forest" => L.T("Forêt", "Forest"),
 			"dusk" => L.T("Crépuscule", "Dusk"),
 			"custom" => L.T("Perso", "Custom"),
-			_ => L.T("Orchidée", "Orchid")
+			_ => "Cobalt"
 		};
 	}
 
@@ -97,10 +129,39 @@ internal sealed class ExpressiveTheme
 	{
 		string value = (hex ?? "").Trim().TrimStart('#');
 		return value.Length == 6 && int.TryParse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb)
-			? Rgb(rgb) : Orchid.Accent;
+			? Rgb(rgb) : Cobalt.Accent;
 	}
 
 	private static Color Rgb(int rgb) => Color.FromArgb(unchecked((int)0xFF000000) | rgb);
+
+	private static double Luminance(Color color)
+	{
+		double Linear(byte component)
+		{
+			double normalized = component / 255.0;
+			return normalized <= .04045 ? normalized / 12.92 : Math.Pow((normalized + .055) / 1.055, 2.4);
+		}
+		return .2126 * Linear(color.R) + .7152 * Linear(color.G) + .0722 * Linear(color.B);
+	}
+
+	private static Color Readable(Color surface, Color ink, Color fallback)
+	{
+		double baseLight = Luminance(surface);
+		bool Passes(Color color)
+		{
+			double light = Luminance(color);
+			return (Math.Max(baseLight, light) + .05) / (Math.Min(baseLight, light) + .05) >= 4.5;
+		}
+		if (Passes(ink)) return ink;
+		float lower = 0, upper = 1;
+		for (int i = 0; i < 9; i++)
+		{
+			float midpoint = (lower + upper) * .5f;
+			if (Passes(Blend(ink, fallback, midpoint))) upper = midpoint;
+			else lower = midpoint;
+		}
+		return Blend(ink, fallback, upper);
+	}
 
 	public static Color Blend(Color from, Color to, float amount)
 	{
@@ -109,25 +170,5 @@ internal sealed class ExpressiveTheme
 			(int)Math.Round(from.R + (to.R - from.R) * amount),
 			(int)Math.Round(from.G + (to.G - from.G) * amount),
 			(int)Math.Round(from.B + (to.B - from.B) * amount));
-	}
-}
-
-internal static class ExpressiveMotion
-{
-	public const int MoveMilliseconds = 260;
-	public const int PressMilliseconds = 210;
-
-	public static float Spring(float time)
-	{
-		if (time <= 0f) return 0f;
-		if (time >= 1f) return 1f;
-		double phase = time * 10.1;
-		return (float)(1 - Math.Exp(-time * 6.4) * (Math.Cos(phase) + 0.63 * Math.Sin(phase)));
-	}
-
-	public static float Ease(float time)
-	{
-		time = Math.Max(0f, Math.Min(1f, time));
-		return 1f - (1f - time) * (1f - time) * (1f - time);
 	}
 }

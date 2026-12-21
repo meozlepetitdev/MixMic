@@ -56,6 +56,9 @@ internal class GpuTexture : IDisposable
 	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
 	private delegate void DFlush(IntPtr self);
 
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate int DEnumAdapters(IntPtr self, uint index, out IntPtr adapter);
+
 	private IntPtr device;
 
 	private IntPtr context;
@@ -71,29 +74,80 @@ internal class GpuTexture : IDisposable
 	[DllImport("d3d11.dll")]
 	private static extern int D3D11CreateDevice(IntPtr adapter, int driver, IntPtr sw, int flags, IntPtr levels, int nLevels, int sdk, out IntPtr device, out int level, out IntPtr context);
 
+	[DllImport("dxgi.dll", ExactSpelling = true)]
+	private static extern int CreateDXGIFactory(ref Guid iid, out IntPtr factory);
+
 	private static T Method<T>(IntPtr obj, int slot) where T : class
 	{
 		return (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(obj), slot * IntPtr.Size), typeof(T));
 	}
 
-	public GpuTexture(int w, int h)
+	private static IntPtr OpenAdapter(int index)
 	{
-		Marshal.ThrowExceptionForHR(D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 40, IntPtr.Zero, 0, 7, out device, out var _, out context));
-		Desc d = default;
-		d.Width = w;
-		d.Height = h;
-		d.Mips = (d.Array = (d.Samples = 1));
-		d.Format = 87;
-		d.Bind = 40;
-		d.Misc = 2;
-		int num = Method<DCreateTex>(device, 5)(device, ref d, IntPtr.Zero, out texture);
-		if (num < 0)
+		if (index < 0) return IntPtr.Zero;
+		Guid factoryId = new Guid("7b7166ec-21c7-44ae-b21a-c9ae321ae369"); // IDXGIFactory
+		if (CreateDXGIFactory(ref factoryId, out IntPtr factory) < 0) return IntPtr.Zero;
+		try
+		{
+			int result = Method<DEnumAdapters>(factory, 7)(factory, (uint)index, out IntPtr adapter);
+			return result >= 0 ? adapter : IntPtr.Zero;
+		}
+		finally
+		{
+			Marshal.Release(factory);
+		}
+	}
+
+	public GpuTexture(int width, int height, int adapterIndex, GpuTexture other)
+	{
+		try
+		{
+			if (other != null)
+			{
+				device = other.device;
+				context = other.context;
+				Marshal.AddRef(device);
+				Marshal.AddRef(context);
+			}
+			else
+			{
+				IntPtr adapter = OpenAdapter(adapterIndex);
+				try
+				{
+					// With an enumerated adapter, D3D_DRIVER_TYPE_UNKNOWN is required.
+					int driver = adapter == IntPtr.Zero ? 1 : 0;
+					Marshal.ThrowExceptionForHR(D3D11CreateDevice(adapter, driver, IntPtr.Zero, 40, IntPtr.Zero,
+						0, 7, out device, out _, out context));
+				}
+				finally
+				{
+					if (adapter != IntPtr.Zero) Marshal.Release(adapter);
+				}
+			}
+
+			Desc desc = new Desc
+			{
+				Width = width,
+				Height = height,
+				Mips = 1,
+				Array = 1,
+				Format = 87, // DXGI_FORMAT_B8G8R8A8_UNORM, matching GDI+ on Windows
+				Samples = 1,
+				Quality = 0,
+				Usage = 0, // D3D11_USAGE_DEFAULT
+				Bind = 40, // SHADER_RESOURCE | RENDER_TARGET
+				Cpu = 0,
+				Misc = 2 // D3D11_RESOURCE_MISC_SHARED
+			};
+			Marshal.ThrowExceptionForHR(Method<DCreateTex>(device, 5)(device, ref desc, IntPtr.Zero, out texture));
+			update = Method<DUpdate>(context, 48);
+			flush = Method<DFlush>(context, 111);
+		}
+		catch
 		{
 			Dispose();
-			Marshal.ThrowExceptionForHR(num);
+			throw;
 		}
-		update = Method<DUpdate>(context, 48);
-		flush = Method<DFlush>(context, 111);
 	}
 
 	public void Upload(Bitmap b, Rectangle r)
@@ -114,8 +168,9 @@ internal class GpuTexture : IDisposable
 		{
 			b.UnlockBits(bitmapData);
 		}
-		flush(context);
 	}
+
+	public void Flush() => flush(context);
 
 	public void Dispose()
 	{

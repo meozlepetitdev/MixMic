@@ -4,26 +4,35 @@ MixMic mélange la musique d’une application et votre voix dans le micro utili
 
 ![Lecteur MixMic sur Windows](docs/screenshots/fr/ecran0.png)
 
+Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3 Expressive](https://m3.material.io/), avec une navigation basse, des commandes qui changent de forme et une typographie Roboto Flex. **Réglages › Apparence** permet de choisir une palette ou de réduire les animations.
+
 ## Le cadran VR
 
 ![Montre MixMic](docs/screenshots/fr/poignet.png)
 
-Le cadran vertical affiche l’heure locale, le morceau, l’artiste, la progression et les paroles. Il donne accès aux commandes du lecteur, au micro et à l’envoi de musique. Dans **Paroles › Lecteur au poignet**, choisissez **Gauche** ou **Droite**, puis tournez le poignet vers vous. Touchez les commandes avec l’autre contrôleur.
+Le cadran vertical affiche l’heure locale, le morceau, l’artiste, la progression et les paroles. Il donne accès aux commandes du lecteur, au micro et à l’envoi de musique. Dans **Paroles › Lecteur au poignet**, choisissez **Gauche** ou **Droite**, puis tournez le poignet vers vous. Menu SteamVR fermé, visez le cadran avec la manette opposée. Quand le point apparaît sur la commande, appuyez sur la gâchette puis relâchez-la avant le clic suivant. MixMic ne bloque pas la gâchette dans VRChat. Pour éviter une action simultanée en jeu ou si la gâchette est indisponible, touchez le bouton directement avec la manette.
 
+Sélectionnez la ligne de paroles synchronisées pour l’agrandir. Les mots se colorent progressivement si la source donne leurs horaires. La flèche en haut à droite ramène au lecteur.
+
+Touchez l’heure ou les quatre points à côté de la date pour ouvrir **Outils**.
+
+- [**Volume**](docs/screenshots/fr/poignet-volume.png) règle la musique envoyée au micro. Faites glisser le curseur ou utilisez les touches ±5 %. Le volume de Windows reste inchangé.
+- [**Alertes**](docs/screenshots/fr/poignet-alerts.png) fait vibrer deux fois la manette du poignet quand un casque, une manette ou un tracker signale un niveau faible hors charge. Le seuil par défaut de 15 % peut être remplacé par 10, 20 ou 25 %. Le bouton de test fonctionne même si les alertes sont désactivées.
+- [**Chrono**](docs/screenshots/fr/poignet-chrono.png) indique le temps écoulé depuis la connexion de MixMic à SteamVR. Le chronomètre indépendant continue de tourner quand vous changez d’onglet. Mettez-le en pause pour le remettre à zéro. Il repart de zéro à chaque lancement de MixMic.
 - **Batteries VR** affiche le niveau du casque, des manettes et des trackers quand SteamVR le fournit. La montre signale aussi la charge et la batterie faible.
-- **Recalage** s’ouvre avec l’icône en haut à droite du cadran. Choisissez un axe, réglez la position, les angles ou la taille, puis enregistrez pour ce poignet. Les mêmes réglages sont accessibles dans **Paramètres › Apparence › Placement au poignet**.
-- **Apparence** propose quatre palettes et une couleur personnalisée qui s’applique au bureau et à la montre. L’option **Réduire les animations** coupe les transitions.
+- **Recalage** s’ouvre depuis l’icône en haut à droite du cadran ou dans **Réglages › Placement de la montre**. Choisissez **Orienter vers moi** et gardez le poignet immobile le temps de l’alignement. Ajustez ensuite la position et la largeur si besoin, puis appliquez le réglage pour ce poignet. [Guide du placement SteamVR](docs/WRIST-PLACEMENT.md)
+- **Apparence** propose quatre palettes et une couleur personnalisée qui s’applique au bureau et à la montre. L’option **Réduire les animations** supprime les déplacements et les rebonds. MixMic suit aussi la préférence Windows. [Voir les réglages de mouvement](docs/MOTION.md)
 
 [Voir les batteries](docs/screenshots/fr/poignet-batteries.png) · [Voir le recalage](docs/screenshots/fr/poignet-recalage.png) · [Voir les couleurs](docs/screenshots/fr/apparence.png)
 
-Les paroles viennent de [LRCLIB](https://lrclib.net/docs). MixMic met en évidence la ligne active ou le mot chanté lorsque le fichier contient les temps de chaque mot. Sans minutage, l’onglet **Paroles** affiche le texte à faire défiler manuellement. La recherche est facultative et transmet à LRCLIB le titre, l’artiste, l’album et la durée du morceau.
+Les paroles défilent au rythme des lignes. Le surlignage progresse dans le mot chanté lorsque la piste contient un minutage par mot. Sans minutage, l’onglet **Paroles** affiche le texte à parcourir manuellement. La recherche est facultative et transmet à LRCLIB le titre, l’artiste, l’album et la durée du morceau. [Documentation LRCLIB](https://lrclib.net/docs)
 
 ## Installation
 
 1. Décompressez l’[archive Windows](https://github.com/meozlepetitdev/MixMic/releases) dans un dossier permanent et lancez `MixMic.exe`.
 2. Dans **Microphone › Entrée**, choisissez votre micro. Pour un Quest avec Steam Link, gardez **Micro Steam Link (Quest)**.
 3. Dans VRChat, choisissez **Steam Streaming Microphone**, ou **CABLE Output** si vous utilisez la sortie par câble virtuel.
-4. Dans **Musique › Source**, choisissez l’application à capturer. Revenez dans **Lecteur** pour activer l’envoi.
+4. Dans **Mixage › Source**, choisissez l’application à capturer. Revenez dans **Lecteur** pour activer l’envoi.
 5. Pour que VRChat préserve la musique envoyée, désactivez sa propre suppression du bruit.
 
 ## Anti-bruit du micro
@@ -34,7 +43,7 @@ MixMic comporte aussi un égaliseur pour la musique envoyée, un réglage d’at
 
 ## Mise à jour
 
-Dans **Paramètres › À propos**, **Installer** télécharge l’archive de la release, vérifie son SHA-256 et ferme MixMic pour remplacer ses fichiers. Les réglages sont conservés. Depuis une ancienne version dont la mise à jour intégrée échoue, décompressez une fois la nouvelle archive dans le dossier d’installation après avoir quitté MixMic.
+Dans **Réglages › À propos**, **Installer** télécharge l’archive de la release, vérifie son SHA-256 et ferme MixMic pour remplacer ses fichiers. Les réglages sont conservés. Depuis une ancienne version dont la mise à jour intégrée échoue, décompressez une fois la nouvelle archive dans le dossier d’installation après avoir quitté MixMic.
 
 ## Compiler
 

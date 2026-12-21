@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using Vector = (double X, double Y, double Z);
 
 namespace MixMic;
 
@@ -11,8 +12,9 @@ internal sealed class WristPlacement
 	public float Scale = 1f;
 	public static WristPlacement Default => new WristPlacement();
 	public WristPlacement Copy() => (WristPlacement)MemberwiseClone();
-	public bool Matches(WristPlacement p) => p != null && X == p.X && Y == p.Y && Z == p.Z &&
-		Pitch == p.Pitch && Yaw == p.Yaw && Roll == p.Roll && Scale == p.Scale;
+	public bool SameTransform(WristPlacement p) => p != null && X == p.X && Y == p.Y && Z == p.Z &&
+		Pitch == p.Pitch && Yaw == p.Yaw && Roll == p.Roll;
+	public bool Matches(WristPlacement p) => SameTransform(p) && Scale == p.Scale;
 }
 
 internal static class Pose
@@ -119,6 +121,112 @@ internal static class Pose
 		m[7] = Limit(p.Y, -0.2f, 0.2f, 0.025f);
 		m[11] = Limit(p.Z, -0.2f, 0.2f, 0.11f);
 		return m;
+	}
+
+	public static bool TryFaceHead(float[] controller, float[] hmd, WristPlacement current, out WristPlacement aligned)
+	{
+		aligned = current;
+		if (!IsRigid(controller) || !IsRigid(hmd) || current == null ||
+			!IsFinite(current.X) || !IsFinite(current.Y) || !IsFinite(current.Z) || !IsFinite(current.Scale))
+			return false;
+
+		Vector center = PanelCenter(controller, Placement(current));
+		// The panel's local +Z faces the viewer. Keep the saved translation and scale.
+		if (!TryUnit(Difference(Column(hmd, 3), center), out Vector normal, 0.03))
+			return false;
+		if (!TryUnit(Cross(Column(hmd, 1), normal), out Vector horizontal, 0.05))
+		{
+			// Looking along the headset's up axis makes it unsuitable as the vertical reference.
+			Vector hmdRight = Column(hmd, 0);
+			if (!TryUnit(Cross(Cross(normal, hmdRight), normal), out horizontal))
+				return false;
+		}
+		Vector vertical = Cross(normal, horizontal);
+
+		// Convert the basis into controller space using the transpose of its rotation.
+		Vector deviceRight = Column(controller, 0);
+		Vector deviceUp = Column(controller, 1);
+		Vector deviceBack = Column(controller, 2);
+		double m02 = Dot(deviceRight, normal);
+		double m12 = Dot(deviceUp, normal);
+		double m22 = Dot(deviceBack, normal);
+		double cosPitch = Math.Sqrt(m02 * m02 + m22 * m22);
+		double pitch = Math.Atan2(-m12, cosPitch);
+		double yaw;
+		double roll;
+		if (cosPitch > 0.0001)
+		{
+			// Inverse of Ry(yaw) * Rx(pitch) * Rz(roll), the order used by Placement.
+			yaw = Math.Atan2(m02, m22);
+			roll = Math.Atan2(Dot(deviceUp, horizontal), Dot(deviceUp, vertical));
+		}
+		else
+		{
+			// At a pitch of ±90° the yaw and roll are coupled. Use the equivalent zero-roll solution.
+			yaw = Math.Atan2(-Dot(deviceBack, horizontal), Dot(deviceRight, horizontal));
+			roll = 0;
+		}
+
+		const double degrees = 180.0 / Math.PI;
+		aligned = current.Copy();
+		aligned.Pitch = (float)(pitch * degrees);
+		aligned.Yaw = (float)(yaw * degrees);
+		aligned.Roll = (float)(roll * degrees);
+		return true;
+	}
+
+	public static float ViewingDirection(float[] controller, float[] hmd, float[] placement)
+	{
+		if (controller == null || hmd == null || placement == null ||
+			controller.Length < 12 || hmd.Length < 12 || placement.Length < 12)
+			return -1f;
+		// OpenVR's forward direction is local -Z.
+		Vector toPanel = Difference(PanelCenter(controller, placement), Column(hmd, 3));
+		if (!TryUnit(toPanel, out Vector direction) || !TryUnit(Column(hmd, 2), out Vector backwards))
+			return -1f;
+		return (float)Math.Max(-1.0, Math.Min(1.0, -Dot(direction, backwards)));
+	}
+
+	private static Vector PanelCenter(float[] controller, float[] placement)
+	{
+		Vector offset = Column(placement, 3);
+		return (
+			controller[0] * offset.X + controller[1] * offset.Y + controller[2] * offset.Z + controller[3],
+			controller[4] * offset.X + controller[5] * offset.Y + controller[6] * offset.Z + controller[7],
+			controller[8] * offset.X + controller[9] * offset.Y + controller[10] * offset.Z + controller[11]);
+	}
+
+	private static Vector Column(float[] m, int i) => (m[i], m[4 + i], m[8 + i]);
+
+	private static Vector Difference(Vector a, Vector b) => (a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+
+	private static double Dot(Vector a, Vector b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+
+	private static Vector Cross(Vector a, Vector b) =>
+		(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+
+	private static bool TryUnit(Vector value, out Vector unit, double minLength = 0.0001)
+	{
+		unit = default;
+		double length = Math.Sqrt(Dot(value, value));
+		if (!(length > minLength) || double.IsInfinity(length)) return false;
+		unit = (value.X / length, value.Y / length, value.Z / length);
+		return true;
+	}
+
+	private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+	private static bool IsRigid(float[] m)
+	{
+		if (m == null || m.Length < 12) return false;
+		for (int i = 0; i < 12; i++)
+			if (!IsFinite(m[i])) return false;
+		Vector x = Column(m, 0), y = Column(m, 1), z = Column(m, 2);
+		const double tolerance = 0.01;
+		return Math.Abs(Dot(x, x) - 1) < tolerance && Math.Abs(Dot(y, y) - 1) < tolerance &&
+			Math.Abs(Dot(z, z) - 1) < tolerance && Math.Abs(Dot(x, y)) < tolerance &&
+			Math.Abs(Dot(x, z)) < tolerance && Math.Abs(Dot(y, z)) < tolerance &&
+			Dot(Cross(x, y), z) > 1 - tolerance;
 	}
 
 	public static float[] ToPanel(float[] controller, float[] p, float[] placement)

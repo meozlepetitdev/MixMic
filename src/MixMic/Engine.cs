@@ -811,6 +811,9 @@ internal class Engine : IDisposable
 	public void Dispose()
 	{
 		stop.Set();
-		supervisor.Join(4000);
+		if (supervisor.IsAlive)
+		{
+			supervisor.Join(4000);
+		}
 	}
 }

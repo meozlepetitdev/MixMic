@@ -21,9 +21,11 @@ internal static class Settings
 
 	public static string Theme = "orchid";
 
-	public static string CustomColor = "#DCC1FF";
+	public static string CustomColor = "#C4C9FF";
 
 	public static bool ReduceMotion;
+	public static int BatteryAlert = 15;
+	public static bool BatteryAlertsEnabled = true;
 
 	public static WristPlacement WristLeft = WristPlacement.Default;
 
@@ -186,6 +188,10 @@ internal static class Settings
 		if (dictionary.TryGetValue("theme", out var theme) && Array.IndexOf(new string[] { "orchid", "soda", "forest", "dusk", "custom" }, theme) >= 0) Theme = theme;
 		if (dictionary.TryGetValue("customColor", out var color) && color.Length == 7 && color[0] == '#' && int.TryParse(color.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)) CustomColor = color;
 		ReduceMotion = B(dictionary, "reduceMotion", def: false);
+		BatteryAlertsEnabled = B(dictionary, "batteryAlertsEnabled", def: true);
+		BatteryAlert = dictionary.TryGetValue("batteryAlert", out var battery) &&
+			int.TryParse(battery, out int limit) && (limit == 10 || limit == 15 || limit == 20 || limit == 25)
+			? limit : 15;
 		WristLeft = Placement(dictionary, "wristLeft");
 		WristRight = Placement(dictionary, "wristRight");
 		if (dictionary.TryGetValue("mic", out var value))
@@ -237,6 +243,8 @@ internal static class Settings
 				"theme=" + Theme,
 				"customColor=" + CustomColor,
 				"reduceMotion=" + (ReduceMotion ? 1 : 0),
+				"batteryAlertsEnabled=" + (BatteryAlertsEnabled ? 1 : 0),
+				"batteryAlert=" + BatteryAlert,
 				"wristLeft=" + Placement(WristLeft),
 				"wristRight=" + Placement(WristRight),
 				"updates=" + (Updates ? 1 : 0),

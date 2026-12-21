@@ -13,6 +13,7 @@ namespace MixMic;
 
 internal sealed class VrDeviceStatus
 {
+	public uint Index;
 	public string Name;
 	public int Battery;
 	public bool Charging;
@@ -52,10 +53,17 @@ internal class Vr
 	private DFloatProperty floatProperty;
 	private DBoolProperty boolProperty;
 	private long lastBatteryTick;
+	private long sessionStart;
+	private VrDeviceStatus[] alertDevices;
+	private int alertThreshold, alertHand;
+	private bool dashboardSlide;
+	private readonly BatteryAlerts alerts = new BatteryAlerts();
 	public volatile VrDeviceStatus[] Devices = Array.Empty<VrDeviceStatus>();
 	private WristPlacement appliedPlacement;
 	private float[] wristTransform = Pose.WristFromController;
-	private float wristScale = 1f;
+	private float wristScale = float.NaN;
+	private long alignmentRequest;
+	private long alignmentSteadySince;
 	[UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
 	private delegate uint DInit(ref int err, int type, string info);
 
@@ -149,6 +157,9 @@ internal class Vr
 	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
 	private delegate uint DRole(int role);
 
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate void DOutputAdapter(ref int index);
+
 	private const string Key = "local.mixmic";
 
 	private const string OverlayVersion = "IVROverlay_019";
@@ -190,6 +201,7 @@ internal class Vr
 	private DTexture setTexture;
 
 	private GpuTexture gpu;
+	private int outputAdapter = -1;
 
 	private ulong main;
 
@@ -226,6 +238,11 @@ internal class Vr
 	private DRole role;
 
 	private readonly IntPtr poseBuf = Marshal.AllocHGlobal(5120);
+	private const uint HmdIndex = 0;
+	private const uint DeviceCount = 64;
+	private const int StandingOrigin = 1;
+	private const int DevicePoseBytes = 80;
+	private const int TrackingRunningOk = 200;
 
 	private readonly float[] headsetPose = new float[12];
 	private readonly float[] watchPose = new float[12];
@@ -234,18 +251,25 @@ internal class Vr
 	private byte[] watchScratch;
 
 	private ulong wrist;
+	private GpuTexture wristGpu;
+	private bool wristGpuFailed;
+	private bool wristFramePending;
+	private long lastWristRawUpload;
 
 	private uint wristDevice = uint.MaxValue;
 
 	private int wristHand;
 
 	private float wristAlpha;
+	private float submittedWristAlpha;
+
+	private MotionSpring wristVisibility = new MotionSpring(0);
+
+	public bool WristAnimating => Connected && wrist != 0 && wristVisibility.IsActive;
 
 	private bool wristShown;
 
 	private bool wristFacing;
-
-	private long lastWristTick;
 
 	private long lastTrackingTick;
 
@@ -253,11 +277,22 @@ internal class Vr
 
 	private bool facingCandidate;
 
-	private bool armed = true;
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	[return: MarshalAs(UnmanagedType.I1)]
+	private delegate bool DGetControllerState(uint device, out WristControllerState state, uint size);
+
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	[return: MarshalAs(UnmanagedType.I1)]
+	private delegate bool DDashboardVisible();
+
+	private DGetControllerState getControllerState;
+	private DDashboardVisible dashboardVisible;
+	private readonly WristPointer directPointer = new WristPointer();
 
 	private string laserHover = "";
 
-	private DateTime pressedAt;
+	private long lastContactTick;
+	private long lastHapticTick;
 
 	private WristView view;
 
@@ -319,8 +354,16 @@ internal class Vr
 	{
 		if (Connected && pointerDevice > 0 && pointerDevice < 64)
 		{
-			haptic((uint)pointerDevice, 0u, 700);
+			Feedback((uint)pointerDevice, 700, Stopwatch.GetTimestamp());
 		}
+	}
+
+	private void Feedback(uint device, ushort duration, long now)
+	{
+		if (device >= 64 || (lastHapticTick != 0 && now - lastHapticTick < Stopwatch.Frequency * .12))
+			return;
+		haptic(device, 0u, duration);
+		lastHapticTick = now;
 	}
 
 	public static string RuntimeDll()
@@ -449,6 +492,8 @@ internal class Vr
 				setRaw = Fn<DRaw>(intPtr, 60);
 				setTexture = Fn<DTexture>(intPtr, 58);
 				poll = Fn<DPoll>(intPtr2, 30);
+				getControllerState = Fn<DGetControllerState>(intPtr2, 34); // IVRSystem_019
+				dashboardVisible = Fn<DDashboardVisible>(intPtr, 66); // IVROverlay_019
 				haptic = Fn<DHaptic>(intPtr2, 36);
 				ackQuit = Fn<DAckQuit>(intPtr2, 45);
 				addManifest = Fn<DAddManifest>(intPtr3, 0);
@@ -464,6 +509,8 @@ internal class Vr
 				setScale = Fn<DScale>(intPtr, 49);
 				poses = Fn<DPoses>(intPtr2, 11);
 				role = Fn<DRole>(intPtr2, 18);
+				outputAdapter = -1;
+				Fn<DOutputAdapter>(intPtr2, 7)(ref outputAdapter);
 				deviceClass = Fn<DDeviceClass>(intPtr2, 20);
 				deviceConnected = Fn<DConnected>(intPtr2, 21);
 				controllerRole = Fn<DControllerRole>(intPtr2, 19);
@@ -480,6 +527,7 @@ internal class Vr
 				v.x = 1280f;
 				v.y = 720f;
 				Fn<DScale>(intPtr, 49)(main, ref v);
+				sessionStart = Stopwatch.GetTimestamp();
 				Connected = true;
 				Status = L.T("SteamVR connecté", "SteamVR connected");
 				using Bitmap b = Panel.Icon(128, bar: true);
@@ -509,7 +557,7 @@ internal class Vr
 		{
 			try
 			{
-				gpu = new GpuTexture(b.Width, b.Height);
+				gpu = new GpuTexture(b.Width, b.Height, outputAdapter, wristGpu);
 				r = new Rectangle(0, 0, b.Width, b.Height);
 			}
 			catch (Exception)
@@ -522,18 +570,23 @@ internal class Vr
 			Upload(main, b);
 			return;
 		}
-		gpu.Upload(b, r);
-		Tex t = default;
-		t.handle = gpu.Handle;
-		t.type = 0;
-		t.colorSpace = 1;
-		if (setTexture(main, ref t) != 0)
+		if (!SubmitTexture(main, gpu, b, r))
 		{
 			gpu.Dispose();
 			gpu = null;
 			gpuFailed = true;
 			Upload(main, b);
 		}
+	}
+
+	private bool SubmitTexture(ulong overlay, GpuTexture texture, Bitmap frame, Rectangle dirty)
+	{
+		texture.Upload(frame, dirty);
+		var native = new Tex { handle = texture.Handle, type = 0, colorSpace = 1 }; // DirectX, gamma
+		int result = setTexture(overlay, ref native);
+		// Submit the update and OpenVR's copy in order on the same D3D11 context.
+		texture.Flush();
+		return result == 0;
 	}
 
 	public void Trim()
@@ -646,14 +699,12 @@ internal class Vr
 			Connected = false;
 			Devices = Array.Empty<VrDeviceStatus>();
 			lastBatteryTick = 0;
+			alertDevices = null;
+			alerts.Reset();
 			appliedPlacement = null;
 			Status = L.T("SteamVR arrêté", "SteamVR not running");
-			if (wrist != 0)
-			{
-				destroy(wrist);
-				wrist = 0uL;
-			}
-			watchScratch = rawScratch = null;
+			ReleaseWrist();
+			rawScratch = null;
 			destroy(main);
 			shutdown();
 			if (gpu != null)
@@ -661,17 +712,19 @@ internal class Vr
 				gpu.Dispose();
 				gpu = null;
 			}
+			gpuFailed = false;
 		}
 	}
 
 	private float[] PoseOf(uint device, float[] array)
 	{
-		if (device >= 64)
+		if (device >= DeviceCount)
 		{
 			return null;
 		}
-		int num = (int)(device * 80);
-		if (Marshal.ReadByte(poseBuf, num + 76) == 0)
+		int num = (int)device * DevicePoseBytes;
+		// TrackedDevicePose_t ends with bPoseIsValid and bDeviceIsConnected.
+		if (Marshal.ReadByte(poseBuf, num + 76) == 0 || Marshal.ReadByte(poseBuf, num + 77) == 0)
 		{
 			return null;
 		}
@@ -679,21 +732,102 @@ internal class Vr
 		return array;
 	}
 
-	private void HideWrist()
+	private unsafe bool IsSteady(uint device)
 	{
-		if (wristShown)
-		{
-			hide(wrist);
-			wristShown = false;
-		}
-		wristAlpha = 0f;
+		// TrackedDevicePose_t contains linear and angular velocity immediately after its matrix.
+		IntPtr pose = IntPtr.Add(poseBuf, (int)device * DevicePoseBytes);
+		if (Marshal.ReadInt32(pose, 72) != TrackingRunningOk) return false;
+		float* velocity = (float*)IntPtr.Add(pose, 48);
+		float linear = velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2];
+		float angular = velocity[3] * velocity[3] + velocity[4] * velocity[4] + velocity[5] * velocity[5];
+		return linear < .22f * .22f && angular < .85f * .85f;
 	}
 
-	private void UpdateWristVisibility(bool tracked, bool facing)
+	private void ReleaseWrist()
 	{
+		if (wrist != 0)
+		{
+			destroy(wrist);
+			wrist = 0;
+		}
+		wristGpu?.Dispose();
+		wristGpu = null;
+		wristGpuFailed = wristFramePending = false;
+		watchScratch = null;
+		view = null;
+		wristDevice = uint.MaxValue;
+		wristHand = 0;
+		appliedPlacement = null;
+		wristScale = float.NaN;
+		alignmentRequest = alignmentSteadySince = 0;
+		wristShown = wristFacing = facingCandidate = false;
+		wristAlpha = submittedWristAlpha = 0f;
+		lastTrackingTick = facingChangeTick = lastContactTick = lastWristRawUpload = 0;
+		laserHover = "";
+		directPointer.Reset();
+		wristVisibility.Snap(0);
+	}
+
+	private void SubmitWristAlpha(float value)
+	{
+		if (value == submittedWristAlpha) return;
+		if (value > 0f && value < 1f && Math.Abs(value - submittedWristAlpha) < 1f / 255f) return;
+		if (alpha(wrist, value) == 0) submittedWristAlpha = value;
+	}
+
+	private void HideWrist()
+	{
+		SubmitWristAlpha(0f);
+		if (wristShown && hide(wrist) == 0) wristShown = false;
+		laserHover = "";
+		wristAlpha = 0f;
+		wristVisibility.Snap(0);
+	}
+
+	private bool SubmitWristFrame(WristView frame, long now)
+	{
+		if (!wristGpuFailed)
+		{
+			Bitmap bitmap = frame.Image;
+			try
+			{
+				wristGpu ??= new GpuTexture(bitmap.Width, bitmap.Height, outputAdapter, gpu);
+				if (SubmitTexture(wrist, wristGpu, bitmap, new Rectangle(0, 0, bitmap.Width, bitmap.Height)))
+					return true;
+			}
+			catch (Exception ex) when (ex is ExternalException || ex is ArgumentException ||
+				ex is DllNotFoundException || ex is EntryPointNotFoundException)
+			{
+				// Raw upload remains available for adapters without D3D11 overlay sharing.
+			}
+			wristGpu?.Dispose();
+			wristGpu = null;
+			wristGpuFailed = true;
+		}
+
+		// Raw submission replaces the compositor image. Keep publishing useful
+		// updates, but skip most in-between animation frames in compatibility mode.
+		double interval = frame.IsAnimating ? .3 : .12;
+		if (lastWristRawUpload != 0 && now - lastWristRawUpload < Stopwatch.Frequency * interval)
+			return false;
+		lastWristRawUpload = now;
+		return Upload(wrist, frame.Image);
+	}
+
+	private void WristClick(WristView view, string id, uint device)
+	{
+		if (string.IsNullOrEmpty(id)) return;
 		long now = Stopwatch.GetTimestamp();
-		double dt = lastWristTick == 0 ? 0.045 : Math.Min(0.1, (now - lastWristTick) / (double)Stopwatch.Frequency);
-		lastWristTick = now;
+		// The compositor laser and the physical tip can report the same contact.
+		if (lastContactTick != 0 && now - lastContactTick < Stopwatch.Frequency * .15) return;
+		lastContactTick = now;
+		view.Click(id);
+		view.Pressed = id;
+		if (id != "pulse") Feedback(device, 2500, now);
+	}
+
+	private void UpdateWristVisibility(bool tracked, bool facing, long now)
+	{
 		if (tracked) lastTrackingTick = now;
 		bool recent = lastTrackingTick != 0 && (now - lastTrackingTick) / (double)Stopwatch.Frequency < 0.35;
 		// Brief tracking gaps should not hide and re-create the overlay.
@@ -705,8 +839,14 @@ internal class Vr
 		}
 		if (desired != wristFacing && (now - facingChangeTick) / (double)Stopwatch.Frequency >= (desired ? 0.12 : 0.22))
 			wristFacing = desired;
-		float step = Settings.ReduceMotion ? 1f : (float)(dt / 0.18);
-		wristAlpha = wristFacing ? Math.Min(1f, wristAlpha + step) : Math.Max(0f, wristAlpha - step);
+		float target = wristFacing ? 1f : 0f;
+		wristVisibility.Advance(now);
+		if (wristVisibility.Target != target)
+			wristVisibility.Retarget(target,
+				MotionPreferences.Reduced || target == 0 ? MotionTokens.WearEffectsFast : MotionTokens.WearEffectsDefault, now);
+		// Visibility is an optical property and must remain within the compositor range.
+		wristAlpha = Math.Max(0f, Math.Min(1f, wristVisibility.Value));
+		if (target == 0 && !wristVisibility.IsActive) wristAlpha = 0f;
 	}
 
 	private void UpdateDevices()
@@ -745,37 +885,99 @@ internal class Vr
 				bool isCharging = boolProperty(i, 1011, ref error);
 				charging = error == 0 && isCharging;
 			}
-			result.Add(new VrDeviceStatus(name, battery, charging, type == 1));
+			result.Add(new VrDeviceStatus(name, battery, charging, type == 1) { Index = i });
 		}
 		VrDeviceStatus[] old = Devices;
 		bool same = old.Length == result.Count;
 		for (int i = 0; same && i < old.Length; i++)
-			same = old[i].Name == result[i].Name && old[i].Battery == result[i].Battery &&
+			same = old[i].Index == result[i].Index && old[i].Name == result[i].Name && old[i].Battery == result[i].Battery &&
 				old[i].Charging == result[i].Charging && old[i].IsHeadset == result[i].IsHeadset;
 		if (!same) Devices = result.ToArray();
 	}
 
+	private bool ApplyWristPlacement(int hand, uint device, WristPlacement placement)
+	{
+		bool newAnchor = device != wristDevice || hand != wristHand;
+		if (newAnchor || appliedPlacement == null || !appliedPlacement.SameTransform(placement))
+		{
+			float[] transform = Pose.Placement(placement);
+			// SteamVR updates the pose as the controller moves. Submit only local placement changes.
+			if (relative(wrist, device, transform) != 0) return false;
+			appliedPlacement = placement.Copy();
+			wristTransform = transform;
+			wristDevice = device;
+			wristHand = hand;
+			if (newAnchor)
+			{
+				HideWrist();
+				wristFacing = facingCandidate = false;
+				lastTrackingTick = facingChangeTick = 0;
+				directPointer.Reset();
+			}
+		}
+		float scale = Pose.EffectiveScale(placement);
+		if (scale != wristScale && setWidth(wrist, WristView.WidthMeters * scale) == 0) wristScale = scale;
+		return true;
+	}
+
+	private bool TryAlignWrist(WristView wristView, int hand, uint device, float[] controller, float[] headset,
+		WristPlacement placement, long now)
+	{
+		if (wristView.CalibrationHand != hand || wristView.Alignment != WristAlignment.Waiting) return false;
+		long request = wristView.AlignmentRequestedAt;
+		if (request != alignmentRequest)
+		{
+			alignmentRequest = request;
+			alignmentSteadySince = 0;
+		}
+		long elapsed = now - request;
+		if (elapsed >= Stopwatch.Frequency * 8)
+		{
+			wristView.CompleteHeadAlignment(null);
+			return false;
+		}
+		if (elapsed < Stopwatch.Frequency * .55 || controller == null || headset == null ||
+			!IsSteady(HmdIndex) || !IsSteady(device))
+		{
+			alignmentSteadySince = 0;
+			return false;
+		}
+		if (alignmentSteadySince == 0) alignmentSteadySince = now;
+		if (now - alignmentSteadySince < Stopwatch.Frequency * .12) return false;
+		float[] current = Pose.Placement(placement);
+		Pose.Facing(controller, headset, current, out float distance);
+		if (distance > 1.15f || Pose.ViewingDirection(controller, headset, current) <= .18f ||
+			!Pose.TryFaceHead(controller, headset, placement, out WristPlacement aligned) ||
+			!ApplyWristPlacement(hand, device, aligned))
+			return false;
+		wristView.CompleteHeadAlignment(aligned);
+		laserHover = "";
+		directPointer.Reset();
+		return true;
+	}
+
 	public void UpdateWrist(int hand, WristView v)
 	{
+		long now = Stopwatch.GetTimestamp();
 		if (!Connected)
 		{
+			v.EndSlide();
+			if (v.Alignment == WristAlignment.Waiting) v.CompleteHeadAlignment(null);
 			return;
 		}
+		v.SessionStart = sessionStart;
 		UpdateDevices();
 		v.Devices = Devices;
 		if (hand == 0)
 		{
+			v.EndSlide();
+			if (alertDevices != null) { alertDevices = null; alerts.Reset(); }
+			v.TestVibration = false;
 			if (wrist != 0)
 			{
-				destroy(wrist);
-				wrist = 0uL;
-				wristShown = false;
-				wristAlpha = 0f;
-				wristDevice = uint.MaxValue;
-				watchScratch = null;
-				view = null;
-				wristFacing = facingCandidate = false;
-				lastWristTick = lastTrackingTick = facingChangeTick = 0;
+				ReleaseWrist();
+				v.Pressed = "";
+				v.Hover = "";
 			}
 			return;
 		}
@@ -784,18 +986,13 @@ internal class Vr
 			ulong h = 0uL;
 			if (createOverlay("local.mixmic.wrist", L.T("MixMic au poignet", "MixMic wrist"), ref h) != 0)
 			{
+				if (v.Alignment == WristAlignment.Waiting &&
+					now - v.AlignmentRequestedAt >= Stopwatch.Frequency * 8) v.CompleteHeadAlignment(null);
 				return;
 			}
 			wrist = h;
-			appliedPlacement = null;
-			wristDevice = uint.MaxValue;
-			wristShown = false;
-			wristAlpha = 0f;
-			view = null;
-			wristFacing = facingCandidate = false;
-			lastWristTick = lastTrackingTick = facingChangeTick = 0;
-			alpha(wrist, 0f);
-			setWidth(wrist, WristView.WidthMeters);
+			submittedWristAlpha = -1f;
+			SubmitWristAlpha(0f);
 			setInput(wrist, 1);
 			Vec2 v2 = default;
 			v2.x = WristView.W;
@@ -803,63 +1000,58 @@ internal class Vr
 			setScale(wrist, ref v2);
 		}
 		WristPlacement placement = v.CalibrationPlacement ?? (hand == 1 ? Settings.WristLeft : Settings.WristRight) ?? WristPlacement.Default;
-		if (appliedPlacement == null || !appliedPlacement.Matches(placement) || wristHand != hand)
+		uint device = role(hand);
+		uint otherDevice = role(hand == 1 ? 2 : 1);
+		if (device < DeviceCount)
 		{
-			appliedPlacement = placement.Copy();
-			wristTransform = Pose.Placement(appliedPlacement);
-			wristScale = Pose.EffectiveScale(appliedPlacement);
-			setWidth(wrist, WristView.WidthMeters * wristScale);
-			wristDevice = uint.MaxValue;
-		}
-		uint num = role((hand == 1) ? 1 : 2);
-		uint num2 = role((hand != 1) ? 1 : 2);
-		if (num < 64 && (num != wristDevice || hand != wristHand))
-		{
-			if (relative(wrist, num, wristTransform) == 0)
+			int limit = Settings.BatteryAlertsEnabled ? Settings.BatteryAlert : 0;
+			if (alertDevices != Devices || limit != alertThreshold || alertHand != hand)
 			{
-				wristDevice = num;
-				wristHand = hand;
+				alertDevices = Devices;
+				alertThreshold = limit;
+				alertHand = hand;
+				alerts.Observe(Devices, limit, now);
 			}
+			if (v.TestVibration) { v.TestVibration = false; alerts.Queue(now); }
+			if (alerts.Pulse(now, lastHapticTick)) Feedback(device, 3800, now);
 		}
-		poses(1, 0f, poseBuf, 64u);
-		float[] array = PoseOf(0u, headsetPose);
-		float[] array2 = PoseOf(num, watchPose);
-		bool tracked = array != null && array2 != null && wristDevice == num;
-		bool flag = false;
+		// Use a single pose snapshot so the headset and both controllers share the same origin.
+		poses(StandingOrigin, 0f, poseBuf, DeviceCount);
+		float[] head = PoseOf(HmdIndex, headsetPose);
+		float[] controller = PoseOf(device, watchPose);
+		if (!TryAlignWrist(v, hand, device, controller, head, placement, now) && controller != null)
+			ApplyWristPlacement(hand, device, placement);
+		bool tracked = head != null && controller != null && wristDevice == device && wristHand == hand &&
+			!float.IsNaN(wristScale);
+		bool facing = false;
 		if (tracked)
 		{
-			float num3 = Pose.Facing(array2, array, wristTransform, out float distance);
+			float front = Pose.Facing(controller, head, wristTransform, out float distance);
+			float gaze = Pose.ViewingDirection(controller, head, wristTransform);
 			// Different enter and exit thresholds avoid flicker near the edge.
-			flag = num3 > (wristFacing ? 0.43f : 0.58f) && distance < (wristFacing ? 0.95f : 0.88f);
-			if (v.Adjusting && distance < 1f) flag = true;
+			facing = front > (wristFacing ? .33f : .48f) && gaze > (wristFacing ? 0f : .18f) &&
+				distance < (wristFacing ? 1.05f : .92f);
+			if (v.Adjusting) facing = distance < 1.15f && gaze > -.2f;
 		}
-		UpdateWristVisibility(tracked, flag);
-		string text = "";
-		float[] array3 = tracked && wristFacing && flag ? PoseOf(num2, pointerPose) : null;
-		if (tracked && wristFacing && flag && array3 != null)
+		UpdateWristVisibility(tracked, facing, now);
+		bool wristInteractive = tracked && wristShown && wristFacing && facing;
+		bool dashboard = wristInteractive && dashboardVisible();
+		if (dashboardSlide && !dashboard) { v.EndSlide(); dashboardSlide = false; }
+		if (!dashboard) laserHover = "";
+		string hover = "";
+		v.CursorPoint = null;
+		float[] pointer = wristInteractive && !dashboard && otherDevice != device ? PoseOf(otherDevice, pointerPose) : null;
+		if (pointer == null)
 		{
-			float[] array4 = Pose.ToPanel(array2, Pose.Tip(array3), wristTransform);
-			float num4 = array4[2];
-			string text2 = v.At(Pose.Pixel(array4, wristScale));
-			if (num4 < 0.05f && num4 > -0.04f)
-			{
-				text = text2;
-			}
-			if (num4 > 0.02f)
-			{
-				armed = true;
-			}
-			if (armed && num4 <= 0.006f && num4 > -0.04f && text2 != "")
-			{
-				armed = false;
-				v.Click(text2);
-				v.Pressed = text2;
-				pressedAt = DateTime.UtcNow;
-				if (num2 < 64)
-				{
-					haptic(num2, 0u, 2500);
-				}
-			}
+			directPointer.Reset();
+			if (!dashboardSlide) v.EndSlide();
+		}
+		else
+		{
+			float[] local = Pose.Mul(Pose.Inverse(Pose.Mul(controller, wristTransform)), pointer);
+			bool valid = getControllerState(otherDevice, out WristControllerState state, 64);
+			string hit = directPointer.Update(v, otherDevice, local, wristScale, valid, state, out hover);
+			if (hit != "") WristClick(v, hit, otherDevice);
 		}
 		while (pollOverlay(wrist, ev, 64u))
 		{
@@ -868,45 +1060,50 @@ internal class Vr
 			switch (num5)
 			{
 			case 300:
-				laserHover = v.At(p);
+				if (dashboard)
+				{
+					laserHover = v.At(p);
+					if (dashboardSlide) v.Slide(p.X);
+				}
 				break;
 			case 301:
 			{
 				string text3 = v.At(p);
-				if (text3 != "")
+				if (text3 != "" && dashboard)
 				{
-					v.Click(text3);
-					v.Pressed = text3;
-					pressedAt = DateTime.UtcNow;
+					if (text3 == "gain") v.CursorPoint = Point.Truncate(p);
+					WristClick(v, text3, (uint)Marshal.ReadInt32(ev, 4));
+					dashboardSlide = v.Sliding;
 				}
 				break;
 			}
+			case 302:
 			case 304:
+				if (dashboardSlide) { v.EndSlide(); dashboardSlide = false; }
 				laserHover = "";
 				break;
 			}
 		}
-		if (v.Pressed != "" && (DateTime.UtcNow - pressedAt).TotalMilliseconds > 200.0)
+		if (v.Pressed != "" && Stopwatch.GetTimestamp() - lastContactTick > Stopwatch.Frequency * .12)
 		{
 			v.Pressed = "";
 		}
-		v.Hover = ((text != "") ? text : laserHover);
+		v.Hover = dashboard ? laserHover : hover;
 		if (wristAlpha <= 0f)
 		{
-			HideWrist();
+			if (!wristFacing) HideWrist();
 			return;
 		}
-		if (v.Render() || view != v)
+		wristFramePending |= v.Render() || view != v;
+		if (wristFramePending && SubmitWristFrame(v, Stopwatch.GetTimestamp()))
 		{
-			if (!Upload(wrist, v.Image))
-			{
-				view = null;
-				return;
-			}
 			view = v;
+			wristFramePending = false;
 		}
-		alpha(wrist, wristAlpha);
-		if (!wristShown)
+		// Present only after a frame succeeds, and retain the last frame on failure.
+		if (view == null) return;
+		SubmitWristAlpha(wristAlpha);
+		if (!wristShown && submittedWristAlpha > 0f)
 		{
 			wristShown = show(wrist) == 0;
 		}

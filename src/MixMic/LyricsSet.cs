@@ -62,6 +62,19 @@ internal class LyricsSet
 		return result;
 	}
 
+	public float WordProgress(int lineIndex, int wordIndex, double time)
+	{
+		if (lineIndex < 0 || lineIndex >= Lines.Length) return 0;
+		LyricWord[] words = Lines[lineIndex].Words;
+		if (wordIndex < 0 || wordIndex >= words.Length || double.IsNaN(time)) return 0;
+		double start = words[wordIndex].Time;
+		// Enhanced LRC supplies starts. The last word has no guaranteed end timestamp.
+		double end = wordIndex + 1 < words.Length ? words[wordIndex + 1].Time :
+			lineIndex + 1 < Lines.Length ? Lines[lineIndex + 1].Time : start + .75;
+		double duration = Math.Max(.05, Math.Min(1.6, end - start));
+		return (float)Math.Max(0, Math.Min(1, (time - start) / duration));
+	}
+
 	private static double Timestamp(Match match)
 	{
 		string fraction = match.Groups[3].Value;
@@ -70,7 +83,7 @@ internal class LyricsSet
 			+ (fraction.Length == 0 ? 0 : int.Parse(fraction, CultureInfo.InvariantCulture) / Math.Pow(10, fraction.Length));
 	}
 
-	private static LyricWord[] ParseWords(string text, double shift)
+	private static LyricWord[] ParseWords(string text, double shift, int trimmedLeading)
 	{
 		MatchCollection marks = Word.Matches(text);
 		if (marks.Count < 2 || marks.Count > 128 || marks[0].Index != 0)
@@ -79,6 +92,7 @@ internal class LyricsSet
 		}
 		List<LyricWord> words = new List<LyricWord>();
 		double previous = -1;
+		int offset = 0;
 		for (int i = 0; i < marks.Count; i++)
 		{
 			Match mark = marks[i];
@@ -90,11 +104,17 @@ internal class LyricsSet
 			previous = time;
 			int start = mark.Index + mark.Length;
 			int end = i + 1 < marks.Count ? marks[i + 1].Index : text.Length;
-			string part = text.Substring(start, end - start);
-			if (!string.IsNullOrWhiteSpace(part))
+			int first = start, last = end;
+			while (first < last && char.IsWhiteSpace(text[first])) first++;
+			while (last > first && char.IsWhiteSpace(text[last - 1])) last--;
+			if (last > first)
 			{
-				words.Add(new LyricWord { Time = time, Text = part });
+				words.Add(new LyricWord
+				{
+					Time = time, Start = offset + first - start - trimmedLeading, Length = last - first
+				});
 			}
+			offset += end - start;
 		}
 		return words.Count >= 2 ? words.ToArray() : new LyricWord[0];
 	}
@@ -188,7 +208,10 @@ internal class LyricsSet
 				continue;
 			}
 			string raw = text.Substring(j).Trim();
-			string text2 = Word.Replace(raw, "").Trim();
+			string bare = Word.Replace(raw, "");
+			string text2 = bare.Trim();
+			int trimmedLeading = 0;
+			while (trimmedLeading < bare.Length && char.IsWhiteSpace(bare[trimmedLeading])) trimmedLeading++;
 			foreach (double item2 in list2)
 			{
 				if (list.Count >= 4096)
@@ -201,7 +224,7 @@ internal class LyricsSet
 				lyricLine.Text = text2;
 				if (wordBudget > 0)
 				{
-					lyricLine.Words = ParseWords(raw, num2 - list2[0] - num);
+					lyricLine.Words = ParseWords(raw, num2 - list2[0] - num, trimmedLeading);
 					wordBudget -= lyricLine.Words.Length;
 				}
 				list.Add(lyricLine);
