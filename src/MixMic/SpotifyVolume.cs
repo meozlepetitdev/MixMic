@@ -12,23 +12,39 @@ internal sealed class SpotifyVolume
 	private readonly List<ISimpleAudioVolume> sessions = new();
 	private Guid context = Guid.NewGuid();
 	private bool active;
-	private int pending = -1;
-	private volatile int measured = -1;
+	private float pending = -1;
+	private volatile float measured = -1;
 	public volatile bool Muted;
+
+	public float Gain
+	{
+		get
+		{
+			float requested = Volatile.Read(ref pending);
+			return requested >= 0 ? requested : measured;
+		}
+	}
 
 	public int Percent
 	{
 		get
 		{
-			int requested = Volatile.Read(ref pending);
-			return requested >= 0 ? requested : measured;
+			float gain = Gain;
+			return gain < 0 ? -1 : MusicLevel.Percent(gain);
 		}
 	}
 
-	public void Request(float level)
+	public void Request(float position)
+	{
+		if (float.IsNaN(position)) return;
+		RequestGain(MusicLevel.Gain(MusicLevel.Snap(position)));
+	}
+
+	// Cancellation restores the exact session gain, even between slider steps.
+	public void RequestGain(float level)
 	{
 		if (measured < 0 || float.IsNaN(level)) return;
-		Interlocked.Exchange(ref pending, (int)Math.Round(Math.Min(1f, Math.Max(0f, level)) * 100));
+		Interlocked.Exchange(ref pending, Math.Min(1f, Math.Max(0f, level)));
 	}
 
 	public void BeginScan()
@@ -52,9 +68,9 @@ internal sealed class SpotifyVolume
 
 	public void Sync(bool poll)
 	{
-		int requested = Volatile.Read(ref pending);
+		float requested = Volatile.Read(ref pending);
 		if (requested < 0 && !poll) return;
-		int current = -1;
+		float current = -1;
 		bool muted = false;
 		for (int i = sessions.Count - 1; i >= 0; i--)
 		{
@@ -66,10 +82,10 @@ internal sealed class SpotifyVolume
 					control.GetState(out int state);
 					if (state == 2) { sessions.RemoveAt(i); continue; }
 				}
-				if (requested >= 0) session.SetMasterVolume(requested / 100f, ref context);
+				if (requested >= 0) session.SetMasterVolume(requested, ref context);
 				session.GetMasterVolume(out float level);
 				session.GetMute(out int mute);
-				current = (int)Math.Round(level * 100);
+				current = level;
 				muted = mute != 0;
 			}
 			catch (Exception ex) when (ex is COMException || ex is UnauthorizedAccessException)

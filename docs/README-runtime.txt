@@ -17,6 +17,9 @@ Select the clock or four dots to open Volume, Alerts, and Timer.
 Volume lets you select Mic send or Spotify. Drag or tap the 5% buttons.
 Play a song in Spotify on this PC to adjust its Windows mixer volume
 from the Player screen or watch. No account linking is needed.
+Spotify and Mic send use a logarithmic scale. Each 5-point step above zero
+changes the gain by 2 dB. Zero is silent. Updates keep existing sound levels
+even if the displayed percentages change.
 Alerts use two pulses at 15% by default.
 Timer shows the SteamVR connection duration and a separate stopwatch.
 Select the battery ring to see the levels supported by your SteamVR devices.

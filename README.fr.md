@@ -36,6 +36,8 @@ Sélectionnez la ligne de paroles synchronisées pour l’agrandir. Les mots se 
 
 Sur le PC, ouvrez **Lecteur › Mixage**. Lancez un morceau dans l’application Spotify pour faire apparaître le curseur **Spotify · Windows**. Il fonctionne même lorsque l’envoi au micro est coupé. Aucun compte Spotify à relier dans MixMic. Le volume général, les autres applications, le lecteur web et les appareils Spotify Connect distants ne sont pas pilotés par ce curseur.
 
+Depuis la 1.9.3, **Spotify** et **Envoi micro** utilisent une échelle logarithmique sur le PC et la montre. De 1 à 100 %, cinq points correspondent à 2 dB. À 0 %, le son est coupé. Les niveaux existants sont conservés à la mise à jour. Le pourcentage affiché peut donc changer et différer de celui du mélangeur Windows.
+
 Touchez l’heure ou les quatre points à côté de la date pour ouvrir **Outils**.
 
 - [**Volume**](docs/screenshots/fr/poignet-volume.png) propose **Envoi micro** et **Spotify**. Faites glisser le curseur ou utilisez les touches ±5 %. Le premier règle la musique transmise au micro. Le second contrôle Spotify dans le mélangeur Windows et respecte le mode muet.

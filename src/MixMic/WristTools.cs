@@ -28,9 +28,9 @@ internal sealed partial class WristView
 	public bool TestVibration;
 	private bool sliding;
 	public bool Sliding => sliding;
-	private int startVolume;
+	private float startVolume;
 	private bool spotifySelected;
-	private int Percent => spotifySelected ? engine.Spotify.Percent : (int)Math.Round(engine.Volume * 100);
+	private int Percent => spotifySelected ? engine.Spotify.Percent : MusicLevel.Percent(engine.Volume);
 
 	private (int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag, bool Spotify, bool Muted) ToolFrame(long tick, bool reduced)
 	{
@@ -84,16 +84,16 @@ internal sealed partial class WristView
 	public void Slide(float x)
 	{
 		if (!sliding || screen != Screen.Volume || float.IsNaN(x)) return;
-		float level = (float)Math.Round(Math.Min(1, Math.Max(0, (x - 46) / 324)), 2);
+		float level = MusicLevel.Snap((x - 46) / 324);
 		if (spotifySelected) engine.Spotify.Request(level);
-		else engine.Volume = level;
+		else engine.Volume = MusicLevel.Gain(level);
 	}
 
 	public void EndSlide()
 	{
 		if (!sliding) return;
 		sliding = false;
-		if (!spotifySelected && startVolume != Percent) Settings.Save(engine);
+		if (!spotifySelected && startVolume != engine.Volume) Settings.Save(engine);
 	}
 
 	private void ClickTool(string id)
@@ -116,7 +116,7 @@ internal sealed partial class WristView
 			else if (Percent < 0) return;
 			else if (id == "gain" && CursorPoint.HasValue)
 			{
-				startVolume = Percent;
+				startVolume = engine.Volume;
 				sliding = true;
 				Slide(CursorPoint.Value.X);
 			}
@@ -124,7 +124,7 @@ internal sealed partial class WristView
 			{
 				float level = Math.Max(0, Math.Min(100, Percent + (id == "louder" ? 5 : -5))) / 100f;
 				if (spotifySelected) engine.Spotify.Request(level);
-				else { engine.Volume = level; Settings.Save(engine); }
+				else { engine.Volume = MusicLevel.Gain(level); Settings.Save(engine); }
 			}
 		}
 		else if (screen == Screen.Alerts)

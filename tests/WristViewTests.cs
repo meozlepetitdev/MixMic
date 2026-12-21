@@ -159,8 +159,25 @@ internal static class WristViewTests
         Aim(0);
         string hit = Aim(1);
         Check(hit == "gain", "gain via ray");
+        float previous = 0;
+        for (int i = 0; i <= 100; ++i)
+        {
+            float gain = MusicLevel.Gain(i / 100f);
+            Check(MusicLevel.Percent(gain) == i, "volume round trip " + i);
+            Check(i == 0 ? gain == 0 : gain > previous && gain <= 1, "volume monotonic " + i);
+            if (i > 5)
+                Check(Math.Abs(20 * Math.Log10(gain / MusicLevel.Gain((i - 5) / 100f)) - 2) < .00001,
+                    "2 dB per 5 points " + i);
+            previous = gain;
+        }
+        Check(MusicLevel.Gain(1.2f) == 1 && MusicLevel.Gain(-.2f) == 0, "gain limits");
+        engine.Volume = .35f;
+        Settings.Save(engine);
+        engine.Volume = 0;
+        Settings.Load(engine);
+        Check(engine.Volume == .35f && MusicLevel.Percent(engine.Volume) == 77, "legacy gain unchanged");
         view.Click(hit);
-        Check(view.Sliding && engine.Volume == .5f,"drag start");
+        Check(view.Sliding && engine.Volume == .1f,"drag start");
         ray[3] = .045f;
         Aim(1);
         Check(engine.Volume == 1, "slider clamps high");
@@ -173,14 +190,14 @@ internal static class WristViewTests
         Check(engine.Volume == 0, "slider clamps low");
         ray[3] = 0;
         Aim(0);
-        Check(engine.Volume == .5f, "touch drag");
+        Check(engine.Volume == .1f, "touch drag");
         ray[11] = .15f;
         Aim(0);
         Check(!view.Sliding, "touch release");
         Hit(300,510,"louder",true);
-        Check(engine.Volume == .55f,"fine up");
+        Check(Math.Abs(engine.Volume - .12589254f) < .000001f,"fine up");
         Hit(110,510,"quieter",true);
-        Check(engine.Volume == .50f,"fine down");
+        Check(engine.Volume == .1f,"fine down");
         var spotify = engine.Spotify;
         var unrelated = new TestSession();
         var session = new TestSession();
@@ -197,27 +214,29 @@ internal static class WristViewTests
         spotify.Consider("SPOTIFY", 1, session);
         spotify.Consider("Spotify", 0, unrelated);
         spotify.Sync(true);
-        Check(spotify.Percent == 72 && session.Writes == 0, "discovery only reads");
+        Check(spotify.Percent == 93 && session.Writes == 0 && session.Level == .72f, "discovery only reads");
         view.CursorPoint = null;
         view.Render();
         view.Image.Save(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "spotify-watch.png"));
         Hit(300,510,"louder",true);
-        Check(spotify.Percent == 77 && engine.Volume == .50f, "wrist Spotify step isolated");
+        Check(spotify.Percent == 98 && engine.Volume == .1f, "wrist Spotify step isolated");
         view.CursorPoint = new Point(208,402);
         view.Click("gain");
         view.Slide(127);
         view.EndSlide();
         view.CursorPoint = null;
         spotify.Sync(false);
-        Check(session.Level == .25f && session.Writes == 1 && unrelated.Writes == 0,
+        Check(Math.Abs(session.Level - .03162278f) < .000001f && spotify.Percent == 25 &&
+            session.Writes == 1 && unrelated.Writes == 0,
             "coalesced Spotify input and active session only");
         session.Muted = true;
         session.Level = .4f;
         spotify.Sync(true);
-        Check(spotify.Muted && spotify.Percent == 40 && view.Render(), "external mixer change");
+        Check(spotify.Muted && spotify.Percent == 80 && view.Render(), "external mixer change");
         spotify.Request(.33f);
         spotify.Sync(false);
-        Check(spotify.Muted && session.Level == .33f, "leave Windows mute intact");
+        Check(spotify.Muted && spotify.Percent == 33 && Math.Abs(session.Level - .04570882f) < .000001f,
+            "leave Windows mute intact");
         session.Muted = false;
         session.Level = .4f;
         spotify.Sync(true);
@@ -226,26 +245,37 @@ internal static class WristViewTests
         {
             panel.Update();
             panel.Image.Save(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "spotify-pc.png"));
+            panel.Pointer(new Point(1201,235),true);
+            spotify.Sync(false);
+            panel.CancelPointer();
+            spotify.Sync(false);
+            Check(session.Level == .4f, "restore exact external gain between UI steps");
             panel.Pointer(new Point(1113,235),true);
             panel.Up();
             spotify.Sync(false);
-            Check(session.Level == .75f && engine.Volume == .5f, "desktop slider");
+            Check(Math.Abs(session.Level - .31622776f) < .000001f && engine.Volume == .1f, "desktop slider");
             panel.Update();
             panel.Pointer(new Point(1201,235),true);
             panel.CancelPointer();
             spotify.Sync(false);
-            Check(session.Level == .75f, "desktop drag cancel");
+            Check(spotify.Percent == 75, "desktop drag cancel");
+            panel.Pointer(new Point(1113,389),true);
+            panel.Up();
+            Check(engine.Volume == session.Level, "same curve on desktop and watch for both controls");
+            panel.Pointer(new Point(1025,389),true);
+            panel.Up();
+            Check(engine.Volume == .1f, "desktop send midpoint");
         }
         session.Closed = true;
         spotify.Request(.9f);
         spotify.Sync(false);
-        Check(spotify.Percent == -1 && engine.Volume == .50f, "session closed during input");
+        Check(spotify.Percent == -1 && engine.Volume == .1f, "session closed during input");
         spotify.BeginScan();
         session.Closed = false;
         session.Level = .11f;
         spotify.Consider("Spotify",0,session);
         spotify.Sync(true);
-        Check(spotify.Percent == 11, "reopen paused without replaying old volume");
+        Check(spotify.Percent == 52 && session.Level == .11f, "reopen paused without replaying old volume");
         Hit(110,245,"send-choice",true);
         Hit(204,166,"alerts-tab",true);
         Hit(270,446,"limit2",true);
@@ -254,7 +284,7 @@ internal static class WristViewTests
         Settings.BatteryAlertsEnabled = true;
         Settings.BatteryAlert = 10;
         Settings.Load(engine);
-        Check(!Settings.BatteryAlertsEnabled && Settings.BatteryAlert == 20 && engine.Volume == .50f, "preferences");
+        Check(!Settings.BatteryAlertsEnabled && Settings.BatteryAlert == 20 && engine.Volume == .1f, "preferences");
         Hit(203,552,"pulse",true);
         Check(view.TestVibration, "pulse request");
         Hit(337,156,"timer-tab",true);

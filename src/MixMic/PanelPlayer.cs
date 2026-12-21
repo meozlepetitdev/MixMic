@@ -153,13 +153,14 @@ internal sealed partial class Panel
 		int lit = engine.Enabled && engine.SourceFound ? (int)(Clamp(engine.Peak) * 16) : 0;
 		for (int i = 0; i < 16; i++)
 			Card(new RectangleF(1078 + i * 9, 146, 5, 24), i < lit ? Theme.Alternate : Theme.SecondaryContainer, 2.5f);
-		int spotify = engine.Spotify.Percent;
+		float spotify = engine.Spotify.Gain;
 		Card(new RectangleF(826, 185, 400, 76), Theme.TertiaryContainer, 25);
 		if (spotify >= 0)
 		{
 			Slider("spotify-volume", new RectangleF(845, 193, 360, 60),
 				engine.Spotify.Muted ? L.T("Spotify · Muet", "Spotify · Muted") : "Spotify · Windows",
-				spotify / 100f, engine.Spotify.Request, persist: false);
+				MusicLevel.Percent(spotify) / 100f, engine.Spotify.Request,
+				cancel: () => engine.Spotify.RequestGain(spotify), persist: false);
 		}
 		else
 		{
@@ -178,8 +179,10 @@ internal sealed partial class Panel
 		float expansion = Clamp(duckExpansion.Value);
 		MaterialPaint.Fill(g, new RectangleF(826, 341, 400, 71), 7, 7, Theme.SurfaceHigh);
 		MaterialPaint.Fill(g, new RectangleF(826, 416, 400, 51 + 63 * expansion), 7, 7, 24, 24, Theme.SurfaceHigh);
+		float send = engine.Volume;
 		Slider("music-volume", new RectangleF(845, 347, 360, 60), L.T("Musique envoyée au micro", "Music sent to mic"),
-			engine.Volume, value => engine.Volume = value);
+			MusicLevel.Percent(send) / 100f, value => engine.Volume = MusicLevel.Gain(MusicLevel.Snap(value)),
+			cancel: () => engine.Volume = send);
 		Toggle("lower", new RectangleF(832, 416, 388, 51), L.T("Atténuer quand je parle", "Lower when I speak"), "",
 			engine.Duck, () => engine.Duck = !engine.Duck);
 		if (expansion > 0)
