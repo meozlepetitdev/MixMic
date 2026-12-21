@@ -23,6 +23,10 @@ internal static class Settings
 
 	public static string CustomColor = "#C4C9FF";
 
+	public static bool MatchImage = true;
+	public static bool WristImage = true;
+	public static float BackgroundDim = .43f;
+	public static float CardOpacity = .73f;
 	public static bool ReduceMotion;
 	public static int BatteryAlert = 15;
 	public static bool BatteryAlertsEnabled = true;
@@ -187,6 +191,12 @@ internal static class Settings
 		Updates = B(dictionary, "updates", def: true);
 		if (dictionary.TryGetValue("theme", out var theme) && Array.IndexOf(new string[] { "orchid", "soda", "forest", "dusk", "custom" }, theme) >= 0) Theme = theme;
 		if (dictionary.TryGetValue("customColor", out var color) && color.Length == 7 && color[0] == '#' && int.TryParse(color.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)) CustomColor = color;
+		MatchImage = B(dictionary, "matchImage", true);
+		WristImage = B(dictionary, "wristImage", true);
+		BackgroundDim = F(dictionary, "backgroundDim", .43f);
+		CardOpacity = F(dictionary, "cardOpacity", .73f);
+		if (float.IsNaN(BackgroundDim)) BackgroundDim = .43f;
+		if (float.IsNaN(CardOpacity)) CardOpacity = .73f;
 		ReduceMotion = B(dictionary, "reduceMotion", def: false);
 		BatteryAlertsEnabled = B(dictionary, "batteryAlertsEnabled", def: true);
 		BatteryAlert = dictionary.TryGetValue("batteryAlert", out var battery) &&
@@ -243,6 +253,10 @@ internal static class Settings
 				"wrist=" + Wrist,
 				"theme=" + Theme,
 				"customColor=" + CustomColor,
+				"matchImage=" + (MatchImage ? 1 : 0),
+				"wristImage=" + (WristImage ? 1 : 0),
+				"backgroundDim=" + BackgroundDim.ToString(invariantCulture),
+				"cardOpacity=" + CardOpacity.ToString(invariantCulture),
 				"reduceMotion=" + (ReduceMotion ? 1 : 0),
 				"batteryAlertsEnabled=" + (BatteryAlertsEnabled ? 1 : 0),
 				"batteryAlert=" + BatteryAlert,

@@ -30,13 +30,14 @@ internal sealed partial class Panel
 		case 1: DrawAppearance(); return;
 		case 2: DrawPlacement(); return;
 		case 3: DrawLanguage(); return;
+		case 4: DrawWallpaper(); return;
 		}
 		DrawSettingsTabs();
 		Card(new RectangleF(32, 192, 596, 424), Theme.SurfaceLow, 36);
 		Card(new RectangleF(648, 192, 600, 424), Theme.SurfaceLow, 36);
 		Text(L.T("Personnalisation", "Personalization"), new RectangleF(56, 209, 548, 54), 33, Theme.Text, true);
 		SettingsListRow("appearance", new RectangleF(56, 282, 548, 70), 0, 3,
-			L.T("Apparence", "Appearance"), L.T("Palettes et animations", "Color palettes and motion"),
+			L.T("Apparence", "Appearance"), L.T("Image de fond, palettes et animations", "Background, palettes and motion"),
 			"palette", () => SettingsPage(1), persist: false);
 		SettingsListRow("wrist-settings", new RectangleF(56, 356, 548, 70), 1, 3,
 			L.T("Placement de la montre", "Watch placement"), L.T("Recalage et taille du cadran", "Alignment and dial size"),
@@ -138,16 +139,21 @@ internal sealed partial class Panel
 	private void DrawAppearance()
 	{
 		DrawSettingsHeader(L.T("Apparence", "Appearance"));
+		Button("wallpaper", new RectangleF(926, 122, 322, 54), L.T("Image de fond", "Background image"),
+			() => SettingsPage(4), filled: true, glyph: "photo", restRadius: 27, persist: false);
 		Card(new RectangleF(32, 194, 1216, 166), Theme.SurfaceLow, 36);
 		Text(L.T("Palettes", "Palettes"), new RectangleF(58, 207, 424, 45), 26, Theme.Text, true);
+		if (Wallpaper.Active && Settings.MatchImage)
+			Text(L.T("Couleurs de l’image actives", "Image colors active"), new RectangleF(685, 210, 534, 37),
+				18, Theme.Alternate, true, StringAlignment.Far);
 		string[] keys = ExpressiveTheme.Keys;
 		for (int i = 0; i < keys.Length; i++)
 		{
 			string key = keys[i];
 			var palette = ExpressiveTheme.Get(key);
 			RectangleF tile = new RectangleF(55 + i * 236, 265, 223, 71);
-			Add("palette-" + key, tile, () => Settings.Theme = key);
-			bool selected = Settings.Theme == key;
+			Add("palette-" + key, tile, () => { Settings.Theme = key; Settings.MatchImage = false; });
+			bool selected = Settings.Theme == key && !(Wallpaper.Active && Settings.MatchImage);
 			RectangleF shape = ControlShape("palette-" + key, tile, selected, out float radius, pill: !selected);
 			Color ink = selected ? Theme.OnPrimaryContainer : Theme.Text;
 			Color fill = selected ? Theme.PrimaryContainer : Theme.Container;
@@ -168,10 +174,12 @@ internal sealed partial class Panel
 		Color seed = ExpressiveTheme.ParseSeed(Settings.CustomColor);
 		string originalColor = Settings.CustomColor;
 		string originalTheme = Settings.Theme;
+		bool originalMatch = Settings.MatchImage;
 		void RestoreColor()
 		{
 			Settings.CustomColor = originalColor;
 			Settings.Theme = originalTheme;
+			Settings.MatchImage = originalMatch;
 		}
 		Card(new RectangleF(605, 406, 121, 37), seed, 18);
 		Slider("color-r", new RectangleF(57, 470, 211, 69), L.T("Rouge", "Red"), seed.R / 255f,
@@ -199,6 +207,7 @@ internal sealed partial class Panel
 		int b = channel == 2 ? component : seed.B;
 		Settings.CustomColor = $"#{r:X2}{green:X2}{b:X2}";
 		Settings.Theme = "custom";
+		Settings.MatchImage = false;
 	}
 
 	private void DrawPlacement()

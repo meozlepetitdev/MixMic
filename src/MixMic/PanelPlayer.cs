@@ -50,8 +50,9 @@ internal sealed partial class Panel
 		AdvanceControl(ref trackEntry, 1, MotionTokens.DesktopSpatialSlow);
 
 		Color paper = ExpressiveTheme.Blend(Theme.Accent, Color.White, .28f);
-		Color print = Theme.OnAccent;
-		Card(new RectangleF(32, 123, 754, 370), paper, 46);
+		Color print = Wallpaper.Active ? Theme.Text : Theme.OnAccent;
+		if (Wallpaper.Active) paper = Theme.Background;
+		Card(new RectangleF(32, 123, 754, 370), Wallpaper.Active ? Glass(Theme.Background) : paper, 46);
 		GraphicsState album = g.Save();
 		g.TranslateTransform(205, 279);
 		float zoom = .82f + .18f * trackEntry.Value;
@@ -89,7 +90,7 @@ internal sealed partial class Panel
 			lastPlayerTitle = title;
 		}
 		Text(title, titleArea, playerTitleSize, print, true, wrap: true);
-		Text(artist, new RectangleF(371, 350, 380, 40), 23, print);
+		Text(artist, new RectangleF(371, 350, 380, 40), 23, Wallpaper.Active ? Theme.Alternate : print);
 		g.Restore(metadata);
 
 		bool sourceControl = engine.SourceFound && !engine.SourceIsCable;
@@ -136,7 +137,11 @@ internal sealed partial class Panel
 		GraphicsState clip = g.Save();
 		g.SetClip(rosette, CombineMode.Intersect);
 		bool rendered = cover != null && media.DrawCover(g, art, cover);
-		if (!rendered) landscape.Draw(g, art, Theme);
+		if (!rendered)
+		{
+			if (Wallpaper.Active) DrawWallpaperCover(art);
+			else landscape.Draw(g, art, Theme);
+		}
 		g.Restore(clip);
 	}
 

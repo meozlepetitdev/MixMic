@@ -48,7 +48,29 @@ internal sealed class ExpressiveTheme
 	public Color Focus { get; }
 	public Color OutlineVariant { get; }
 
-	public static ExpressiveTheme Current => Get(Settings.Theme);
+	private static Color photoSeed;
+	private static ExpressiveTheme photoPalette;
+	public static ExpressiveTheme Current
+	{
+		get
+		{
+			if (!Wallpaper.Active || !Settings.MatchImage) return Get(Settings.Theme);
+			Color seed = Wallpaper.Current.Seed;
+			if (photoPalette == null || photoSeed != seed)
+			{
+				photoSeed = seed;
+				Color background = Blend(Rgb(0x111117), seed, .09f);
+				Color neutral = Blend(Rgb(0x26252E), seed, .20f);
+				Color accent = Blend(seed, Color.White, .59f);
+				Color complement = Color.FromArgb(seed.G, seed.B, seed.R);
+				photoPalette = new ExpressiveTheme(background, Blend(background, neutral, .65f), neutral,
+					Blend(neutral, accent, .18f), Blend(neutral, accent, .36f),
+					Blend(Color.White, seed, .06f), Blend(Color.White, seed, .23f),
+					accent, Blend(complement, Color.White, .62f));
+			}
+			return photoPalette;
+		}
+	}
 
 	private ExpressiveTheme(int background, int surface, int container, int hover, int outline, int text,
 		int muted, int accent, int alternate)

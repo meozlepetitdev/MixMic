@@ -113,7 +113,7 @@ internal static class Program
 		};
 	}
 
-	private static int Shots(string dir)
+	internal static int Shots(string dir)
 	{
 		Directory.CreateDirectory(dir);
 		using (Bitmap mark = Panel.Icon(256, bar: false))
@@ -215,6 +215,9 @@ internal static class Program
 		panel.PreviewAppearance(false);
 		do { panel.Update(); } while (panel.Busy);
 		panel.Image.Save(Path.Combine(dir, "apparence.png"));
+		panel.PreviewWallpaper();
+		do { panel.Update(); } while (panel.Busy);
+		panel.Image.Save(Path.Combine(dir, "fond.png"));
 		panel.PreviewAppearance(true);
 		do { panel.Update(); } while (panel.Busy);
 		panel.Image.Save(Path.Combine(dir, "montre-reglages.png"));

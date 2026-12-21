@@ -81,6 +81,15 @@ internal class MainForm : Form
 		lyrics = new Lyrics(media);
 		lyrics.Enabled = Settings.Lyrics;
 		panel.Lyrics = lyrics;
+		panel.PickWallpaper = () => BeginInvoke(new Action(PickWallpaper));
+		if (System.IO.File.Exists(Wallpaper.Location))
+		{
+			try { Wallpaper.Use(Wallpaper.Read(Wallpaper.Location, false)); }
+			catch (Exception error) when (Wallpaper.ImageError(error))
+			{
+				panel.PhotoError = true;
+			}
+		}
 		wristView = new WristView(engine, media);
 		wristView.Lyrics = lyrics;
 		panel.CalibrateWrist = wristView.BeginPlacement;
@@ -250,6 +259,42 @@ internal class MainForm : Form
 			value = false;
 		}
 		base.SetVisibleCore(value);
+	}
+
+	private async void PickWallpaper()
+	{
+		if (panel.PhotoBusy || IsDisposed) return;
+		panel.PhotoBusy = true;
+		panel.Redraw();
+		try
+		{
+			ShowWindow();
+			using var dialog = new OpenFileDialog
+			{
+				Title = L.T("Choisir un fond", "Choose a background"),
+				Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp;*.gif",
+				RestoreDirectory = true,
+				CheckFileExists = true
+			};
+			if (dialog.ShowDialog(this) != DialogResult.OK) return;
+			string path = dialog.FileName;
+			bool first = !Wallpaper.Active;
+			var next = await System.Threading.Tasks.Task.Run(() => Wallpaper.Read(path, true));
+			if (IsDisposed) { next.Dispose(); return; }
+			Wallpaper.Use(next);
+			if (first) Settings.MatchImage = true;
+			panel.PhotoError = false;
+			Settings.Save(engine);
+		}
+		catch (Exception error) when (Wallpaper.ImageError(error) || error is Win32Exception)
+		{
+			panel.PhotoError = true;
+		}
+		finally
+		{
+			panel.PhotoBusy = false;
+			panel.Redraw();
+		}
 	}
 
 	private void ShowWindow()
@@ -463,6 +508,7 @@ internal class MainForm : Form
 		engine.Dispose();
 		wristView.Dispose();
 		panel.Dispose();
+		Wallpaper.Use(null);
 		base.OnFormClosed(e);
 	}
 

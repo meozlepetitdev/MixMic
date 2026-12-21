@@ -21,6 +21,9 @@ Open the top-right watch button or Settings > Watch placement for a live preview
 Select Face me, hold the wrist still, then adjust the position and width as needed.
 Apply saves the placement for the selected wrist.
 Settings > Appearance lets you choose colors and reduce motion.
+Choose Background image there to match colors to a local picture.
+Adjust dimming and card opacity, or turn off Watch background for a solid dial.
+Remove deletes the saved copy and leaves the original picture intact.
 
 FastEnhancer noise suppression runs on the mic before music is mixed in.
 Voice filtering needs Windows 11 24H2 or later. Leave VRChat's own

@@ -163,6 +163,11 @@ internal static class MaterialPaint
 			Line(-10, -2, -10, 2);
 			Line(10, -2, 10, 2);
 			break;
+		case "photo":
+			Box(-9, -8, 18, 16, 3);
+			g.FillEllipse(fill, -6, -5, 4, 4);
+			Points(new PointF(-8, 5), new PointF(-3, 1), new PointF(0, 4), new PointF(5, -2), new PointF(9, 2));
+			break;
 		case "music":
 			Points(new PointF(-2, 5), new PointF(-2, -7), new PointF(7, -9), new PointF(7, 3));
 			g.FillEllipse(fill, -8, 2, 7, 6);

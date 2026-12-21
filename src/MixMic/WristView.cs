@@ -119,6 +119,7 @@ internal sealed partial class WristView : IDisposable
 	public readonly Bitmap Image = new Bitmap(W, H, PixelFormat.Format32bppArgb);
 	public Point? CursorPoint;
 	private Point? lastCursor;
+	private (int Revision, bool Enabled, float Dim) lastPhoto;
 	public string Hover = "";
 	public string Pressed = "";
 	public bool Adjusting => screen == Screen.Placement && editingHand != 0;
@@ -495,7 +496,8 @@ internal sealed partial class WristView : IDisposable
 			player && engine.SourceFound, Hover, Pressed, theme, screen,
 			screen == Screen.Placement ? null : Devices, batteryPage, axis, editingHand,
 			Adjusting ? DisplayedPlacement(Placement) : 0, Alignment, reduced);
-		if (hasImage && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last)) return false;
+		var photo = (Wallpaper.Revision, Settings.WristImage, Settings.BackgroundDim);
+		if (hasImage && lastPhoto == photo && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last)) return false;
 		using (Graphics g = Graphics.FromImage(Image))
 		{
 			g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -505,6 +507,7 @@ internal sealed partial class WristView : IDisposable
 			using (SolidBrush bg = new SolidBrush(theme.Background)) g.FillPath(bg, bezel);
 			using (Pen edge = new Pen(theme.OutlineVariant, 2)) g.DrawPath(edge, bezel);
 			g.SetClip(bezel);
+			if (Wallpaper.Active && Settings.WristImage) Wallpaper.Current.Draw(g, theme, true);
 			float offset = reduced ? 0 : Math.Max(-16, Math.Min(16, move * 11));
 			if (player)
 			{
@@ -552,6 +555,7 @@ internal sealed partial class WristView : IDisposable
 			}
 		}
 		lastTools = tools;
+		lastPhoto = photo;
 		lastCursor = CursorPoint;
 		last = state;
 		hasImage = true;

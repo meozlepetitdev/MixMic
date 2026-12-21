@@ -9,6 +9,12 @@ No mic switching, nothing injected into the game. Runs in the SteamVR dashboard 
 
 The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.material.io/) interface with bottom navigation, shape-changing controls, and Roboto Flex typography. Choose a palette or reduce motion under **Settings › Appearance**. MixMic also follows the Windows animation setting. [Motion and spring settings](docs/MOTION.md)
 
+## Background image
+
+Choose **Settings › Appearance › Background image** to pick a local JPG, PNG, BMP or GIF (first frame only, up to 32 MB, 36 megapixels and 16,384 pixels per side). The desktop, SteamVR dashboard and watch can use colors from the picture. Turn off **Image colors** to restore your palette. Adjust background dimming and card opacity, or turn off **Watch background** for a solid dial. **Remove** deletes only the local JPEG copy in %APPDATA%\MixMic\background.jpg.
+
+[Player preview](docs/screenshots/fr/lecteur-fond.png) · [Watch preview](docs/screenshots/fr/poignet-fond.png)
+
 ## Features
 
 - **Any app as the source**: Spotify, a browser, a media player… Only that app is captured, never VRChat or the rest of your PC. The VB-Cable input works too.

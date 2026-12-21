@@ -245,6 +245,7 @@ internal sealed partial class Panel : IDisposable
 	{
 		int state = 17;
 		void Mix<T>(T value) => state = unchecked(state * 31 + EqualityComparer<T>.Default.GetHashCode(value));
+		Mix(Wallpaper.Revision); Mix(Settings.BackgroundDim); Mix(Settings.CardOpacity); Mix(Settings.WristImage);
 		Mix(Theme); Mix(Settings.ReduceMotion); Mix(page); Mix(settingsPage); Mix(AskStartup); Mix(vr.Connected);
 		Mix(engine.Enabled); Mix(engine.SourceFound); Mix(engine.MicFound); Mix(engine.VoiceMuted);
 		Mix(engine.SourceApp); Mix(engine.Error);
@@ -327,6 +328,17 @@ internal sealed partial class Panel : IDisposable
 		if (RoundCorners)
 			Card(Canvas, Theme.Background, 23);
 		else g.Clear(Theme.Background);
+		if (Wallpaper.Active)
+		{
+			var saved = g.Save();
+			if (RoundCorners)
+			{
+				using var mask = RoundPath(Canvas, 23);
+				g.SetClip(mask, CombineMode.Intersect);
+			}
+			Wallpaper.Current.Draw(g, Theme, false);
+			g.Restore(saved);
+		}
 		DrawTop();
 		GraphicsState content = g.Save();
 		g.SetClip(Content, CombineMode.Intersect);
@@ -556,7 +568,7 @@ internal sealed partial class Panel : IDisposable
 		}
 		if (key == Keys.Escape && settingsPage != 0)
 		{
-			SettingsPage(0);
+			SettingsPage(settingsPage == 4 ? 1 : 0);
 			return true;
 		}
 		Target active = targets.Find(t => t.Id == focus);
@@ -582,7 +594,20 @@ internal sealed partial class Panel : IDisposable
 	}
 
 	private void Card(RectangleF r, Color? color = null, float radius = 28)
-		=> MaterialPaint.Fill(g, r, radius, color ?? Theme.Surface);
+	{
+		Color fill = color ?? Theme.Surface;
+		if (Wallpaper.Active && r.Height >= 100 && r.Width >= 255 && fill.A == 255 &&
+			(fill == Theme.Surface || fill == Theme.SurfaceLow || fill == Theme.Container || fill == Theme.TertiaryContainer))
+			fill = Glass(fill);
+		MaterialPaint.Fill(g, r, radius, fill);
+	}
+
+	private Color Glass(Color surface)
+	{
+		// Cap the light contribution of a white photo under body text.
+		float minimum = Math.Max(0, 1 - .25f / Math.Max(.01f, 1 - Settings.BackgroundDim));
+		return Color.FromArgb((int)(255 * (minimum + (1 - minimum) * Settings.CardOpacity)), surface);
+	}
 
 	private void Text(string text, RectangleF r, int size, Color? color = null, bool strong = false,
 		StringAlignment align = StringAlignment.Near, bool wrap = false)
@@ -746,8 +771,8 @@ internal sealed partial class Panel : IDisposable
 		Color inactive = enabled ? Theme.SecondaryContainer : Theme.SurfaceLow;
 		if (id == "track-seek")
 		{
-			active = Theme.OnAccent;
-			inactive = ExpressiveTheme.Blend(Theme.Accent, active, .22f);
+			active = Wallpaper.Active ? Theme.Text : Theme.OnAccent;
+			inactive = Wallpaper.Active ? Theme.SecondaryContainer : ExpressiveTheme.Blend(Theme.Accent, active, .22f);
 		}
 		if (hover == id && enabled) inactive = ExpressiveTheme.Blend(inactive, Theme.Text, .08f);
 		void Segment(float from, float to, float leftRadius, float rightRadius, Color color)

@@ -6,6 +6,16 @@ MixMic mélange la musique d’une application et votre voix dans le micro utili
 
 Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3 Expressive](https://m3.material.io/), avec une navigation basse, des commandes qui changent de forme et une typographie Roboto Flex. **Réglages › Apparence** permet de choisir une palette ou de réduire les animations.
 
+## Image de fond
+
+Dans **Réglages › Apparence › Image de fond**, choisissez une image sur le PC. MixMic en extrait une couleur dominante pour le bureau, le panneau SteamVR et la montre. Désactivez **Couleurs de l’image** pour retrouver votre palette. Réglez l’assombrissement et l’opacité des cartes, ou désactivez **Fond sur la montre** pour garder un cadran uni. La montre conserve un voile sombre pour que l’heure reste lisible.
+
+![Réglages du fond avec un paysage de démonstration](docs/screenshots/fr/fond.png)
+
+Les images JPG, PNG, BMP et GIF sont limitées à 32 Mo et 36 mégapixels, avec 16 384 pixels maximum par côté. Seule la première image d’un GIF est utilisée. MixMic garde une copie JPEG locale dans %APPDATA%\MixMic\background.jpg. **Retirer** supprime cette copie et conserve le fichier d’origine.
+
+[Voir le lecteur](docs/screenshots/fr/lecteur-fond.png) · [Voir la montre](docs/screenshots/fr/poignet-fond.png)
+
 ## Le cadran VR
 
 ![Montre MixMic](docs/screenshots/fr/poignet.png)
