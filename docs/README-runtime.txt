@@ -24,8 +24,12 @@ Alerts use two pulses at 15% by default.
 Timer shows the SteamVR connection duration and a separate stopwatch.
 Select the battery ring to see the levels supported by your SteamVR devices.
 Open the top-right watch button or Settings > Watch placement for a live preview.
-Select Face me, hold the wrist still, then adjust the position and width as needed.
-Apply saves the placement for the selected wrist.
+Select Fit to wrist, raise your hand and look at it briefly. Face me adjusts
+only the angle. To fine-tune, close the SteamVR dashboard in placement mode.
+Aim the opposite controller at the dial and hold grip to move or rotate it.
+Also hold the trigger and push forward to enlarge or pull back to shrink.
+VRChat may receive these inputs. Release grip, then select Save on the watch.
+Use the desktop sliders if the controller does not report grip.
 Settings > Appearance lets you choose colors and reduce motion.
 The first watch view in VRChat plays a 10-second intro. Later wakes take 0.5 seconds.
 Reduce motion skips both animations. AMOLED watch uses a black background

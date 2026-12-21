@@ -112,7 +112,7 @@ Select a physical microphone or, for the Steam Link mic, enable VB-Cable output 
 - **Music levels** — Since 1.9.3, Spotify and Mic send use a logarithmic scale on desktop and wrist. Five points correspond to 2 dB between 1% and 100%. Zero is silent. The update keeps existing gains, so displayed percentages can change and may differ from the Windows mixer.
 - **Body** maps battery percentages to SteamVR roles. Your left side appears on the left. Open **List** and select a tracker to override its position locally. **Use SteamVR role** restores automatic assignment. Unmapped devices remain in the list. Shared positions show the lowest known charge. [See the body view](docs/screenshots/en/poignet-corps.png)
 - **VR batteries**: select the battery ring to see connected headsets, controllers, and trackers. A dash means SteamVR did not report a level.
-- **Wrist placement**: open the top-right button on the watch or go to *Settings › Watch placement*. Select *Face me* and keep the wrist still to align it with the headset, then adjust the position and width and apply the preview for that wrist. [SteamVR placement guide](docs/WRIST-PLACEMENT.md)
+- Open **Wrist placement** from the top-right button on the watch or *Settings › Watch placement*. Select *Fit to wrist* and raise your hand as if checking the time. With the SteamVR dashboard closed, aim at the dial and hold the opposite grip to move it. Also hold the trigger to resize it. Release and save. [SteamVR placement guide](docs/WRIST-PLACEMENT.md)
 
 [Battery view](docs/screenshots/en/poignet-batteries.png) · [Wrist placement](docs/screenshots/en/poignet-recalage.png) · [Appearance](docs/screenshots/en/apparence.png)
 

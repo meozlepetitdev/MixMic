@@ -95,6 +95,7 @@ internal class MainForm : Form
 		wristView.Lyrics = lyrics;
 		panel.CalibrateWrist = wristView.BeginPlacement;
 		panel.AlignWrist = wristView.RequestHeadAlignment;
+		panel.FitWrist = wristView.RequestWristFit;
 		panel.CancelWristAlignment = wristView.CancelHeadAlignment;
 		panel.FinishWristPlacement = wristView.FinishPlacement;
 		panel.PreviewWristPlacement = hand => wristView.CalibrationHand == hand ? wristView.CalibrationPlacement : null;
@@ -640,7 +641,7 @@ internal class MainForm : Form
 		{
 			num = panel.Busy ? 15 : background && wristHand == 0 ? 100 : 45;
 		}
-		if (vr.WristAnimating || (vr.WristShown && wristView.CursorPoint.HasValue))
+		if (vr.WristAnimating || (vr.WristShown && (wristView.CursorPoint.HasValue || wristView.Grabbing)))
 			num = Math.Min(16, num);
 		else if (vr.WristShown && wristView.IsAnimating)
 			num = Math.Min(wristView.Starting || vr.WristCompatibility ? 33 : 16, num);

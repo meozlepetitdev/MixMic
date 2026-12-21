@@ -60,8 +60,34 @@ internal static class WristViewTests
         Hit(355,590,""); Hit(61,590,"battery-prev",true);
         Hit(357,70,"back",true);
         Hit(357,70,"adjust",true);
-        Hit(208,160,"align"); Hit(100,445,"minus"); Hit(310,445,"plus");
+        Hit(208,160,"fit"); Hit(315,160,"align"); Hit(100,445,"minus"); Hit(310,445,"plus");
+        view.Click("fit");
+        Check(view.RecenterRequested && view.Alignment == WristAlignment.Waiting, "one step wrist fit");
+        view.CompleteHeadAlignment(WristPlacement.Default);
+        var savedLeft = Settings.WristLeft.Copy();
+        var baseHand = Pose.RotX(0,0,0,0);
+        var faceRay = Pose.RotX(0,0,0,.2f);
+        var grabHead = Pose.RotX(0,0,.45f,.2f);
+        long gripTick = 0;
+        bool Grip(bool down, float dx = 0, float depth = .2f, float trigger = 0, uint device = 2) =>
+            view.UpdateGrab(1,device,baseHand,Pose.RotX(0,dx,0,depth),faceRay,1,0,0,true,
+                new WristControllerState { Buttons = down ? 4UL : 0, Trigger = trigger }, grabHead,
+                gripTick += System.Diagnostics.Stopwatch.Frequency / 4);
+        Check(!Grip(true) && !view.Grabbing, "existing hold ignored");
+        Check(!Grip(false) && Grip(true) && view.Grabbing, "fresh grip starts a drag");
+        Check(Grip(true,.02f) && Math.Abs(view.CalibrationPlacement.X-.02f)<.0001f, "move draft");
+        Hit(205,580,"");
+        Check(Grip(true,.02f,.2f,1) && Grip(true,.02f,.1f,1) &&
+            Math.Abs(view.CalibrationPlacement.Scale-1.3f)<.001f, "push to enlarge");
+        Check(Grip(true,.02f,.1f) && Grip(true,.03f,.1f) &&
+            Math.Abs(view.CalibrationPlacement.Z-.11f)<.001f && Math.Abs(view.CalibrationPlacement.X-.03f)<.001f,
+            "release trigger without position jump");
+        Check(Grip(false) && !view.Grabbing && savedLeft.Matches(Settings.WristLeft), "release only previews");
+        var lastDraft = view.CalibrationPlacement.Copy();
+        Grip(false); Grip(true); Grip(true,.04f); Grip(true,device:3);
+        Check(!view.Grabbing && view.CalibrationPlacement.Matches(lastDraft), "controller swap rolls back drag");
         Hit(208,585,"done"); Hit(357,70,"cancel",true);
+        Check(!view.Adjusting && savedLeft.Matches(Settings.WristLeft) && !Grip(true), "cancel and lock");
         Hit(220,455,"words",true);
         media.Now = new NowPlaying { Title = "Other", Artist = "Test" };
         view.Render();

@@ -70,5 +70,16 @@ internal static class WristMotionPreview
         panel.PreviewAppearance(false);
         do { panel.Update(); } while (panel.Busy);
         panel.Image.Save(Path.Combine(dir, "amoled-settings.png"), ImageFormat.Png);
+        panel.PreviewAppearance(true);
+        do { panel.Update(); } while (panel.Busy);
+        panel.Image.Save(Path.Combine(dir, "placement-pc.png"), ImageFormat.Png);
+        view.Hover = view.Pressed = "";
+        view.PreviewScreen("adjust");
+        view.Render(date);
+        view.Image.Save(Path.Combine(dir, "placement-vr.png"), ImageFormat.Png);
+        L.Set("en");
+        view.PreviewScreen("adjust");
+        view.Render(date);
+        view.Image.Save(Path.Combine(dir, "placement-vr-en.png"), ImageFormat.Png);
     }
 }

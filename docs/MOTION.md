@@ -43,6 +43,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/preview-wrist.ps1
 
 Dans l’onglet **Horloge** de l’aperçu, les graduations se déploient à partir de midi. Les aiguilles effectuent chacune un balayage, puis rejoignent l’heure locale. La trotteuse avance en continu et le pivot marque les secondes. Le calcul part de l’heure de chaque image et du temps écoulé depuis le début de la séquence. Il reste synchronisé après une perte de suivi.
 
+Le réveil du lecteur échantillonne les ressorts de [Wear Material 3](https://developer.android.com/reference/kotlin/androidx/wear/compose/material3/MotionScheme). Le bouton de lecture devance les deux autres commandes. Les boutons passent de capsules indépendantes à un groupe joint. La pochette passe du disque à la rosette en lecture. Les couleurs et la jauge de batterie utilisent le ressort sans dépassement. Les formes et les déplacements utilisent des ressorts spatiaux. Le minutage et les formes sont adaptés à l’écran allongé de MixMic.
+
 ## Vérification
 
 ```powershell

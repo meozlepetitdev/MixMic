@@ -113,6 +113,30 @@ internal static class Pose
 		return m;
 	}
 
+	// Estimate a reading position from the raised hand and the headset, once.
+	// The headset is not a live constraint after calibration.
+	public static bool TryFitWrist(int hand, float[] controller, float[] hmd, WristPlacement current, out WristPlacement aligned)
+	{
+		aligned = current;
+		if ((hand != 1 && hand != 2) || current == null || !IsRigid(controller) || !IsRigid(hmd)) return false;
+		Vector toHand = Difference(Column(controller, 3), Column(hmd, 3));
+		if (!TryUnit(toHand, out Vector forward, .18) || Dot(toHand, toHand) > 1.21 ||
+			Dot(forward, Column(hmd, 2)) > -.55) return false;
+		// Move outward by half a dial plus clearance, and slightly toward the
+		// wearer. This works even when the previous placement is behind the hand.
+		float side = (hand == 1 ? -1 : 1) * (.023f + WristView.WidthMeters * EffectiveScale(current) / 2);
+		var axes = Mul(Inverse(controller), hmd);
+		axes[3] = axes[7] = axes[11] = 0;
+		var offset = Apply(axes, side, -.016f, .05f);
+		var draft = current.Copy();
+		draft.X = offset[0];
+		draft.Y = offset[1];
+		draft.Z = offset[2];
+		if (!TryFaceHead(controller, hmd, draft, out var result)) return false;
+		aligned = result;
+		return true;
+	}
+
 	public static bool TryFaceHead(float[] controller, float[] hmd, WristPlacement current, out WristPlacement aligned)
 	{
 		aligned = current;
@@ -137,9 +161,15 @@ internal static class Pose
 		Vector deviceRight = Column(controller, 0);
 		Vector deviceUp = Column(controller, 1);
 		Vector deviceBack = Column(controller, 2);
-		double m02 = Dot(deviceRight, normal);
-		double m12 = Dot(deviceUp, normal);
-		double m22 = Dot(deviceBack, normal);
+		aligned = current.Copy();
+		SetRotation(aligned, Dot(deviceRight, normal), Dot(deviceUp, normal), Dot(deviceBack, normal),
+			Dot(deviceUp, horizontal), Dot(deviceUp, vertical), Dot(deviceBack, horizontal), Dot(deviceRight, horizontal));
+		return true;
+	}
+
+	private static void SetRotation(WristPlacement aligned, double m02, double m12, double m22,
+		double m10, double m11, double m20, double m00)
+	{
 		double cosPitch = Math.Sqrt(m02 * m02 + m22 * m22);
 		double pitch = Math.Atan2(-m12, cosPitch);
 		double yaw;
@@ -148,20 +178,49 @@ internal static class Pose
 		{
 			// Inverse of Ry(yaw) * Rx(pitch) * Rz(roll), the order used by Placement.
 			yaw = Math.Atan2(m02, m22);
-			roll = Math.Atan2(Dot(deviceUp, horizontal), Dot(deviceUp, vertical));
+			roll = Math.Atan2(m10, m11);
 		}
 		else
 		{
 			// At a pitch of ±90° the yaw and roll are coupled. Use the equivalent zero-roll solution.
-			yaw = Math.Atan2(-Dot(deviceBack, horizontal), Dot(deviceRight, horizontal));
+			yaw = Math.Atan2(-m20, m00);
 			roll = 0;
 		}
 
 		const double degrees = 180.0 / Math.PI;
-		aligned = current.Copy();
 		aligned.Pitch = (float)(pitch * degrees);
 		aligned.Yaw = (float)(yaw * degrees);
 		aligned.Roll = (float)(roll * degrees);
+	}
+
+	// Filter in wrist space only while held. Rebuild the axes to avoid
+	// accumulated shear and avoid averaging Euler angles across a wrap.
+	internal static void SmoothGrip(float[] filtered, float[] sample, double elapsed)
+	{
+		float weight = (float)(1 - Math.Exp(-Math.Max(0, elapsed) / .025));
+		Vector Axis(int i) => (filtered[i] + weight * (sample[i] - filtered[i]),
+			filtered[i + 4] + weight * (sample[i + 4] - filtered[i + 4]),
+			filtered[i + 8] + weight * (sample[i + 8] - filtered[i + 8]));
+		if (!TryUnit(Axis(2), out var z) || !TryUnit(Cross(Axis(1), z), out var x)) return;
+		Vector y = Cross(z, x);
+		filtered[0] = (float)x.X; filtered[1] = (float)y.X; filtered[2] = (float)z.X;
+		filtered[4] = (float)x.Y; filtered[5] = (float)y.Y; filtered[6] = (float)z.Y;
+		filtered[8] = (float)x.Z; filtered[9] = (float)y.Z; filtered[10] = (float)z.Z;
+		for (int i = 3; i < 12; i += 4) filtered[i] += weight * (sample[i] - filtered[i]);
+	}
+
+	// Both pointer poses are in the wrist controller's coordinate system.
+	// Rotate around the dial center, not around the distant pointing hand.
+	internal static bool TryDrag(float[] from, float[] to, WristPlacement initial, out WristPlacement moved)
+	{
+		moved = initial;
+		if (initial == null || !IsRigid(from) || !IsRigid(to)) return false;
+		float x = initial.X + (to[3] - from[3]), y = initial.Y + (to[7] - from[7]), z = initial.Z + (to[11] - from[11]);
+		if (Math.Abs(x) > .2f || Math.Abs(y) > .2f || Math.Abs(z) > .2f) return false;
+		float[] r = Mul(Mul(to, Inverse(from)), Placement(initial));
+		moved = initial.Copy();
+		moved.X = x; moved.Y = y; moved.Z = z;
+		SetRotation(moved, r[2], r[6], r[10], r[4], r[5], r[8], r[0]);
 		return true;
 	}
 

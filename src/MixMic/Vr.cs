@@ -842,6 +842,7 @@ internal class Vr
 		nextWristGpuAttempt = nextWristCreation = 0;
 		dashboardSlide = false;
 		view?.EndSlide();
+		view?.ResetGrab(true);
 		watchScratch = null;
 		view = null;
 		wristDevice = uint.MaxValue;
@@ -1044,10 +1045,14 @@ internal class Vr
 		}
 		if (alignmentSteadySince == 0) alignmentSteadySince = now;
 		if (now - alignmentSteadySince < Stopwatch.Frequency * .12) return false;
-		float[] current = Pose.Placement(placement);
+		WristPlacement aligned;
+		bool fitted = wristView.RecenterRequested
+			? Pose.TryFitWrist(hand, controller, headset, placement, out aligned)
+			: Pose.TryFaceHead(controller, headset, placement, out aligned);
+		if (!fitted) return false;
+		float[] current = Pose.Placement(aligned);
 		Pose.Facing(controller, headset, current, out float distance);
 		if (distance > 1.15f || Pose.ViewingDirection(controller, headset, current) <= .18f ||
-			!Pose.TryFaceHead(controller, headset, placement, out WristPlacement aligned) ||
 			!ApplyWristPlacement(hand, device, aligned))
 			return false;
 		wristView.CompleteHeadAlignment(aligned);
@@ -1062,6 +1067,7 @@ internal class Vr
 		if (!Connected)
 		{
 			v.EndSlide();
+			v.ResetGrab(true);
 			if (v.Alignment == WristAlignment.Waiting) v.CompleteHeadAlignment(null);
 			return;
 		}
@@ -1160,15 +1166,27 @@ internal class Vr
 		}
 		if (pointer == null || dashboard)
 		{
+			if (v.Adjusting) v.ResetGrab(true);
 			directPointer.Reset();
 			if (!dashboardSlide) v.EndSlide();
 		}
 		else
 		{
 			bool valid = getControllerState(otherDevice, out WristControllerState state, 64);
-			string hit = directPointer.Update(v, otherDevice, pointerLocal, wristScale, valid, state, out hover,
-				ray, aimCorrection.X, aimCorrection.Y);
-			if (hit != "") WristClick(v, hit, otherDevice);
+			bool grabbed = v.Grabbing;
+			if (v.Adjusting && v.UpdateGrab(device, otherDevice, controller, pointer, ray, wristScale,
+				aimCorrection.X, aimCorrection.Y, valid, state, head, now))
+			{
+				directPointer.Reset();
+				if (grabbed != v.Grabbing) Feedback(otherDevice, 1450, now);
+				ApplyWristPlacement(hand, device, v.CalibrationPlacement);
+			}
+			else
+			{
+				string hit = directPointer.Update(v, otherDevice, pointerLocal, wristScale, valid, state, out hover,
+					ray, aimCorrection.X, aimCorrection.Y);
+				if (hit != "") WristClick(v, hit, otherDevice);
+			}
 		}
 		PointF? reference = null;
 		while (pollOverlay(wrist, ev, 64u))

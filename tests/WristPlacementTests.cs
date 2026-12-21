@@ -127,12 +127,53 @@ internal static class WristPlacementTests
 		Assert(!current.SameTransform(differentScale), "reference transform detects a translation");
 	}
 
+	private static void FitAndDrag()
+	{
+		var hmd = At(0, 0, 0);
+		var controller = At(0, -.10f, -.40f, 35, -61, 93);
+		var saved = new WristPlacement { X = .2f, Y = -.19f, Pitch = 170, Scale = 1.2f };
+		var origin = At(.81f, 1.35f, -.44f, 28, 124, 9);
+		foreach (int hand in new[] { 1, 2 })
+		{
+			Assert(Pose.TryFitWrist(hand, controller, hmd, saved, out var fit), "automatic wrist fit");
+			Assert(fit.Scale == saved.Scale && fit != saved, "width and original preserved");
+			var world = Pose.Mul(controller, Pose.Placement(fit));
+			Near(world[3], (hand == 1 ? -1 : 1) * (.023f + WristView.WidthMeters * .6f), "mirrored offset");
+			Near(world[7], -.116f, "vertical clearance");
+			Near(world[11], -.35f, "depth toward viewer");
+			Near(Pose.Facing(controller, hmd, Pose.Placement(fit), out _), 1, "readable after fit");
+			Assert(Pose.TryFitWrist(hand, Pose.Mul(origin, controller), Pose.Mul(origin, hmd), saved,
+				out var otherFit), "aligned in another tracking space");
+			EqualTransform(Pose.Placement(fit), Pose.Placement(otherFit), "fit is invariant");
+		}
+		Assert(!Pose.TryFitWrist(1, At(0, 0, .3f), hmd, saved, out _), "reject behind headset");
+		Assert(!Pose.TryFitWrist(2, null, hmd, saved, out _), "reject missing hand");
+		var start = At(-.27f, .22f, .12f);
+		var original = new WristPlacement { X = -.04f, Y = .02f, Z = .04f, Pitch = 0, Scale = 1.18f };
+		foreach (float pitch in new[] { -90f, -22f, 0f, 90f })
+		{
+			var end = At(-.24f, .21f, .12f, pitch, 26, 31);
+			Assert(Pose.TryDrag(start, end, original, out var result), "drag valid");
+			EqualTransform(Pose.Placement(result), At(-.01f, .01f, .04f, pitch, 26, 31), "center pivot");
+			Near(result.Scale, original.Scale, "drag preserves width");
+		}
+		Assert(!Pose.TryDrag(start, At(1, 0, 0), original, out var kept) && kept == original, "reject runaway drag");
+		var smooth = At(0, 0, 0, roll: 179);
+		var target = At(.01f, 0, 0, roll: -179);
+		Pose.SmoothGrip(smooth, target, .016);
+		Assert(Pose.IsRigid(smooth) && smooth[0] < -.99f && smooth[3] > 0 && smooth[3] < .01f,
+			"grip smoothing takes the short path");
+		Pose.SmoothGrip(smooth, target, .3);
+		EqualTransform(smooth, target, "settles without drift");
+	}
+
 	public static int Main()
 	{
 		HandPoses();
 		RollAndSingularities();
 		ReferenceSpace();
 		ViewAndInvalidPoses();
+		FitAndDrag();
 		Console.WriteLine($"Wrist placement: {assertions} assertions passed.");
 		return 0;
 	}

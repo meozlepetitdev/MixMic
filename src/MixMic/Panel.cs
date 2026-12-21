@@ -83,6 +83,7 @@ internal sealed partial class Panel : IDisposable
 	public Lyrics Lyrics;
 	public Action<int> CalibrateWrist;
 	public Action<int> AlignWrist;
+	public Action<int> FitWrist;
 	public Action<int> CancelWristAlignment;
 	public Action<int, bool> FinishWristPlacement;
 	public Func<int, WristPlacement> PreviewWristPlacement;

@@ -255,16 +255,19 @@ internal sealed partial class Panel
 		bool preview = draft != null;
 		WristAlignment alignment = WristAlignmentStatus?.Invoke(hand) ?? WristAlignment.None;
 		bool waiting = alignment == WristAlignment.Waiting;
+		bool busy = waiting || alignment == WristAlignment.Moving || alignment == WristAlignment.Scaling;
 
 		Button("fit-left", new RectangleF(56, 211, 136, 51), L.T("Gauche", "Left"),
 			() => placementHand = 1, selected: hand == 1, joinRight: true, persist: false);
 		Button("fit-right", new RectangleF(196, 211, 136, 51), L.T("Droite", "Right"),
 			() => placementHand = 2, selected: hand == 2, joinLeft: true, persist: false);
-		Button("fit-preview", new RectangleF(664, 211, 244, 51), L.T("Aperçu en VR", "Preview in VR"),
+		Button("fit-preview", new RectangleF(361, 211, 244, 51), L.T("Aperçu en VR", "Preview in VR"),
 			() => CalibrateWrist?.Invoke(hand), glyph: "watch", selected: preview,
 			enabled: vr.Connected && CalibrateWrist != null, persist: false);
-		Button("fit-align", new RectangleF(920, 211, 302, 51), L.T("Orienter vers moi", "Face me"),
-			() => AlignWrist?.Invoke(hand), filled: true, enabled: vr.Connected && AlignWrist != null && !waiting,
+		Button("fit-align", new RectangleF(618, 211, 272, 51), L.T("Orienter vers moi", "Face me"),
+			() => AlignWrist?.Invoke(hand), enabled: vr.Connected && AlignWrist != null && !busy, persist: false);
+		Button("fit-wrist", new RectangleF(903, 211, 319, 51), L.T("Caler au poignet", "Fit to wrist"),
+			() => FitWrist?.Invoke(hand), filled: true, enabled: vr.Connected && FitWrist != null && !busy,
 			persist: false);
 		Card(new RectangleF(45, 271, 585, 283), Theme.Container, 25);
 		Card(new RectangleF(652, 271, 583, 283), Theme.Container, 25);
@@ -315,7 +318,9 @@ internal sealed partial class Panel
 			WristAlignment.Waiting => L.T("Gardez le poignet immobile dans la position de lecture.", "Hold your wrist steady in a reading position."),
 			WristAlignment.Aligned => L.T("Orientation alignée. Vérifiez le cadran en VR avant d’enregistrer.", "Orientation aligned. Check the watch in VR before saving."),
 			WristAlignment.Unavailable => L.T("Suivi introuvable. Vérifiez le casque et la manette de ce côté.", "Tracking unavailable. Check your headset and the selected controller."),
-			_ when preview => L.T("Aperçu en cours. Enregistrez pour appliquer les changements.", "Previewing. Save to apply the changes."),
+			WristAlignment.Moving => L.T("Pour changer la taille, maintenez aussi la gâchette.", "Hold the trigger as well to resize."),
+			WristAlignment.Scaling => L.T("Avancez pour agrandir, reculez pour réduire.", "Push forward to enlarge, pull back to shrink."),
+			_ when preview => L.T("Fermez le tableau de bord SteamVR, visez la montre et serrez le grip.", "Close the SteamVR dashboard, aim at the watch and squeeze the grip."),
 			_ when !vr.Connected => L.T("Démarrez SteamVR pour essayer le placement en VR.", "Start SteamVR to preview the placement in VR."),
 			_ => L.T("Les réglages sont propres à chaque poignet.", "Each wrist has its own settings.")
 		};
@@ -326,7 +331,7 @@ internal sealed partial class Panel
 			() => FinishWristPlacement?.Invoke(hand, false), enabled: FinishWristPlacement != null, persist: false);
 		Button("fit-save", new RectangleF(1026, 561, 192, 42), L.T("Enregistrer", "Save"),
 			() => FinishWristPlacement?.Invoke(hand, true), filled: true, glyph: "check",
-			enabled: FinishWristPlacement != null && !waiting, persist: false);
+			enabled: FinishWristPlacement != null && !busy, persist: false);
 	}
 
 	private void DrawLanguage()

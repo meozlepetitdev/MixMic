@@ -7,7 +7,7 @@ using System.Globalization;
 
 namespace MixMic;
 
-internal enum WristAlignment { None, Waiting, Aligned, Unavailable }
+internal enum WristAlignment { None, Waiting, Aligned, Unavailable, Moving, Scaling }
 
 internal sealed partial class WristView : IDisposable
 {
@@ -29,7 +29,8 @@ internal sealed partial class WristView : IDisposable
 	private static readonly Rectangle BatterySummary = new Rectangle(232, 27, 86, 88);
 	private static readonly Rectangle LeftPage = new Rectangle(24, 565, 78, 57);
 	private static readonly Rectangle RightPage = new Rectangle(314, 565, 78, 57);
-	private static readonly Rectangle Align = new Rectangle(24, 133, 368, 58);
+	private static readonly Rectangle AutoFit = new Rectangle(24, 133, 222, 58);
+	private static readonly Rectangle Align = new Rectangle(252, 133, 140, 58);
 	private static readonly Rectangle LeftAxis = new Rectangle(24, 244, 78, 61);
 	private static readonly Rectangle RightAxis = new Rectangle(314, 244, 78, 61);
 	private static readonly Rectangle Minus = new Rectangle(24, 421, 182, 54);
@@ -57,7 +58,7 @@ internal sealed partial class WristView : IDisposable
 	};
 	private static readonly (string Id, Rectangle Area)[] PlacementButtons =
 	{
-		("cancel", HeaderAction), ("align", Align), ("axis-prev", LeftAxis), ("axis-next", RightAxis),
+		("cancel", HeaderAction), ("fit", AutoFit), ("align", Align), ("axis-prev", LeftAxis), ("axis-next", RightAxis),
 		("minus", Minus), ("plus", Plus), ("reset", Reset), ("done", Done)
 	};
 	private const int DevicesPerPage = 5;
@@ -132,6 +133,7 @@ internal sealed partial class WristView : IDisposable
 	public WristPlacement CalibrationPlacement => Adjusting ? draftPlacement : null;
 	public WristAlignment Alignment { get; private set; }
 	public long AlignmentRequestedAt { get; private set; }
+	public bool RecenterRequested { get; private set; }
 	public bool IsAnimating => Starting || Waking || previouslyAnimating || sweepingWord;
 
 	public WristView(Engine engine, Media media)
@@ -150,7 +152,7 @@ internal sealed partial class WristView : IDisposable
 
 	public string At(PointF point)
 	{
-		if (Starting) return "";
+		if (Starting || Grabbing) return "";
 		if (Waking && point.Y + WakeSlope * point.X > wakeFront + 24) return "";
 		if (Waking && screen != Screen.Player)
 		{
@@ -184,7 +186,7 @@ internal sealed partial class WristView : IDisposable
 				"mic" when !engine.MicFound => "",
 				"battery-prev" when batteryPage == 0 => "",
 				"battery-next" when batteryPage >= LastBatteryPage => "",
-				"align" or "done" when Alignment == WristAlignment.Waiting => "",
+				"fit" or "align" or "done" when Alignment == WristAlignment.Waiting => "",
 				_ => target.Id
 			};
 		}
@@ -200,7 +202,7 @@ internal sealed partial class WristView : IDisposable
 
 	public void Click(string id)
 	{
-		if (Starting) return;
+		if (Starting || Grabbing) return;
 		if (id == "update" && screen == Screen.Player && UpdateVersion != "") { ShowUpdate?.Invoke(); return; }
 		if (id == "tools" && screen == Screen.Player) { ChangeScreen(Screen.Volume); return; }
 		if (ToolsOpen) { ClickTool(id); return; }
@@ -211,6 +213,9 @@ internal sealed partial class WristView : IDisposable
 		{
 		case "adjust" when screen == Screen.Player && Settings.Wrist != 0:
 			BeginPlacement(Settings.Wrist);
+			return;
+		case "fit" when Adjusting:
+			RequestWristFit(editingHand);
 			return;
 		case "align" when Adjusting && Alignment != WristAlignment.Waiting:
 			RequestHeadAlignment(editingHand);
@@ -299,15 +304,19 @@ internal sealed partial class WristView : IDisposable
 		if (Adjusting) EndPlacement(save: false);
 		editingHand = hand;
 		draftPlacement = Placement.Copy();
-		axis = 0;
+		axis = 6;
 		ClearAlignment();
 		ChangeScreen(Screen.Placement);
 	}
 
-	public void RequestHeadAlignment(int hand)
+	public void RequestWristFit(int hand) => RequestAlignment(hand, true);
+	public void RequestHeadAlignment(int hand) => RequestAlignment(hand, false);
+
+	private void RequestAlignment(int hand, bool recenter)
 	{
 		BeginPlacement(hand);
-		if (CalibrationHand != hand || !Adjusting || Alignment == WristAlignment.Waiting) return;
+		if (CalibrationHand != hand || !Adjusting || Alignment == WristAlignment.Waiting || Grabbing) return;
+		RecenterRequested = recenter;
 		Alignment = WristAlignment.Waiting;
 		AlignmentRequestedAt = Stopwatch.GetTimestamp();
 	}
@@ -327,12 +336,14 @@ internal sealed partial class WristView : IDisposable
 
 	public void FinishPlacement(int hand, bool save)
 	{
-		if (!Adjusting || CalibrationHand != hand || (save && Alignment == WristAlignment.Waiting)) return;
+		if (!Adjusting || CalibrationHand != hand || (save && (Alignment == WristAlignment.Waiting || Grabbing))) return;
 		EndPlacement(save);
 	}
 
 	private void ClearAlignment()
 	{
+		ResetGrab();
+		RecenterRequested = false;
 		Alignment = WristAlignment.None;
 		AlignmentRequestedAt = 0;
 	}
@@ -428,7 +439,7 @@ internal sealed partial class WristView : IDisposable
 		{
 			screen = Screen.Placement;
 			editingHand = Settings.Wrist;
-			axis = 0;
+			axis = 6;
 		}
 		else screen = Screen.Player;
 		screenMotion.Snap((float)screen);
@@ -664,11 +675,16 @@ internal sealed partial class WristView : IDisposable
 		using var tile = Lift(g, MediaTile);
 		Color ink = t.Text;
 		Color rail = t.SecondaryContainer;
-		MaterialPaint.Fill(g, MediaTile, 40, 40, 20, 20, t.SurfaceLow);
+		float open = Arrival(MediaTile, WakeSpatial, 42);
+		float top = 40 + 36 * (1 - open), bottom = 20 + 56 * (1 - open);
+		Color surface = ExpressiveTheme.Blend(t.SurfaceLow, t.PrimaryContainer,
+			.75f * (1 - Unit(Arrival(MediaTile, WakeEffects, 54))));
+		MaterialPaint.Fill(g, MediaTile, top, top, bottom, bottom, surface);
 		Rectangle art = new Rectangle(32, track == null ? 166 : 144, 106, 106);
 		int inset = (int)Math.Round((1 - albumEntry.Value) * 14);
 		art.Inflate(-inset, -inset);
-		using var mask = MaterialPaint.Rosette(art, morphMotion.Value, introCurve);
+		float bloomAmount = Arrival(MediaTile, WakeSpatial, 78);
+		using var mask = MaterialPaint.Rosette(art, morphMotion.Value * bloomAmount, introCurve);
 		GraphicsState saved = g.Save();
 		g.SetClip(mask, CombineMode.Intersect);
 		if (cover == null || !media.DrawCover(g, art, cover)) landscape.Draw(g, art, t);
@@ -850,7 +866,8 @@ internal sealed partial class WristView : IDisposable
 		Color ink = low == null ? t.Alternate : t.Warning;
 		int level = low?.Battery ?? headset?.Battery ?? -1;
 		ButtonShape(g, r, "batteries", low == null ? t.SurfaceLow : t.ErrorContainer, ink, 43, press);
-		Gauge(g, 275, 71, 37, level, ink, t.SecondaryContainer);
+		int sweep = level > 0 ? (int)Math.Round(level * Unit(Arrival(BatterySummary, WakeEffects, 20))) : level;
+		Gauge(g, 275, 71, 37, sweep, ink, t.SecondaryContainer);
 		Panel.Glyph(g, low == null ? "headset" : "battery", 275, 59, 23, ink);
 		Label(g, level < 0 ? "—" : level + "%", 18, 2, ink, new RectangleF(242, 69, 66, 24), Center);
 	}
@@ -925,14 +942,18 @@ internal sealed partial class WristView : IDisposable
 		bool waiting = Alignment == WristAlignment.Waiting;
 		Color alignFill = waiting ? t.SurfaceHigh : t.PrimaryContainer;
 		Color alignInk = waiting ? t.Muted : t.OnPrimaryContainer;
-		ButtonShape(g, Align, "align", alignFill, alignInk, 29, press);
-		Label(g, L.T("Orienter vers moi", "Face me"), 23, 2, alignInk, Align, Center);
+		ButtonShape(g, AutoFit, "fit", waiting ? t.SurfaceHigh : t.Accent, waiting ? t.Muted : t.OnAccent, 29, press, 10);
+		Label(g, L.T("Caler au poignet", "Fit to wrist"), 22, 2, waiting ? t.Muted : t.OnAccent, AutoFit, Center);
+		ButtonShape(g, Align, "align", alignFill, alignInk, 10, press, 29);
+		Label(g, L.T("Face à moi", "Face me"), 20, 2, alignInk, Align, Center);
 		string status = Alignment switch
 		{
 			WristAlignment.Waiting => L.T("Gardez le poignet immobile…", "Hold your wrist steady…"),
-			WristAlignment.Aligned => L.T("Orientation alignée", "Orientation aligned"),
+			WristAlignment.Aligned => L.T("Cadran aligné · Vérifiez la position", "Aligned · Check the position"),
+			WristAlignment.Moving => L.T("Déplacez ou tournez la main", "Move or rotate your hand"),
+			WristAlignment.Scaling => L.T("Avancez pour agrandir", "Push forward to enlarge"),
 			WristAlignment.Unavailable => L.T("Casque et manette requis", "Headset and controller required"),
-			_ => L.T("Tournez le poignet comme pour lire l’heure", "Hold your wrist as you would to read the time")
+			_ => L.T("Visez et maintenez le grip pour déplacer", "Aim and hold grip to move")
 		};
 		Color statusInk = Alignment == WristAlignment.Aligned ? t.Alternate :
 			Alignment == WristAlignment.Unavailable ? t.Warning : t.Muted;
@@ -958,7 +979,7 @@ internal sealed partial class WristView : IDisposable
 			0 => L.T("+X vers la droite", "+X to the right"),
 			1 => L.T("+Y vers le haut", "+Y upwards"),
 			2 => L.T("−Z vers l’avant", "−Z forwards"),
-			6 => L.F("{0:0} % de la taille standard", "{0:0} % of standard size", value * 100),
+			6 => L.T("Grip + gâchette pour la taille", "Grip + trigger to resize"),
 			_ => L.T("Relative à la manette", "Relative to the controller")
 		};
 		MaterialPaint.Fill(g, new RectangleF(24, 310, 368, 106), 12, 12, t.SurfaceLow);
@@ -976,8 +997,8 @@ internal sealed partial class WristView : IDisposable
 		ButtonShape(g, Reset, "reset", t.SurfaceLow, t.Text, 26, press);
 		Label(g, L.T("Réinitialiser", "Reset"), 22, 2, t.Text, Reset, Center);
 		Color doneInk = waiting ? t.Muted : t.OnAccent;
-		ButtonShape(g, Done, "done", waiting ? t.SurfaceHigh : t.Accent, doneInk, 34, press);
-		Label(g, L.T("Enregistrer", "Save"), 23, 2, doneInk, Done, Center);
+		ButtonShape(g, Done, "done", waiting ? t.SurfaceHigh : Grabbing ? t.Alternate : t.Accent, doneInk, 34, press);
+		Label(g, Grabbing ? L.T("Relâchez le grip", "Release grip") : L.T("Enregistrer", "Save"), 23, 2, doneInk, Done, Center);
 	}
 
 	private static string SourceCaption(NowPlaying track)
@@ -1008,6 +1029,17 @@ internal sealed partial class WristView : IDisposable
 	{
 		if (hoverId == id) fill = ExpressiveTheme.Blend(fill, ink, .12f * Unit(hoverMotion.Value));
 		if (otherRadius < 0) otherRadius = radius;
+		if (Waking && screen == Screen.Player)
+		{
+			// Start as independent capsules, then join the inside corners.
+			float shapeArrival = Arrival(area, WakeFast, id == "play" ? 92 : 56);
+			float capsule = Math.Min(area.Height, area.Width) * .5f;
+			radius = capsule + (radius - capsule) * shapeArrival;
+			otherRadius = capsule + (otherRadius - capsule) * shapeArrival;
+			float tone = 1 - Unit(Arrival(area, WakeEffects, 34));
+			var t = ExpressiveTheme.Wrist;
+			fill = ExpressiveTheme.Blend(fill, id == "play" ? t.Alternate : t.PrimaryContainer, tone * .84f);
+		}
 		RectangleF shape = area;
 		if (pressedId == id)
 		{

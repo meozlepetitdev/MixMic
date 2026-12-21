@@ -21,7 +21,40 @@ internal sealed partial class WristView
 	private float WakeScale => .94f + .06f * wake.Value;
 	private float WakeX(float x) => (x - W * .5f * (1 - WakeScale)) / WakeScale;
 	private const float WakeSlope = .28f;
-	private float wakeFront;
+	private float wakeFront, wakeMs;
+
+	// All tiles sample the same Wear springs, with different launch times.
+	// Sampling once per millisecond avoids recalculating a spring for every hit
+	// test and keeps the motion identical after a skipped compositor frame.
+	private static readonly float[] WakeSpatial = SampleWake(MotionTokens.WearSpatialDefault);
+	private static readonly float[] WakeFast = SampleWake(MotionTokens.WearSpatialFast);
+	private static readonly float[] WakeEffects = SampleWake(MotionTokens.WearEffectsDefault);
+
+	private static float[] SampleWake(SpringSpec spec)
+	{
+		var values = new float[(int)(WakeSeconds * 1000) + 1];
+		var spring = new MotionSpring(0);
+		spring.Retarget(1, spec, 0);
+		for (int i = 1; i < values.Length; i++)
+		{
+			spring.Advance(i * Stopwatch.Frequency / 1000);
+			values[i] = spring.Value;
+		}
+		return values;
+	}
+
+	private float Arrival(RectangleF tile, float[] curve, float delay = 0)
+	{
+		if (!Waking || screen != Screen.Player) return 1;
+		float depth = tile.Y + tile.Height / 2 + WakeSlope * (tile.X + tile.Width / 2);
+		float launch = Math.Max(0, .39f * depth - 12);
+		if (tile == Playback) launch -= 28;
+		if (tile == Previous || tile == Next) launch += 24;
+		float age = wakeMs - launch - delay;
+		if (age <= 0) return 0;
+		float value = curve[Math.Min(curve.Length - 1, (int)age)];
+		return value + (1 - value) * Smooth((wakeMs - 450) / 50);
+	}
 
 	// Both the light and the tiles travel along y + slope*x. The ends of the
 	// ramp clear the bezel completely, including on the last pre-idle frame.
@@ -29,7 +62,8 @@ internal sealed partial class WristView
 	{
 		wake.Advance(tick);
 		float p = Unit((float)((tick - wakeStart) / (WakeSeconds * Stopwatch.Frequency)));
-		wakeFront = -170 + 1160 * (p + .19f * p * (1 - p));
+		wakeMs = p * (float)(WakeSeconds * 1000);
+		wakeFront = -170 + 1160 * (p + .22f * p * (1 - p));
 	}
 
 	private void DrawWakeGradient(Graphics g, ExpressiveTheme t)
@@ -39,13 +73,13 @@ internal sealed partial class WristView
 		var start = new PointF(-span * WakeSlope, wakeFront - span);
 		var end = new PointF(span * WakeSlope, wakeFront + span);
 		using var veil = new LinearGradientBrush(start, end, t.Background, t.Background);
-		Color tint = ExpressiveTheme.Blend(t.Background, t.Accent, .56f);
-		Color shade = ExpressiveTheme.Blend(t.Background, t.Accent, .16f);
+		Color tint = ExpressiveTheme.Blend(t.Background, t.Accent, .45f);
+		Color shade = ExpressiveTheme.Blend(t.Background, t.Accent, .10f);
 		veil.InterpolationColors = new ColorBlend
 		{
 			Positions = new[] { 0f, .39f, .43f, .472f, .5f, .525f, .55f, .58f, 1f },
 			Colors = new[] { Color.FromArgb(0, t.Alternate), Color.FromArgb(0, t.Alternate),
-				Color.FromArgb(16, t.Alternate), Color.FromArgb(64, t.Alternate), Color.FromArgb(133, tint),
+				Color.FromArgb(9, t.Alternate), Color.FromArgb(32, t.Alternate), Color.FromArgb(113, tint),
 				Color.FromArgb(222, shade), Color.FromArgb(253, t.Background), t.Background, t.Background }
 		};
 		g.FillRectangle(veil, 0, 0, W, H);
@@ -56,11 +90,11 @@ internal sealed partial class WristView
 	private (float Scale, float X, float Y) WakePose(RectangleF tile)
 	{
 		float cx = tile.X + tile.Width / 2, cy = tile.Y + tile.Height / 2;
-		float p = Unit((wakeFront - cy - WakeSlope * cx + 114) / 348);
-		if (p >= 1) return (1, 0, 0);
-		float remaining = 1 - 1.035f * Smooth(p / .78f) + .035f * Smooth((p - .78f) / .22f);
-		float shrink = .14f * remaining;
-		return (1 - shrink, cx * shrink, cy * shrink + 23 * remaining);
+		bool side = tile == Previous || tile == Next;
+		float remaining = 1 - Arrival(tile, side ? WakeFast : WakeSpatial);
+		float shrink = (side || tile == Playback ? .36f : tile == ClockTile ? .12f : .19f) * remaining;
+		float spread = side ? (W / 2 - cx) * .13f * remaining : 0;
+		return (1 - shrink, cx * shrink + spread, cy * shrink + (side ? 9 : 25) * remaining);
 	}
 
 	private readonly struct TileTransform : IDisposable
