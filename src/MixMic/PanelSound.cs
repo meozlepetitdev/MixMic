@@ -154,7 +154,7 @@ internal sealed partial class Panel
 		Text(L.T("Latence estimée dans MixMic", "Estimated latency in MixMic"), new RectangleF(56, 324, 590, 36), 20, Theme.Muted);
 		SoundDetail(56, 382, 590, L.T("Entrée", "Input"), engine.VoiceThroughApp ? "20 ms" : L.T("Steam Link direct", "Direct Steam Link"));
 		double processing = (engine.DenoiseActive ? Denoiser.DelayMs : 0) +
-			(engine.VoiceEffectActive ? VoiceChanger.DelayMs : 0);
+			engine.VoiceDelayExtra;
 		SoundDetail(56, 438, 590, L.T("Filtres de voix", "Voice filters"),
 			processing > 0 ? Math.Round(processing) + " ms" : L.T("Inactif", "Inactive"));
 		SoundDetail(56, 494, 590, L.T("Sortie", "Output"), engine.UseCable ? "CABLE Output" : "Steam Streaming Microphone");

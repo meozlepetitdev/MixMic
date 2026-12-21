@@ -297,7 +297,7 @@ internal sealed partial class Panel : IDisposable
 			break;
 		case 10:
 			Mix(engine.VoiceChange); Mix(engine.VoicePitch); Mix(engine.VoiceTone); Mix(engine.VoiceEffectActive);
-			Mix(engine.CanChangeVoice);
+			Mix(engine.CanChangeVoice); Mix(NoiseSuppression); Mix(engine.DenoiseActive);
 			if (!MotionPreferences.Reduced) Mix((int)(engine.VoicePeak * 18));
 			break;
 		case 6:

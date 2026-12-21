@@ -58,11 +58,11 @@ Les paroles défilent au rythme des lignes. Le surlignage progresse dans le mot 
 
 ## Changeur de voix
 
-Dans **Micro › Voix**, choisissez un profil et activez le changeur. Pour une voix un peu plus grave, commencez par **Velours**. Pour une voix légèrement plus aiguë, essayez **Claire**. Ajustez la hauteur puis la résonance par petits pas. **Réinitialiser** remet les deux réglages à zéro. Le bouton marche/arrêt conserve le profil choisi.
+Dans **Micro › Voix**, choisissez un profil et activez le changeur. Pour une voix un peu plus grave, commencez par **Velours**. Pour une voix légèrement plus aiguë, essayez **Claire**. Pour conserver les intonations et la hauteur d’origine, sélectionnez **Timbre seul**, puis ajustez le curseur vers **Chaud** ou **Brillant**. Si votre voix paraît métallique, essayez un seul filtre anti-bruit à la fois dans MixMic et VRChat. **Réinitialiser** remet les deux réglages à zéro. Le bouton marche/arrêt conserve le profil choisi.
 
 Avec un microphone USB ou un casque, sélectionnez son entrée dans **Micro**. Si vous utilisez le micro Steam Link, activez **Sortie VB-Cable** dans MixMic et choisissez **CABLE Output** dans VRChat. La voix en mode Steam Link direct ne traverse pas MixMic.
 
-Le traitement est local et désactivé par défaut. Il ajoute 16 ms au trajet du micro quand un réglage est actif. La musique est mélangée ensuite. Retrouvez le délai total estimé dans **Micro › Latence**. [Fonctionnement et limites](docs/VOICE.md)
+Le traitement est local et désactivé par défaut. Il ajoute 16 ms quand la hauteur est modifiée. Le mode **Timbre seul** fonctionne sans délai de mise en mémoire supplémentaire. La musique est mélangée ensuite. Retrouvez le délai total estimé dans **Micro › Latence**. [Fonctionnement et limites](docs/VOICE.md)
 
 ![Réglages du changeur de voix avec le profil Velours](docs/screenshots/fr/voix.png)
 

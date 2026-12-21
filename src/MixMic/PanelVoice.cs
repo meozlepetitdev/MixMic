@@ -27,13 +27,22 @@ internal sealed partial class Panel
 		bool enabled = engine.VoiceChange;
 		int pitch = engine.VoicePitch, tone = engine.VoiceTone;
 		bool neutral = pitch == 0 && tone == 0;
-		string name = neutral ? L.T("Originale", "Original") : L.T("Sur mesure", "Custom");
+		bool toneOnly = !neutral && pitch == 0;
+		string name = neutral ? L.T("Originale", "Original") : toneOnly
+			? L.T("Timbre seul", "Tone only") : L.T("Sur mesure", "Custom");
 		string status = !route ? L.T("Choisis un micro ou active la sortie VB-Cable", "Choose a mic or enable VB-Cable output")
 			: !enabled ? L.T("Désactivé · Tes réglages sont conservés", "Off · Your settings are saved")
 			: engine.VoiceMuted ? L.T("Micro coupé", "Mic muted")
 			: neutral ? L.T("Voix d’origine · Aucun délai ajouté", "Original voice · No added delay")
 			: !engine.VoiceEffectActive ? L.T("En attente du micro", "Waiting for microphone")
+			: toneOnly ? L.T("Actif · Hauteur d’origine", "Active · Original pitch")
 			: L.T("Actif · Micro uniquement", "Active · Microphone only");
+		if (enabled && route && !engine.VoiceMuted && NoiseSuppression && engine.DenoiseActive)
+		{
+			Card(new RectangleF(704, 122, 544, 48), t.ErrorContainer, 24);
+			Text(L.T("Deux filtres actifs ? Essaie sans l’anti-bruit VRChat.", "Two filters active? Try turning off VRChat noise suppression."),
+				new RectangleF(714, 122, 524, 48), 16, t.OnErrorContainer, true, StringAlignment.Center);
+		}
 
 		Card(new RectangleF(32, 182, 620, 438), t.SurfaceLow, 36);
 		SettingsToggleRow("voice-enabled", new RectangleF(52, 202, 580, 78), 0, 1,
@@ -64,10 +73,10 @@ internal sealed partial class Panel
 			(pitch + 40) / 80f, v => engine.VoicePitch = (int)Math.Round(v * 80) - 40,
 			display: (pitch / 10f).ToString("+0.0;-0.0;0.0"), centered: true, step: 1f/80);
 		VoiceEnds(337, L.T("Grave", "Low"), L.T("Aiguë", "High"));
-		Slider("voice-tone", new RectangleF(700, 386, 516, 66), L.T("Résonance", "Resonance"),
+		Slider("voice-tone", new RectangleF(700, 386, 516, 66), L.T("Timbre", "Tone"),
 			(tone + 8) / 16f, v => engine.VoiceTone = (int)Math.Round(v * 16) - 8,
-			display: tone.ToString("+0;-0;0") + " %", centered: true, step: 1f/16);
-		VoiceEnds(444, L.T("Sombre", "Dark"), L.T("Brillante", "Bright"));
+			display: tone.ToString("+0;-0;0"), centered: true, step: 1f/16);
+		VoiceEnds(444, L.T("Chaud", "Warm"), L.T("Brillant", "Bright"));
 		if (!route)
 		{
 			Button("voice-routing", new RectangleF(696, 500, 524, 90), L.T("Configurer l’entrée micro", "Set up microphone input"),
@@ -75,13 +84,14 @@ internal sealed partial class Panel
 		}
 		else
 		{
-			Card(new RectangleF(692, 495, 532, 99), t.Container, 26);
-			Glyph(g, "timer", 731, 545, 32, t.Alternate);
-			Text(L.T("Délai ajouté par le changeur", "Voice changer delay"), new RectangleF(761, 505, 442, 35),
-				18, t.Text, true);
-			Text(engine.VoiceEffectActive ? L.T("16 ms · Traitement local", "16 ms · Local processing")
-				: L.T("0 ms · 16 ms en traitement actif", "0 ms · 16 ms while processing"),
-				new RectangleF(761, 541, 442, 35), 17, t.Muted);
+			Button("voice-tone-only", new RectangleF(696, 500, 247, 88), L.T("Timbre seul", "Tone only"),
+				() => { if (engine.VoiceTone == 0) engine.VoiceTone = -4; engine.VoicePitch = 0; },
+				selected: toneOnly, glyph: toneOnly ? "check" : "voice", restRadius: 28);
+			Card(new RectangleF(953, 500, 269, 88), t.Container, 28);
+			Text(toneOnly ? L.T("Hauteur d’origine", "Original pitch") : L.T("Délai du changeur", "Changer delay"),
+				new RectangleF(969, 508, 237, 34), 18, t.Text, true, StringAlignment.Center);
+			Text(engine.VoiceDelayExtra + L.T(" ms · Traitement local", " ms · Local processing"),
+				new RectangleF(963, 542, 249, 33), 16, t.Muted, false, StringAlignment.Center);
 		}
 	}
 

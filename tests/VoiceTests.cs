@@ -20,7 +20,7 @@ internal static class VoiceTests
 		L.Set("fr");
 		Settings.Dir = Path.Combine(Path.GetTempPath(), "MixMic-voice-" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(Settings.Dir);
-		try { SignalTests(); RoutingTests(); PanelTests(); }
+		try { SignalTests(); RoutingTests(); PacketTests(); PanelTests(); }
 		finally { Directory.Delete(Settings.Dir, true); }
 		Console.WriteLine($"{checks} voice checks passed");
 	}
@@ -68,6 +68,26 @@ internal static class VoiceTests
 			double expected = hz * Math.Pow(2, shift / 120.0);
 			Assert(Math.Abs(measured/expected - 1) < .008, $"{hz} Hz, {shift} => {measured} vs {expected}");
 		}
+		// Tone only is causal. It must not consume a pitch buffer, reset
+		// individual cycles or change the position of a plosive.
+		dsp.Reset();
+		var transient = new float[4096];
+		transient[40] = transient[41] = .5f;
+		dsp.Process(transient, transient.Length, 0, -4);
+		Assert(transient[40] > .45f && transient[41] == transient[40], "No time shift in tone only");
+		Assert(Math.Abs(transient[40 + VoiceChanger.DelayFrames * 2]) < .001f, "No delayed voice");
+		dsp.Reset();
+		var sweep = new float[96000];
+		double phase = 0;
+		for (int i = 0; i < sweep.Length; i += 2)
+		{
+			phase += 2 * Math.PI * (160 + 60 * Math.Sin(i * Math.PI / 24000)) / 48000;
+			sweep[i] = sweep[i+1] = (float)(.45 * Math.Sin(phase));
+		}
+		dsp.Process(sweep, sweep.Length, -15, -3);
+		for (int i = 4800; i < sweep.Length; i += 2)
+			if (!(Math.Abs(sweep[i] - sweep[i-2]) < .045)) throw new Exception("Discontinuity in gliding vowel");
+		Assert(Array.TrueForAll(sweep, v => Math.Abs(v) < .6f), "Stable gliding vowel");
 		dsp.Reset();
 		var impulse = new float[6000];
 		impulse[2000] = 1;
@@ -131,6 +151,42 @@ internal static class VoiceTests
 		}
 	}
 
+	private static void PacketTests()
+	{
+		// 10 ms capture, 512-frame denoiser output, two render cadences.
+		foreach (int period in new[] { 96, 480 })
+		foreach (int block in new[] { 480, 512 })
+		{
+			var changer = new VoiceChanger();
+			var buffer = Ring.Voice();
+			var limiter = new Limiter();
+			var captured = new float[block * 2];
+			var output = new float[period * 2];
+			int pending = 0, index = 0;
+			double energy = 0;
+			for (int clock = 0; clock < 48000 * 3; clock += period)
+			{
+				if (clock % 480 == 0) pending += 480;
+				while (pending >= block)
+				{
+					for (int i = 0; i < captured.Length; i += 2)
+					{
+						double t = index++ / 48000.0;
+						double phase = 2 * Math.PI * 135 * t + 6 * Math.Sin(2 * Math.PI * 4 * t);
+						captured[i] = captured[i+1] = (float)(.25 * Math.Sin(phase) + .1 * Math.Sin(3 * phase));
+					}
+					changer.Process(captured, captured.Length, -15, -3);
+					buffer.Write(captured, captured.Length);
+					pending -= block;
+				}
+				buffer.Read(output, output.Length);
+				limiter.Process(output, output.Length);
+				for (int i = 0; i < output.Length; i += 2) energy += output[i] * output[i];
+			}
+			Assert(buffer.Underruns == 0 && energy > 1000, "Stream continuity");
+		}
+	}
+
 	private static void PanelTests()
 	{
 		Settings.ReduceMotion = true;
@@ -164,6 +220,14 @@ internal static class VoiceTests
 		engine.VoicePeak = .35f;
 		Refresh();
 		Save("voice-active");
+		Assert(engine.VoiceDelayExtra == 16, "Pitch latency");
+		Click(810, 535);
+		Assert(engine.VoicePitch == 0 && engine.VoiceTone == -3 && engine.VoiceDelayExtra == 0, "Tone mode");
+		Save("voice-natural");
+		panel.NoiseSuppression = engine.DenoiseActive = true;
+		Refresh();
+		Save("voice-filters");
+		panel.NoiseSuppression = engine.DenoiseActive = false;
 		Click(158, 565);
 		Assert(engine.VoiceTone == 3 && engine.VoicePitch == 15, "Clear profile");
 		panel.Pointer(new Point(1208,321), true);

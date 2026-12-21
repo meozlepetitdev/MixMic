@@ -43,6 +43,8 @@ internal class Engine : IDisposable
 	public bool CanChangeVoice => MicId != "" || UseCable;
 	public bool VoiceEffectRequested => VoiceChange && (VoicePitch != 0 || VoiceTone != 0);
 	public volatile bool VoiceEffectActive;
+	public int VoiceDelayExtra => VoiceEffectActive && VoicePitch != 0 ? VoiceChanger.DelayMs : 0;
+	private bool lastPitched;
 
 	public volatile bool Denoise;
 
@@ -218,7 +220,7 @@ internal class Engine : IDisposable
 			if (!(voiceKey == ""))
 			{
 				return 20.0 + (DenoiseActive ? Denoiser.DelayMs : 0.0) +
-					(VoiceEffectActive ? VoiceChanger.DelayMs : 0) + voiceRing.DelayMs + OutputLatencyMs;
+					VoiceDelayExtra + voiceRing.DelayMs + OutputLatencyMs;
 			}
 			return 0.0;
 		}
@@ -734,8 +736,9 @@ internal class Engine : IDisposable
 		else
 		{
 			const int fadeFrames = 96;
-			if (enabled != VoiceEffectActive)
+			if (enabled != VoiceEffectActive || (enabled && lastPitched != (pitch != 0)))
 			{
+				lastPitched = pitch != 0;
 				fromLeft = previousLeft;
 				fromRight = previousRight;
 				switchFade = fadeFrames;
