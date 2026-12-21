@@ -164,10 +164,16 @@ internal static class Program
 			Devices = new[]
 			{
 				new VrDeviceStatus(L.T("Casque", "Headset"), 84, isHeadset: true),
-				new VrDeviceStatus(L.T("Manette gauche", "Left controller"), 68),
-				new VrDeviceStatus(L.T("Manette droite", "Right controller"), 72, charging: true),
-				new VrDeviceStatus("Tracker 1", 39),
-				new VrDeviceStatus("Tracker 2")
+				new VrDeviceStatus(L.T("Manette gauche", "Left controller"), 68) { Slot = BodySlot.LeftHand },
+				new VrDeviceStatus(L.T("Manette droite", "Right controller"), 72, charging: true) { Slot = BodySlot.RightHand },
+				new VrDeviceStatus("Tracker 1", 39) { Tracker = true, Serial = "demo01", Slot = BodySlot.Waist },
+				new VrDeviceStatus("Tracker 2", 81) { Tracker = true, Serial = "demo02", Slot = BodySlot.Chest },
+				new VrDeviceStatus("Tracker 3", 14) { Tracker = true, Serial = "demo03", Slot = BodySlot.LeftFoot },
+				new VrDeviceStatus("Tracker 4", 62) { Tracker = true, Serial = "demo04", Slot = BodySlot.RightFoot },
+				new VrDeviceStatus("Tracker 5", 54) { Tracker = true, Serial = "demo05", Slot = BodySlot.LeftKnee },
+				new VrDeviceStatus("Tracker 6", 47) { Tracker = true, Serial = "demo06", Slot = BodySlot.RightKnee },
+				new VrDeviceStatus("Tracker 7", 76) { Tracker = true, Serial = "demo07", Slot = BodySlot.LeftElbow },
+				new VrDeviceStatus("Tracker 8", 58) { Tracker = true, Serial = "demo08", Slot = BodySlot.RightElbow }
 			}
 		};
 		var sampleTime = new DateTime(2026, 12, 15, 21, 38, 0);
@@ -176,9 +182,15 @@ internal static class Program
 		wrist.PreviewScreen("words");
 		wrist.Render(sampleTime);
 		wrist.Image.Save(Path.Combine(dir, "poignet-paroles.png"));
+		wrist.PreviewScreen("body");
+		wrist.Render(sampleTime);
+		wrist.Image.Save(Path.Combine(dir, "poignet-corps.png"));
 		wrist.PreviewScreen("batteries");
 		wrist.Render(sampleTime);
 		wrist.Image.Save(Path.Combine(dir, "poignet-batteries.png"));
+		wrist.Click("assign3");
+		wrist.Render(sampleTime);
+		wrist.Image.Save(Path.Combine(dir, "poignet-role.png"));
 		foreach (string tab in new[] { "volume", "alerts", "chrono" })
 		{
 			wrist.PreviewScreen(tab);

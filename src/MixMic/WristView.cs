@@ -145,6 +145,11 @@ internal sealed partial class WristView : IDisposable
 	public string At(PointF point)
 	{
 		if (ToolsOpen) return ToolAt(point);
+		if (screen == Screen.Batteries)
+		{
+			string hit = PowerAt(point);
+			if (hit != null) return hit;
+		}
 		var buttons = screen switch
 		{
 			Screen.Batteries => BatteryButtons,
@@ -183,6 +188,7 @@ internal sealed partial class WristView : IDisposable
 	{
 		if (id == "tools" && screen == Screen.Player) { ChangeScreen(Screen.Volume); return; }
 		if (ToolsOpen) { ClickTool(id); return; }
+		if (screen == Screen.Batteries && PowerClick(id)) return;
 		NowPlaying track = media.Now;
 		int available = MediaControls(track);
 		switch (id)
@@ -194,6 +200,9 @@ internal sealed partial class WristView : IDisposable
 			RequestHeadAlignment(editingHand);
 			return;
 		case "batteries" when screen == Screen.Player:
+			selecting = null;
+			bodyMode = Array.Exists(Devices, d => d.Tracker);
+			bodySpring.Snap(bodyMode ? 1 : 0);
 			batteryPage = 0;
 			ChangeScreen(Screen.Batteries);
 			return;
@@ -383,6 +392,7 @@ internal sealed partial class WristView : IDisposable
 
 	public void PreviewScreen(string name)
 	{
+		hasImage = false;
 		ClearAlignment();
 		draftPlacement = null;
 		editingHand = 0;
@@ -390,8 +400,11 @@ internal sealed partial class WristView : IDisposable
 		else if (name == "alerts") screen = Screen.Alerts;
 		else if (name == "chrono") screen = Screen.Timer;
 		else if (name == "words") screen = Screen.Words;
-		else if (name == "batteries")
+		else if (name == "batteries" || name == "body")
 		{
+			selecting = null;
+			bodyMode = name == "body";
+			bodySpring.Snap(bodyMode ? 1 : 0);
 			screen = Screen.Batteries;
 			batteryPage = 0;
 		}
@@ -472,7 +485,9 @@ internal sealed partial class WristView : IDisposable
 		float press = pressMotion.Value;
 		float morph = morphMotion.Value;
 		var tools = ToolFrame(tick, reduced);
-		bool animating = alertSwitch.IsActive || tabSpring.IsActive || morphMotion.IsActive || screenMotion.IsActive || pressMotion.IsActive ||
+		if (screen != Screen.Batteries || reduced) bodySpring.Snap(bodyMode ? 1 : 0);
+		else bodySpring.Advance(tick);
+		bool animating = bodySpring.IsActive || alertSwitch.IsActive || tabSpring.IsActive || morphMotion.IsActive || screenMotion.IsActive || pressMotion.IsActive ||
 			pressEffects.IsActive || opticalMotion.IsActive || lyricMotion.IsActive;
 		var state = (player ? time.Ticks / TimeSpan.TicksPerMinute : 0, track?.Title, track?.Artist, track?.AppId,
 			target, (int)position, (int)(track?.Duration ?? 0), cover, controls, lyrics, Settings.Lyrics, line, word, wordBlend,
@@ -769,7 +784,7 @@ internal sealed partial class WristView : IDisposable
 		foreach (VrDeviceStatus d in Devices)
 		{
 			if (d.IsHeadset) headset = d;
-			if (d.Battery >= 0 && d.Battery <= 20 && !d.Charging && (low == null || d.Battery < low.Battery)) low = d;
+			if (d.Battery >= 0 && d.Battery <= Settings.BatteryAlert && !d.Charging && (low == null || d.Battery < low.Battery)) low = d;
 		}
 		Color ink = low == null ? t.Alternate : t.Warning;
 		int level = low?.Battery ?? headset?.Battery ?? -1;
@@ -798,35 +813,38 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawPowerPage(Graphics g, ExpressiveTheme t, float press, float offset)
 	{
-		DrawPageTitle(g, t, "SteamVR", L.T("Batteries", "Batteries"), false, press);
+		if (selecting != null) { DrawAssignment(g, t, press); return; }
+		DrawPageTitle(g, t, null, L.T("Batteries", "Batteries"), false, press);
+		DrawPowerTabs(g, t, press);
 		if (Devices.Length == 0)
 		{
-			Fill(g, new RectangleF(22, 132, 372, 197), OuterCorner, t.SurfaceLow);
-			Panel.Glyph(g, "battery", 208, 200, 46, t.Alternate);
-			Label(g, L.T("Aucun appareil détecté", "No devices detected"), 22, 2, t.Text, new RectangleF(35, 241, 346, 55), Center);
+			Panel.Glyph(g, "battery", 208, 295, 64, t.Alternate);
+			Label(g, L.T("Aucun appareil détecté", "No devices detected"), 22, 2, t.Text, new RectangleF(35, 348, 346, 55), Center);
 			return;
 		}
+		if (bodyMode) { DrawSkeleton(g, t); return; }
 		GraphicsState content = g.Save();
-		g.TranslateTransform(offset, 0);
+		g.TranslateTransform(offset + 12 * bodySpring.Value, 0);
 		int first = batteryPage * DevicesPerPage;
 		int count = Math.Min(DevicesPerPage, Devices.Length - first);
 		for (int i = 0; i < count; i++)
 		{
 			VrDeviceStatus d = Devices[first + i];
-			int y = 130 + i * 84;
+			var row = PowerRow(i);
+			int y = row.Y;
 			float top = i == 0 ? 28 : JoinedCorner, bottom = i == count - 1 ? 28 : JoinedCorner;
-			MaterialPaint.Fill(g, new RectangleF(22, y, 372, 80), top, top, bottom, bottom, t.SurfaceLow);
-			Color ink = d.Battery < 0 ? t.Muted : d.Charging ? t.Alternate : d.Battery <= 20 ? t.Warning : t.Accent;
-			Gauge(g, 65, y + 40, 27, d.Battery, ink, t.SecondaryContainer);
-			Panel.Glyph(g, d.IsHeadset ? "headset" : "battery", 65, y + 40, 26, ink);
-			Label(g, d.Name, 20, 2, t.Text, new RectangleF(108, y + 8, 177, 64), Wrapped);
-			Label(g, d.Battery < 0 ? L.T("Inconnu", "Unknown") : d.Battery + "%",
-				d.Battery < 0 ? 17 : 26, 2, ink, new RectangleF(289, y + 8, 87, 64), Right);
-			if (d.Charging)
-			{
-				using var bolt = new Pen(t.Alternate, 2.8f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
-				g.DrawLines(bolt, new[] { new Point(292, y + 30), new Point(285, y + 40), new Point(294, y + 40), new Point(287, y + 50) });
-			}
+			bool editable = d.Tracker && !string.IsNullOrEmpty(d.Serial);
+			Color bg = editable && Hover == "assign" + i ? t.SurfaceHigh : t.SurfaceLow;
+			MaterialPaint.Fill(g, row, top, top, bottom, bottom, bg);
+			Color ink = PowerColor(d, t);
+			Gauge(g, 58, y + 34, 23, d.Battery, ink, t.SecondaryContainer);
+			Panel.Glyph(g, d.IsHeadset ? "headset" : "battery", 58, y + 34, 23, ink);
+			Label(g, d.Name, 19, 2, t.Text, new RectangleF(94, y + (d.Tracker ? 6 : 1), 171, d.Tracker ? 26 : 66), Left);
+			if (d.Tracker)
+				Label(g, SlotLabel(TrackerMap.Resolve(d)), 16, 1, t.Muted, new RectangleF(94, y + 33, 176, 26), Left);
+			Label(g, d.Battery < 0 ? "—" : d.Battery + "%", 23, 2, ink, new RectangleF(275, y, 80, 68), Right);
+			if (editable) Panel.Glyph(g, "right", 373, y + 34, 22, t.Muted);
+			if (d.Charging) Bolt(g, 271, y + 34, t.Alternate);
 		}
 		g.Restore(content);
 		if (LastBatteryPage > 0)

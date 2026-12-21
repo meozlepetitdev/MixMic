@@ -192,6 +192,7 @@ internal static class Settings
 		BatteryAlert = dictionary.TryGetValue("batteryAlert", out var battery) &&
 			int.TryParse(battery, out int limit) && (limit == 10 || limit == 15 || limit == 20 || limit == 25)
 			? limit : 15;
+		TrackerMap.Load(dictionary.TryGetValue("trackerMap", out var roles) ? roles : "");
 		WristLeft = Placement(dictionary, "wristLeft");
 		WristRight = Placement(dictionary, "wristRight");
 		if (dictionary.TryGetValue("mic", out var value))
@@ -245,6 +246,7 @@ internal static class Settings
 				"reduceMotion=" + (ReduceMotion ? 1 : 0),
 				"batteryAlertsEnabled=" + (BatteryAlertsEnabled ? 1 : 0),
 				"batteryAlert=" + BatteryAlert,
+				"trackerMap=" + TrackerMap.Serialize(),
 				"wristLeft=" + Placement(WristLeft),
 				"wristRight=" + Placement(WristRight),
 				"updates=" + (Updates ? 1 : 0),

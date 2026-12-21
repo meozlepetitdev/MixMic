@@ -14,6 +14,9 @@ namespace MixMic;
 internal sealed class VrDeviceStatus
 {
 	public uint Index;
+	public BodySlot Slot;
+	public bool Tracker;
+	public string Serial;
 	public string Name;
 	public int Battery;
 	public bool Charging;
@@ -25,6 +28,7 @@ internal sealed class VrDeviceStatus
 		Battery = battery;
 		Charging = charging;
 		IsHeadset = isHeadset;
+		if (isHeadset) Slot = BodySlot.Head;
 	}
 }
 
@@ -46,6 +50,42 @@ internal class Vr
 	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
 	[return: MarshalAs(UnmanagedType.I1)]
 	private delegate bool DBoolProperty(uint device, int property, ref int error);
+
+	[UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
+	private delegate uint DReadProperty(uint device, int property, StringBuilder value, uint size, ref int error);
+
+	[UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
+	private delegate void DReadSetting(string section, string key, StringBuilder value, uint size, ref int error);
+
+	private DReadProperty readProperty;
+	private DReadSetting readSetting;
+
+	private string DeviceString(uint device, int property)
+	{
+		int error = 0;
+		var text = new StringBuilder(512);
+		uint length = readProperty(device, property, text, 512, ref error);
+		return error == 0 && length > 1 && length <= 512 ? text.ToString() : "";
+	}
+
+	private BodySlot TrackerSlot(uint device, string serial)
+	{
+		if (readSetting == null) return BodySlot.None;
+		string type = DeviceString(device, 1036);
+		string[] keys = { type == "" ? "" : "/devices/" + type,
+			serial == "" ? "" : "/devices/htc/vive_tracker" + serial,
+			serial == "" ? "" : "/devices/lighthouse/" + serial };
+		var text = new StringBuilder(256);
+		foreach (string key in keys)
+		{
+			if (key.Length == 0) continue;
+			int error = 0;
+			text.Clear();
+			readSetting("trackers", key, text, 256, ref error);
+			if (error == 0 && text.Length != 0) return TrackerMap.Parse(text.ToString());
+		}
+		return BodySlot.None;
+	}
 
 	private DDeviceClass deviceClass;
 	private DConnected deviceConnected;
@@ -516,6 +556,10 @@ internal class Vr
 				controllerRole = Fn<DControllerRole>(intPtr2, 19);
 				boolProperty = Fn<DBoolProperty>(intPtr2, 22);
 				floatProperty = Fn<DFloatProperty>(intPtr2, 23);
+				readProperty = Fn<DReadProperty>(intPtr2, 28);
+				int optionalError = 0;
+				IntPtr settings = dGeneric("FnTable:IVRSettings_002", ref optionalError);
+				readSetting = settings == IntPtr.Zero ? null : Fn<DReadSetting>(settings, 9);
 				int num = Fn<DCreate>(intPtr, 65)("local.mixmic", "MixMic", ref main, ref thumb);
 				if (num != 0)
 				{
@@ -861,10 +905,12 @@ internal class Vr
 			if (!deviceConnected(i)) continue;
 			int type = deviceClass(i);
 			string name;
+			BodySlot slot = BodySlot.None;
 			if (type == 1) name = L.T("Casque", "Headset");
 			else if (type == 2)
 			{
 				int r = controllerRole(i);
+				slot = r == 1 ? BodySlot.LeftHand : r == 2 ? BodySlot.RightHand : BodySlot.None;
 				controller++;
 				name = r == 1 ? L.T("Manette gauche", "Left controller") :
 					r == 2 ? L.T("Manette droite", "Right controller") : L.T("Manette ", "Controller ") + controller;
@@ -885,12 +931,21 @@ internal class Vr
 				bool isCharging = boolProperty(i, 1011, ref error);
 				charging = error == 0 && isCharging;
 			}
-			result.Add(new VrDeviceStatus(name, battery, charging, type == 1) { Index = i });
+			var status = new VrDeviceStatus(name, battery, charging, type == 1) { Index = i };
+			if (type == 2) status.Slot = slot;
+			if (type == 3)
+			{
+				status.Tracker = true;
+				status.Serial = DeviceString(i, 1002);
+				status.Slot = TrackerSlot(i, status.Serial);
+			}
+			result.Add(status);
 		}
 		VrDeviceStatus[] old = Devices;
 		bool same = old.Length == result.Count;
 		for (int i = 0; same && i < old.Length; i++)
-			same = old[i].Index == result[i].Index && old[i].Name == result[i].Name && old[i].Battery == result[i].Battery &&
+			same = old[i].Index == result[i].Index && old[i].Slot == result[i].Slot && old[i].Serial == result[i].Serial &&
+				old[i].Name == result[i].Name && old[i].Battery == result[i].Battery &&
 				old[i].Charging == result[i].Charging && old[i].IsHeadset == result[i].IsHeadset;
 		if (!same) Devices = result.ToArray();
 	}
