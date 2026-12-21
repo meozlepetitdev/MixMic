@@ -133,5 +133,12 @@ internal static class WallpaperTests
 		int solid = wrist.Image.GetPixel(200, 125).ToArgb();
 		Settings.WristImage = true;
 		Assert(wrist.Render(time) && wrist.Image.GetPixel(200, 125).ToArgb() != solid, "Watch wallpaper refresh");
+		var desktop = ExpressiveTheme.Current;
+		Settings.WristAmoled = true;
+		Assert(wrist.Render(time) && wrist.Image.GetPixel(200, 125).ToArgb() == Color.Black.ToArgb(),
+			"Pure black watch with a bright wallpaper");
+		Assert(ExpressiveTheme.Current == desktop && Settings.WristImage, "Desktop and image preference unchanged");
+		Settings.WristAmoled = false;
+		Assert(wrist.Render(time) && wrist.Image.GetPixel(200, 125).ToArgb() != solid, "Restored wallpaper");
 	}
 }

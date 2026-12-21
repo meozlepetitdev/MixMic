@@ -41,7 +41,7 @@ internal static class UpdateInstaller
 		if (Process.Start(info) == null) throw new IOException("Unable to start update helper.");
 	}
 
-	public static int Run(string[] args)
+	public static int Run(string[] args, Action<string> report = null)
 	{
 		string target = null;
 		bool tray = Array.IndexOf(args, "--tray") >= 0;
@@ -99,9 +99,17 @@ internal static class UpdateInstaller
 				else added.Add(name);
 				File.Copy(source, dest, false);
 			}
-			Process.Start(new ProcessStartInfo(Path.Combine(target, "MixMic.exe"),
+			using var started = Process.Start(new ProcessStartInfo(Path.Combine(target, "MixMic.exe"),
 				"--updated" + (tray ? " --tray" : "") + (vr ? " --vr" : ""))
 			{ UseShellExecute = false, WorkingDirectory = target });
+			if (started == null) throw new IOException("MixMic did not start.");
+			// Keep the backup through the first seconds of startup. A normal quit
+			// is not a failure. Never replace files while the app may be running.
+			bool crashed;
+			try { crashed = started.WaitForExit(8000) && started.ExitCode != 0; }
+			catch (InvalidOperationException) { return 0; }
+			catch (System.ComponentModel.Win32Exception) { return 0; }
+			if (crashed) throw new IOException(L.T("Arrêt inattendu au démarrage.", "Unexpected exit during startup."));
 			try { Directory.Delete(backup, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
 			return 0;
 		}
@@ -127,8 +135,9 @@ internal static class UpdateInstaller
 				}
 			}
 			string details = rollbackErrors.Count == 0 ? "" : "\n" + L.T("Sauvegarde", "Backup") + " " + backup + "\n" + string.Join("\n", rollbackErrors);
-			MessageBox.Show(L.T("La mise à jour a échoué.", "The update failed.") + "\n" + ex.Message + details,
-				"MixMic", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			string message = L.T("La mise à jour a échoué.", "The update failed.") + "\n" + ex.Message + details;
+			if (report != null) report(message);
+			else MessageBox.Show(message, "MixMic", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			if (parentClosed && target != null && File.Exists(Path.Combine(target, "MixMic.exe")))
 			{
 				try { Process.Start(new ProcessStartInfo(Path.Combine(target, "MixMic.exe"), (tray ? "--tray " : "") + (vr ? "--vr" : ""))

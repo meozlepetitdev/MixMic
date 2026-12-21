@@ -221,8 +221,11 @@ internal sealed partial class Panel
 			value => SetComponent(2, value), display: seed.B.ToString(), cancel: RestoreColor);
 		Text(Settings.CustomColor, new RectangleF(59, 555, 240, 32), 17, Theme.Muted, true);
 
-		Text(L.T("Mouvement", "Motion"), new RectangleF(800, 392, 418, 57), 31, Theme.Text, true);
-		SettingsToggleRow("reduced-motion", new RectangleF(793, 467, 435, 76), 0, 1,
+		Text(L.T("Affichage", "Display"), new RectangleF(800, 385, 418, 48), 29, Theme.Text, true);
+		SettingsToggleRow("watch-amoled", new RectangleF(793, 439, 435, 70), 0, 2,
+			L.T("Montre AMOLED", "AMOLED watch"), L.T("Noir pur au poignet, sans image", "Pure black watch, no wallpaper"),
+			Settings.WristAmoled, () => Settings.WristAmoled = !Settings.WristAmoled);
+		SettingsToggleRow("reduced-motion", new RectangleF(793, 513, 435, 70), 1, 2,
 			L.T("Réduire les animations", "Reduce motion"),
 			MotionPreferences.SystemReduced ? L.T("Activé dans Windows", "Enabled by Windows")
 				: L.T("Sur le bureau et la montre", "On the desktop and watch"), MotionPreferences.Reduced,

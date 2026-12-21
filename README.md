@@ -9,6 +9,12 @@ No mic switching, nothing injected into the game. Runs in the SteamVR dashboard 
 
 The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.material.io/) interface with bottom navigation, shape-changing controls, and Roboto Flex typography. Choose a palette or reduce motion under **Settings › Appearance**. MixMic also follows the Windows animation setting. [Motion and spring settings](docs/MOTION.md)
 
+## Watch startup
+
+The first time you view the wrist player in VRChat, the logo turns into a clock and reveals the controls over **10 seconds**. Later wakes take **0.5 seconds**. Enable **Reduce motion** for direct access to the player.
+
+Choose **Settings › Appearance › AMOLED watch** for a pure black background on your wrist. Your palette stays active. Turn it off to restore your previous background.
+
 ## Background image
 
 Choose **Settings › Appearance › Background image** to pick a local JPG, PNG, BMP or GIF (first frame only, up to 32 MB, 36 megapixels and 16,384 pixels per side). The desktop, SteamVR dashboard and watch can use colors from the picture. Turn off **Image colors** to restore your palette. Adjust background dimming and card opacity, or turn off **Watch background** for a solid dial. **Remove** deletes only the local JPEG copy in %APPDATA%\MixMic\background.jpg.

@@ -175,6 +175,9 @@ internal class Perf : IDisposable
 		}
 	}
 
+	public volatile bool WatchVrChat;
+	public volatile int VrChatPid = -1;
+
 	private void Run()
 	{
 		stat = Marshal.AllocHGlobal(1024);
@@ -190,6 +193,21 @@ internal class Perf : IDisposable
 		do
 		{
 			long timestamp = Stopwatch.GetTimestamp();
+			if (!WatchVrChat) VrChatPid = -1;
+			else
+			{
+				try
+				{
+					var games = Process.GetProcessesByName("VRChat");
+					try { VrChatPid = games.Length == 0 ? 0 : games[0].Id; }
+					finally { foreach (var game in games) game.Dispose(); }
+				}
+				catch (InvalidOperationException) { }
+				catch (System.ComponentModel.Win32Exception) { }
+			}
+			// Only the performance tab consumes the detailed GPU and CPU history.
+			// Run one last sample on close so Sample releases its process buffer.
+			if (!Detailed && procBuf == IntPtr.Zero) continue;
 			try
 			{
 				Sample();

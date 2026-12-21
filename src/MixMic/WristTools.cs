@@ -84,7 +84,7 @@ internal sealed partial class WristView
 	public void Slide(float x)
 	{
 		if (!sliding || screen != Screen.Volume || float.IsNaN(x)) return;
-		float level = MusicLevel.Snap((x - 46) / 324);
+		float level = MusicLevel.Snap(((Waking ? WakeX(x) : x) - 46) / 324);
 		if (spotifySelected) engine.Spotify.Request(level);
 		else engine.Volume = MusicLevel.Gain(level);
 	}
@@ -179,10 +179,13 @@ internal sealed partial class WristView
 		}
 		if (screen == Screen.Volume)
 		{
+			float blend = Unit(sourceChoice.Value);
 			Button(SendChoice, "send-choice", L.T("Envoi micro", "Mic send"),
-				state.Spotify ? t.SurfaceHigh : t.Accent, state.Spotify ? t.Text : t.OnAccent, 31, 10);
+				ExpressiveTheme.Blend(t.Accent, t.SurfaceHigh, blend), ExpressiveTheme.Blend(t.OnAccent, t.Text, blend),
+				31, (int)(21 - 13 * sourceChoice.Value));
 			Button(SpotifyChoice, "spotify-choice", "Spotify",
-				state.Spotify ? t.Accent : t.SurfaceHigh, state.Spotify ? t.OnAccent : t.Text, 10, 31);
+				ExpressiveTheme.Blend(t.SurfaceHigh, t.Accent, blend), ExpressiveTheme.Blend(t.Text, t.OnAccent, blend),
+				(int)(8 + 13 * sourceChoice.Value), 31);
 			Fill(g, new RectangleF(24, 287, 368, 178), 37, t.SurfaceLow);
 			if (state.Volume < 0)
 			{
@@ -194,7 +197,7 @@ internal sealed partial class WristView
 			}
 			Label(g, state.Volume + " %", 62, 2, t.Accent, new RectangleF(30, 286, 356, 78), Center);
 			float x = 46 + state.Volume * 3.24f;
-			float h = state.Drag || Hover == "gain" ? 46 : 36;
+			float h = 36 + 10 * volumeThumb.Value;
 			if (x > 56) MaterialPaint.Fill(g, new RectangleF(46, 402 - h / 2, x - 56, h), h / 2, 5, t.Accent);
 			if (x < 360) MaterialPaint.Fill(g, new RectangleF(x + 10, 402 - h / 2, 360 - x, h), 5, h / 2, t.SecondaryContainer);
 			Fill(g, new RectangleF(x - 4, 370, 8, 64), 4, t.Alternate);

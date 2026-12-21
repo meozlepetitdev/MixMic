@@ -294,7 +294,7 @@ internal sealed partial class Panel : IDisposable
 			Mix(engine.Mics); Mix(engine.MicId); Mix(engine.HeadsetPresent); Mix(engine.DenoiseActive);
 			Mix(engine.DenoiseError); Mix(engine.Denoise); Mix(engine.VoiceVolume); Mix((int)(engine.VoicePeak * 18));
 			Mix(engine.Cable); Mix(engine.CablePresent); Mix(engine.LowLatency); Mix(engine.FastBroken);
-			Mix((int)engine.VoiceDelayMs); Mix(CableBuffer); Mix(OutputBluetooth); Mix(OutputName);
+			Mix((int)engine.VoiceDelayMs); Mix(engine.Underruns); Mix(CableBuffer); Mix(OutputBluetooth); Mix(OutputName);
 			break;
 		case 10:
 			Mix(engine.VoiceChange); Mix(engine.VoicePitch); Mix(engine.VoiceTone); Mix(engine.VoiceEffectActive);
@@ -305,7 +305,7 @@ internal sealed partial class Panel : IDisposable
 			Mix(perf.Version);
 			break;
 		case 7:
-			Mix(Auto); Mix(NoiseSuppression); Mix(StartWithWindows); Mix(Settings.CloseToTray);
+			Mix(Auto); Mix(NoiseSuppression); Mix(StartWithWindows); Mix(Settings.CloseToTray); Mix(Settings.WristAmoled);
 			Mix(Settings.CustomColor); Mix(Settings.Updates); Mix(Settings.Wrist); Mix(Settings.Lyrics); Mix(Settings.Lang);
 			if (settingsPage == 2)
 			{

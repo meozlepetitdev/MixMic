@@ -29,6 +29,16 @@ La navigation repose sur le ressort standard, avec un fondu sortant plus rapide 
 - SteamVR reçoit la texture Direct3D 11 persistante préparée sur son adaptateur graphique. MixMic attend la première image valide pour montrer le cadran et garde la précédente si une mise à jour échoue. Le transfert brut sert de secours avec une fréquence réduite. [Guide des textures d’overlay OpenVR](https://github.com/ValveSoftware/openvr/wiki/IVROverlay::SetOverlayRaw)
 - Le réglage **Réduire les animations** et la préférence Windows s’appliquent en direct. Les déplacements et rebonds sont supprimés dans ce mode. La montre conserve un fondu bref et un changement de teinte au contact. [Animations de la zone cliente dans Windows](https://learn.microsoft.com/en-us/windows/win32/winauto/client-area-animation)
 
+## Aperçu de la montre
+
+[WristEntrance.cs](../src/MixMic/WristEntrance.cs) déclenche le démarrage de 10 secondes au premier affichage confirmé du lecteur pour un nouveau processus VRChat. La séquence suit une horloge monotone même si le poignet sort du champ. Les commandes restent inactives pendant cette séquence. Aux réveils suivants, la montre passe de 94 % à sa taille finale en 500 ms et les zones tactiles suivent le cadran.
+
+Pour générer un aperçu hors ligne, lancez la commande suivante à la racine du dépôt puis ouvrez `out/Montre-1.10.0.html`. Le rendu utilise le code de la montre avec un morceau, une heure et des batteries de démonstration. La lecture au ralenti permet d’inspecter les transitions sans démarrer SteamVR.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/preview-wrist.ps1
+```
+
 ## Vérification
 
 ```powershell

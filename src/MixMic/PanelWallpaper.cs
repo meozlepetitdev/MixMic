@@ -85,8 +85,11 @@ internal sealed partial class Panel
 			L.T("Couleurs de l’image", "Image colors"), L.T("Adapter la palette au fond", "Match the palette to the image"),
 			active && Settings.MatchImage, () => Settings.MatchImage = !Settings.MatchImage, editable);
 		SettingsToggleRow("photo-wrist", new RectangleF(682, 299, 544, 79), 1, 2,
-			L.T("Fond sur la montre", "Watch background"), L.T("Afficher aussi l’image au poignet", "Show the image on your wrist too"),
-			active && Settings.WristImage, () => Settings.WristImage = !Settings.WristImage, editable);
+			L.T("Fond sur la montre", "Watch background"), Settings.WristAmoled
+				? L.T("Masqué par le mode AMOLED", "Hidden by AMOLED mode")
+				: L.T("Afficher aussi l’image au poignet", "Show the image on your wrist too"),
+			active && Settings.WristImage && !Settings.WristAmoled, () => Settings.WristImage = !Settings.WristImage,
+			editable && !Settings.WristAmoled);
 		Slider("photo-dim", new RectangleF(697, 411, 514, 68), L.T("Assombrir le fond", "Darken background"),
 			Settings.BackgroundDim, value => Settings.BackgroundDim = value, enabled: editable);
 		Slider("photo-opacity", new RectangleF(697, 506, 514, 68), L.T("Opacité des cartes", "Card opacity"),

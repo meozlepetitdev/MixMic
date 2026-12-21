@@ -494,6 +494,10 @@ internal class MainForm : Form
 	protected override void WndProc(ref Message message)
 	{
 		base.WndProc(ref message);
+		// Ask the supervisor to rescan after a hardware change. No device
+		// enumeration or audio initialization on the window thread.
+		if (message.Msg == 0x0219 && message.WParam.ToInt64() == 7 && engine != null)
+			engine.Dirty = true;
 		if (message.Msg == MotionPreferences.SettingsChangedMessage)
 		{
 			MotionPreferences.Refresh();
@@ -598,7 +602,8 @@ internal class MainForm : Form
 		vr.Pump();
 		UpdateVrPriority(vr.Connected);
 		int wristHand = wristView.Adjusting ? wristView.CalibrationHand : Settings.Wrist;
-		vr.UpdateWrist(wristHand, wristView);
+		perf.WatchVrChat = vr.Connected && wristHand != 0;
+		vr.UpdateWrist(wristHand, wristView, perf.VrChatPid);
 		bool flag = Visible && WindowState != FormWindowState.Minimized;
 		bool isVisible = vr.IsVisible;
 		perf.Detailed = (flag || isVisible) && panel.Tab == 6;
@@ -629,14 +634,16 @@ internal class MainForm : Form
 		int num;
 		if (!flag && !isVisible)
 		{
-			num = ((vr.Connected && wristHand > 0) ? 33 : 200);
+			num = vr.Connected && wristHand > 0 ? (vr.WristShown ? 33 : 50) : 200;
 		}
 		else
 		{
 			num = panel.Busy ? 15 : background && wristHand == 0 ? 100 : 45;
 		}
-		if (vr.WristAnimating || (vr.WristShown && (wristView.IsAnimating || wristView.CursorPoint.HasValue)))
+		if (vr.WristAnimating || (vr.WristShown && wristView.CursorPoint.HasValue))
 			num = Math.Min(16, num);
+		else if (vr.WristShown && wristView.IsAnimating)
+			num = Math.Min(wristView.Starting || vr.WristCompatibility ? 33 : 16, num);
 		if (timer.Interval != num)
 		{
 			timer.Interval = num;

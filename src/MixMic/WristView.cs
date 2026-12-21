@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.Drawing.Text;
 using System.Globalization;
 
 namespace MixMic;
@@ -131,7 +130,7 @@ internal sealed partial class WristView : IDisposable
 	public WristPlacement CalibrationPlacement => Adjusting ? draftPlacement : null;
 	public WristAlignment Alignment { get; private set; }
 	public long AlignmentRequestedAt { get; private set; }
-	public bool IsAnimating => previouslyAnimating || sweepingWord;
+	public bool IsAnimating => Starting || Waking || previouslyAnimating || sweepingWord;
 
 	public WristView(Engine engine, Media media)
 	{
@@ -149,6 +148,12 @@ internal sealed partial class WristView : IDisposable
 
 	public string At(PointF point)
 	{
+		if (Starting) return "";
+		if (Waking)
+		{
+			point.X = WakeX(point.X);
+			point.Y = (point.Y - (H * .5f + 215) * (1 - WakeScale)) / WakeScale;
+		}
 		if (screen == Screen.Player && UpdateVersion != "" && UpdateBadge.Contains(point)) return "update";
 		if (ToolsOpen) return ToolAt(point);
 		if (screen == Screen.Batteries)
@@ -192,6 +197,7 @@ internal sealed partial class WristView : IDisposable
 
 	public void Click(string id)
 	{
+		if (Starting) return;
 		if (id == "update" && screen == Screen.Player && UpdateVersion != "") { ShowUpdate?.Invoke(); return; }
 		if (id == "tools" && screen == Screen.Player) { ChangeScreen(Screen.Volume); return; }
 		if (ToolsOpen) { ClickTool(id); return; }
@@ -434,7 +440,30 @@ internal sealed partial class WristView : IDisposable
 
 	internal bool RenderFrame(DateTime time, long tick, bool reduced, double? samplePosition = null)
 	{
-		ExpressiveTheme theme = ExpressiveTheme.Current;
+		ExpressiveTheme theme = ExpressiveTheme.Wrist;
+		if (reduced || Adjusting) FinishEntrance();
+		double seconds = Starting ? (tick - introStart) / (double)Stopwatch.Frequency : 0;
+		if (Starting && seconds >= IntroSeconds) FinishEntrance();
+		if (Starting)
+		{
+			bloom.Advance(tick);
+			wordmark.Advance(tick);
+			clockIn.Advance(tick);
+			clockOut.Advance(tick);
+			reveal.Advance(tick);
+			if (seconds < 9.4)
+			{
+				using var intro = BeginWatch(Image, theme);
+				DrawIntro(intro, theme, seconds, time);
+				hasImage = false;
+				return true;
+			}
+		}
+		if (Waking)
+		{
+			wake.Advance(tick);
+			if (tick - wakeStart >= WakeSeconds * Stopwatch.Frequency) FinishEntrance();
+		}
 		bool player = MusicPage;
 		NowPlaying track = player ? media.Now : null;
 		Bitmap cover = track == null ? null : media.Cover;
@@ -492,9 +521,10 @@ internal sealed partial class WristView : IDisposable
 		float press = pressMotion.Value;
 		float morph = morphMotion.Value;
 		var tools = ToolFrame(tick, reduced);
+		bool detailsMoving = AdvanceDetails(tick, reduced, player, track);
 		if (screen != Screen.Batteries || reduced) bodySpring.Snap(bodyMode ? 1 : 0);
 		else bodySpring.Advance(tick);
-		bool animating = bodySpring.IsActive || alertSwitch.IsActive || tabSpring.IsActive || morphMotion.IsActive || screenMotion.IsActive || pressMotion.IsActive ||
+		bool animating = Starting || Waking || detailsMoving || bodySpring.IsActive || alertSwitch.IsActive || tabSpring.IsActive || morphMotion.IsActive || screenMotion.IsActive || pressMotion.IsActive ||
 			pressEffects.IsActive || opticalMotion.IsActive || lyricMotion.IsActive;
 		var state = (player ? time.Ticks / TimeSpan.TicksPerMinute : 0, track?.Title, track?.Artist, track?.AppId,
 			target, (int)position, (int)(track?.Duration ?? 0), cover, controls, lyrics, Settings.Lyrics, line, word, wordBlend,
@@ -504,16 +534,15 @@ internal sealed partial class WristView : IDisposable
 			Adjusting ? DisplayedPlacement(Placement) : 0, Alignment, reduced);
 		var photo = (Wallpaper.Revision, Settings.WristImage, Settings.BackgroundDim);
 		if (hasImage && lastVersion == UpdateVersion && lastPhoto == photo && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last)) return false;
-		using (Graphics g = Graphics.FromImage(Image))
+		using (Graphics g = BeginWatch(Image, theme))
 		{
-			g.SmoothingMode = SmoothingMode.AntiAlias;
-			g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-			g.Clear(Color.FromArgb(0, 0, 0, 0));
-			using GraphicsPath bezel = Panel.RoundPath(new RectangleF(1, 1, W - 2, H - 2), 73);
-			using (SolidBrush bg = new SolidBrush(theme.Background)) g.FillPath(bg, bezel);
-			using (Pen edge = new Pen(theme.OutlineVariant, 2)) g.DrawPath(edge, bezel);
-			g.SetClip(bezel);
-			if (Wallpaper.Active && Settings.WristImage) Wallpaper.Current.Draw(g, theme, true);
+			if (!Settings.WristAmoled && Wallpaper.Active && Settings.WristImage) Wallpaper.Current.Draw(g, theme, true);
+			if (Waking || Starting)
+			{
+				float scale = Waking ? WakeScale : .94f + .06f * reveal.Value;
+				g.TranslateTransform(W * .5f * (1 - scale), (H * .5f + 215) * (1 - scale));
+				g.ScaleTransform(scale, scale);
+			}
 			float offset = reduced ? 0 : Math.Max(-16, Math.Min(16, move * 11));
 			if (player)
 			{
@@ -532,10 +561,10 @@ internal sealed partial class WristView : IDisposable
 				if (!words) DrawTransport(g, theme, controls, target > 0, press, morph);
 				DrawStatusChip(g, theme, Microphone, "mic", engine.VoiceMuted ? "mic-off" : "mic",
 					!engine.MicFound ? L.T("Micro absent", "No mic") : engine.VoiceMuted ? L.T("Micro coupé", "Mic off") : L.T("Micro actif", "Mic on"),
-					engine.MicFound && !engine.VoiceMuted, true, press);
+					true, press);
 				DrawStatusChip(g, theme, Sending, "send", "source",
 					!engine.Enabled ? L.T("Envoi coupé", "Send off") : !engine.SourceFound ? L.T("Sans source", "No source") : L.T("Envoi actif", "Sending"),
-					engine.Enabled && engine.SourceFound, false, press);
+					false, press);
 				if (!words)
 				{
 					DrawBatteryPill(g, theme, press);
@@ -545,7 +574,8 @@ internal sealed partial class WristView : IDisposable
 			else if (screen == Screen.Batteries) DrawPowerPage(g, theme, press, offset);
 			else if (ToolsOpen) DrawTools(g, theme, press, tools, offset);
 			else DrawFitPage(g, theme, press);
-			if (CursorPoint is Point cursor)
+			g.ResetTransform();
+			if (!Starting && CursorPoint is Point cursor)
 			{
 				int r = Pressed != "" ? 5 : 8;
 				using var border = new Pen(Color.FromArgb(230, 15, 16, 23), 4);
@@ -559,6 +589,7 @@ internal sealed partial class WristView : IDisposable
 				using SolidBrush veil = new SolidBrush(Color.FromArgb((int)(dim * 255), theme.Background));
 				g.FillRectangle(veil, 0, 0, W, H);
 			}
+			if (Starting) DrawIntro(g, theme, seconds, time);
 		}
 		lastTools = tools;
 		lastVersion = UpdateVersion;
@@ -629,7 +660,9 @@ internal sealed partial class WristView : IDisposable
 		Color rail = t.SecondaryContainer;
 		MaterialPaint.Fill(g, new RectangleF(20, 132, 376, 174), 40, 40, 20, 20, t.SurfaceLow);
 		Rectangle art = new Rectangle(32, track == null ? 166 : 144, 106, 106);
-		using var mask = MaterialPaint.Rosette(art, morphMotion.Value);
+		int inset = (int)Math.Round((1 - albumEntry.Value) * 14);
+		art.Inflate(-inset, -inset);
+		using var mask = MaterialPaint.Rosette(art, morphMotion.Value, introCurve);
 		GraphicsState saved = g.Save();
 		g.SetClip(mask, CombineMode.Intersect);
 		if (cover == null || !media.DrawCover(g, art, cover)) landscape.Draw(g, art, t);
@@ -784,11 +817,13 @@ internal sealed partial class WristView : IDisposable
 	}
 
 	private void DrawStatusChip(Graphics g, ExpressiveTheme t, Rectangle r, string id, string icon, string text,
-		bool active, bool leading, float press)
+		bool leading, float press)
 	{
-		Color fill = active ? t.TertiaryContainer : leading ? t.ErrorContainer : t.SurfaceLow;
-		Color ink = active ? t.Alternate : leading ? t.Warning : t.Muted;
-		ButtonShape(g, r, id, fill, ink, leading ? 36 : 14, press, leading ? 14 : 36);
+		float on = Unit(leading ? micState.Value : sendState.Value);
+		Color fill = ExpressiveTheme.Blend(leading ? t.ErrorContainer : t.SurfaceLow, t.TertiaryContainer, on);
+		Color ink = ExpressiveTheme.Blend(leading ? t.Warning : t.Muted, t.Alternate, on);
+		float inside = 10 + on * 9;
+		ButtonShape(g, r, id, fill, ink, leading ? 36 : inside, press, leading ? inside : 36);
 		Panel.Glyph(g, icon, r.X + 26, r.Y + r.Height / 2f, 24, ink);
 		Label(g, text, 18, 2, ink, new RectangleF(r.X + 45, r.Y, r.Width - 53, r.Height), Left);
 	}
@@ -961,7 +996,7 @@ internal sealed partial class WristView : IDisposable
 	private void ButtonShape(Graphics g, Rectangle area, string id, Color fill, Color ink, float radius,
 		float press, float otherRadius = -1)
 	{
-		if (Hover == id) fill = ExpressiveTheme.Blend(fill, ink, .08f);
+		if (hoverId == id) fill = ExpressiveTheme.Blend(fill, ink, .12f * Unit(hoverMotion.Value));
 		if (otherRadius < 0) otherRadius = radius;
 		RectangleF shape = area;
 		if (pressedId == id)

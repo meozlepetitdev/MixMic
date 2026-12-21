@@ -6,6 +6,14 @@ MixMic mélange la musique d’une application et votre voix dans le micro utili
 
 Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3 Expressive](https://m3.material.io/), avec une navigation basse, des commandes qui changent de forme et une typographie Roboto Flex. **Réglages › Apparence** permet de choisir une palette ou de réduire les animations.
 
+## Démarrage de la montre
+
+Au premier affichage du lecteur dans VRChat, le logo se transforme en cadran puis laisse place aux commandes en **10 secondes**. Les réveils suivants durent **0,5 seconde**. Activez **Réduire les animations** pour accéder directement au lecteur.
+
+Dans **Réglages › Apparence › Montre AMOLED**, choisissez un fond noir pur au poignet. La palette reste active et l’image de fond revient quand vous désactivez le mode.
+
+[Voir le cadran de démarrage](docs/screenshots/fr/montre-demarrage.png) · [Voir le lecteur AMOLED](docs/screenshots/fr/amoled.png)
+
 ## Image de fond
 
 Dans **Réglages › Apparence › Image de fond**, choisissez une image sur le PC. MixMic en extrait une couleur dominante pour le bureau, le panneau SteamVR et la montre. Désactivez **Couleurs de l’image** pour retrouver votre palette. Réglez l’assombrissement et l’opacité des cartes, ou désactivez **Fond sur la montre** pour garder un cadran uni. La montre conserve un voile sombre pour que l’heure reste lisible.

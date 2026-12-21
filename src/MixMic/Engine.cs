@@ -112,9 +112,9 @@ internal class Engine : IDisposable
 
 	private Render render;
 
-	private Ring ring = Ring.Music();
+	private volatile Ring ring = Ring.Music();
 
-	private Ring voiceRing = Ring.Voice();
+	private volatile Ring voiceRing = Ring.Voice();
 
 	private string capturedSource = "";
 
@@ -306,13 +306,14 @@ internal class Engine : IDisposable
 					Dirty = false;
 					Step(dirty || num % 70 == 0);
 				}
-				num++;
 				Levels();
 			}
 			catch (Exception ex)
 			{
 				Error = ex.Message;
 			}
+			// An unavailable endpoint must not spin the full discovery pass at 25 Hz.
+			num = (num + 1) % 70;
 		}
 		while (!stop.WaitOne(40));
 		StopMic();
@@ -438,8 +439,11 @@ internal class Engine : IDisposable
 				{
 					text3 = render.Error;
 				}
-				render.Dispose();
-				render = null;
+				// Do not replay buffered speech/music on a newly connected endpoint.
+				StopCapture();
+				StopMic();
+				Error = text3 ?? "";
+				return;
 			}
 			else if (render == null)
 			{
@@ -455,6 +459,7 @@ internal class Engine : IDisposable
 				text3 = capture.Error;
 			}
 			StopCapture();
+			ring = Ring.Music();
 		}
 		else if (capture == null && flag3 && !flag && !PerAppCapture)
 		{
@@ -475,6 +480,7 @@ internal class Engine : IDisposable
 			}
 			voice.Dispose();
 			voice = null;
+			voiceRing = Ring.Voice();
 			VoiceEffectActive = false;
 			rawVoice = 0f;
 			DenoiseActive = false;

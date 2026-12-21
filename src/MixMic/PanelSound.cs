@@ -169,7 +169,8 @@ internal sealed partial class Panel
 			: L.T("Pour la latence minimale, utilisez une sortie filaire.", "Use a wired output for the lowest latency."),
 			new RectangleF(722, 428, 502, 64), 19, OutputBluetooth ? Theme.Warning : Theme.Muted, wrap: true);
 		if (CableBuffer > 0)
-			SoundDetail(722, 516, 502, L.T("Tampon VB-Cable", "VB-Cable buffer"), CableBuffer + " " + L.T("échantillons", "samples"));
+			SoundDetail(722, 499, 502, L.T("Tampon VB-Cable", "VB-Cable buffer"), CableBuffer + " " + L.T("échantillons", "samples"));
+		SoundDetail(722, 550, 502, L.T("Ruptures audio", "Audio underruns"), engine.Underruns.ToString());
 	}
 
 	private void SoundDetail(float x, float y, float width, string label, string value)

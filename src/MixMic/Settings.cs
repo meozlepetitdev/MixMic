@@ -25,6 +25,7 @@ internal static class Settings
 
 	public static bool MatchImage = true;
 	public static bool WristImage = true;
+	public static bool WristAmoled;
 	public static float BackgroundDim = .43f;
 	public static float CardOpacity = .73f;
 	public static bool ReduceMotion;
@@ -201,6 +202,7 @@ internal static class Settings
 		if (dictionary.TryGetValue("customColor", out var color) && color.Length == 7 && color[0] == '#' && int.TryParse(color.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)) CustomColor = color;
 		MatchImage = B(dictionary, "matchImage", true);
 		WristImage = B(dictionary, "wristImage", true);
+		WristAmoled = B(dictionary, "wristAmoled", false);
 		BackgroundDim = F(dictionary, "backgroundDim", .43f);
 		CardOpacity = F(dictionary, "cardOpacity", .73f);
 		if (float.IsNaN(BackgroundDim)) BackgroundDim = .43f;
@@ -268,6 +270,7 @@ internal static class Settings
 				"customColor=" + CustomColor,
 				"matchImage=" + (MatchImage ? 1 : 0),
 				"wristImage=" + (WristImage ? 1 : 0),
+				"wristAmoled=" + (WristAmoled ? 1 : 0),
 				"backgroundDim=" + BackgroundDim.ToString(invariantCulture),
 				"cardOpacity=" + CardOpacity.ToString(invariantCulture),
 				"reduceMotion=" + (ReduceMotion ? 1 : 0),

@@ -295,6 +295,7 @@ internal class Vr
 	private bool wristGpuFailed;
 	private bool wristFramePending;
 	private long lastWristRawUpload;
+	private long nextWristGpuAttempt, nextWristCreation;
 
 	private uint wristDevice = uint.MaxValue;
 
@@ -306,6 +307,7 @@ internal class Vr
 	private MotionSpring wristVisibility = new MotionSpring(0);
 
 	public bool WristAnimating => Connected && wrist != 0 && wristVisibility.IsActive;
+	public bool WristCompatibility => wristGpuFailed;
 
 	private bool wristShown;
 
@@ -488,15 +490,13 @@ internal class Vr
 		}
 	}
 
-	public static bool ServerRunning()
+	private int connectedServer;
+	public static bool ServerRunning() => ServerId() > 0;
+	private static int ServerId()
 	{
-		Process[] processesByName = Process.GetProcessesByName("vrserver");
-		Process[] array = processesByName;
-		foreach (Process process in array)
-		{
-			process.Dispose();
-		}
-		return processesByName.Length > 0;
+		Process[] servers = Process.GetProcessesByName("vrserver");
+		try { return servers.Length == 0 ? 0 : servers[0].Id; }
+		finally { foreach (Process process in servers) process.Dispose(); }
 	}
 
 	public static string CheckInterfaces()
@@ -518,11 +518,15 @@ internal class Vr
 
 	public void TryConnect()
 	{
-		if (Disabled || Connected)
-		{
-			return;
-		}
-		if (!ServerRunning())
+		if (Disabled) return;
+		int server;
+		try { server = ServerId(); }
+		catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { return; }
+		if (Connected && connectedServer == server) return;
+		// A crashed runtime sends no Quit event. Never use handles from
+		// the previous compositor against the new process.
+		if (Connected) Close(serverLost: true);
+		if (server == 0)
 		{
 			Status = L.T("SteamVR arrêté", "SteamVR not running");
 			return;
@@ -605,6 +609,7 @@ internal class Vr
 				v.y = 720f;
 				Fn<DScale>(intPtr, 49)(main, ref v);
 				sessionStart = Stopwatch.GetTimestamp();
+				connectedServer = server;
 				Connected = true;
 				Status = L.T("SteamVR connecté", "SteamVR connected");
 				using Bitmap b = Panel.Icon(128, bar: true);
@@ -769,7 +774,7 @@ internal class Vr
 		}
 	}
 
-	public void Close()
+	public void Close(bool serverLost = false)
 	{
 		if (Connected)
 		{
@@ -780,9 +785,12 @@ internal class Vr
 			alerts.Reset();
 			appliedPlacement = null;
 			Status = L.T("SteamVR arrêté", "SteamVR not running");
+			if (serverLost) wrist = 0;
 			ReleaseWrist();
 			rawScratch = null;
-			destroy(main);
+			if (!serverLost) destroy(main);
+			main = thumb = 0;
+			connectedServer = 0;
 			shutdown();
 			if (gpu != null)
 			{
@@ -831,6 +839,9 @@ internal class Vr
 		wristGpu?.Dispose();
 		wristGpu = null;
 		wristGpuFailed = wristFramePending = false;
+		nextWristGpuAttempt = nextWristCreation = 0;
+		dashboardSlide = false;
+		view?.EndSlide();
 		watchScratch = null;
 		view = null;
 		wristDevice = uint.MaxValue;
@@ -864,14 +875,18 @@ internal class Vr
 
 	private bool SubmitWristFrame(WristView frame, long now)
 	{
-		if (!wristGpuFailed)
+		if (!wristGpuFailed || now >= nextWristGpuAttempt)
 		{
 			Bitmap bitmap = frame.Image;
 			try
 			{
 				wristGpu ??= new GpuTexture(bitmap.Width, bitmap.Height, outputAdapter, gpu);
 				if (SubmitTexture(wrist, wristGpu, bitmap, new Rectangle(0, 0, bitmap.Width, bitmap.Height)))
+				{
+					wristGpuFailed = false;
+					watchScratch = null;
 					return true;
+				}
 			}
 			catch (Exception ex) when (ex is ExternalException || ex is ArgumentException ||
 				ex is DllNotFoundException || ex is EntryPointNotFoundException)
@@ -881,13 +896,9 @@ internal class Vr
 			wristGpu?.Dispose();
 			wristGpu = null;
 			wristGpuFailed = true;
+			nextWristGpuAttempt = now + 30 * Stopwatch.Frequency;
 		}
 
-		// Raw submission replaces the compositor image. Keep publishing useful
-		// updates, but skip most in-between animation frames in compatibility mode.
-		double interval = frame.IsAnimating ? .3 : .12;
-		if (lastWristRawUpload != 0 && now - lastWristRawUpload < Stopwatch.Frequency * interval)
-			return false;
 		lastWristRawUpload = now;
 		return Upload(wrist, frame.Image);
 	}
@@ -1045,7 +1056,7 @@ internal class Vr
 		return true;
 	}
 
-	public void UpdateWrist(int hand, WristView v)
+	public void UpdateWrist(int hand, WristView v, int game = 0)
 	{
 		long now = Stopwatch.GetTimestamp();
 		if (!Connected)
@@ -1072,9 +1083,11 @@ internal class Vr
 		}
 		if (wrist == 0)
 		{
+			if (now < nextWristCreation) return;
 			ulong h = 0uL;
 			if (createOverlay("local.mixmic.wrist", L.T("MixMic au poignet", "MixMic wrist"), ref h) != 0)
 			{
+				nextWristCreation = now + Stopwatch.Frequency;
 				if (v.Alignment == WristAlignment.Waiting &&
 					now - v.AlignmentRequestedAt >= Stopwatch.Frequency * 8) v.CompleteHeadAlignment(null);
 				return;
@@ -1122,8 +1135,11 @@ internal class Vr
 				distance < (wristFacing ? 1.05f : .92f);
 			if (v.Adjusting) facing = distance < 1.15f && gaze > -.2f;
 		}
+		bool wasFacing = wristFacing;
 		UpdateWristVisibility(tracked, facing, now);
-		bool wristInteractive = tracked && wristShown && wristFacing && facing;
+		if (wristFacing && tracked)
+			v.OnVisible(game, !wasFacing && !wristShown, now, MotionPreferences.Reduced);
+		bool wristInteractive = tracked && wristShown && wristFacing && facing && !v.Starting;
 		bool dashboard = wristInteractive && dashboardVisible();
 		if (dashboardSlide && !dashboard) { v.EndSlide(); dashboardSlide = false; }
 		if (!dashboard) laserHover = "";
@@ -1200,14 +1216,19 @@ internal class Vr
 			if (!wristFacing) HideWrist();
 			return;
 		}
-		wristFramePending |= v.Render() || view != v;
-		if (wristFramePending && SubmitWristFrame(v, Stopwatch.GetTimestamp()))
+		// Throttle before rasterization on the raw fallback. Never throttle
+		// visibility, pose tracking, haptics or input processing.
+		bool waitForUpload = wristGpuFailed && now < nextWristGpuAttempt &&
+			now - lastWristRawUpload < Stopwatch.Frequency * (v.CursorPoint.HasValue || v.Waking ? .065 : .12);
+		if (waitForUpload && !wristShown) return;
+		if (!waitForUpload) wristFramePending |= v.RenderFrame(DateTime.Now, now, MotionPreferences.Reduced) || view != v;
+		if (!waitForUpload && wristFramePending && SubmitWristFrame(v, now))
 		{
 			view = v;
 			wristFramePending = false;
 		}
 		// Present only after a frame succeeds, and retain the last frame on failure.
-		if (view == null) return;
+		if (view == null || (!wristShown && wristFramePending)) return;
 		SubmitWristAlpha(wristAlpha);
 		if (!wristShown && submittedWristAlpha > 0f)
 		{

@@ -27,6 +27,9 @@ Open the top-right watch button or Settings > Watch placement for a live preview
 Select Face me, hold the wrist still, then adjust the position and width as needed.
 Apply saves the placement for the selected wrist.
 Settings > Appearance lets you choose colors and reduce motion.
+The first watch view in VRChat plays a 10-second intro. Later wakes take 0.5 seconds.
+Reduce motion skips both animations. AMOLED watch uses a black background
+and keeps your chosen colors. Turn it off to restore the previous background.
 Choose Background image there to match colors to a local picture.
 Adjust dimming and card opacity, or turn off Watch background for a solid dial.
 Remove deletes the saved copy and leaves the original picture intact.

@@ -1,0 +1,34 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MixMic · Montre VR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111119;color:#eeedf8;font:17px system-ui;min-height:100vh;display:grid;place-items:center}
+main{width:min(94%,820px);display:flex;align-items:center;justify-content:center;gap:7%;padding:24px 0}
+img{width:min(44vw,385px,54vh);aspect-ratio:416/640;border-radius:18%/11.7%;box-shadow:0 20px 70px #0007;background:black}
+section{width:368px}small{color:#ace5d7;letter-spacing:2px;font-weight:650}h1{font-size:clamp(34px,5vw,52px);line-height:1;margin:20px 0}
+p{color:#c6c7db;line-height:1.55}button{background:#333446;color:#eeedf8;font:600 16px system-ui;padding:15px 19px;border:0;border-radius:12px;cursor:pointer}
+button:first-child{border-radius:29px 10px 10px 29px}button:last-child{border-radius:10px 29px 29px 10px}
+button[aria-pressed=true],#play{background:#c4c9ff;color:#181a38}button:hover{filter:brightness(1.13)}
+input{width:100%;margin:24px 0 15px;accent-color:#ace5d7}footer{display:flex;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums}
+#play{border-radius:30px;min-width:110px}@media(max-width:680px){main{flex-direction:column;gap:24px}section{width:min(94%,340px)}img{width:min(70vw,36vh)}h1{margin:10px 0}p{font-size:15px}}
+nav{display:flex;gap:4px}nav button{flex:1;padding:16px 8px;font-size:15px}#slow{border-radius:24px;padding:12px 15px}output{font-size:15px;color:#c6c7db}
+</style><main><img id="face" alt="Rendu de la montre MixMic en mode AMOLED"><section><small>MIXMIC　/　1.10.0</small><h1>Montre VR</h1>
+<p>Mode AMOLED · Aperçu du cadran avec des données de démonstration.</p>
+<nav><button id="intro">Démarrage</button><button id="wake">Réveil</button><button id="actions">Commandes</button></nav>
+<input id="seek" type="range" min="0" step="1" value="0" aria-label="Image">
+<footer><button id="play">Lecture</button><button id="slow" aria-pressed="false" aria-label="Ralenti">× 1</button><output id="time"></output></footer></section></main>
+<script>
+function init(){
+const el=id=>document.getElementById(id), play=el('play'),seek=el('seek'),face=el('face')
+let from=0,fps=30,raf=0,start=0,last=-1,speed=1
+function show(i){if(i===last)return; last=i;const [alpha,url]=frames[from+i];face.src=url;face.style.opacity=alpha/100;seek.value=i;el('time').value=(i/fps).toFixed(2)+' / '+(seek.max/fps).toFixed(2)+' s'}
+function stop(){cancelAnimationFrame(raf);raf=0;play.textContent='Lecture'}
+function run(now){let i=Math.min(+seek.max,Math.max(0,Math.floor((now-start)*fps*speed/1000)));show(i);if(i>=seek.max)stop();else raf=requestAnimationFrame(run)}
+function begin(){if(+seek.value>=+seek.max)show(0);start=performance.now()-1000*seek.value/(fps*speed);play.textContent='Pause';raf=requestAnimationFrame(run)}
+const clips={intro:[0,30,300],wake:[301,60,30],actions:[332,30,120]}
+function clip(key,go){stop();last=-1;const spec=clips[key];from=spec[0];fps=spec[1];seek.max=spec[2];for(const k in clips)el(k).setAttribute('aria-pressed',k===key);show(go?0:+seek.max);if(go)begin()}
+seek.oninput=()=>{stop();show(+seek.value)};play.onclick=()=>raf?stop():begin()
+for(const key in clips)el(key).onclick=()=>clip(key,true)
+el('slow').onclick=()=>{const running=raf;stop();speed=speed===1?.25:1;el('slow').textContent=speed===1?'× 1':'× 0,25';el('slow').setAttribute('aria-pressed',speed!==1);if(running)begin()}
+clip('intro',!matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
+const frames=[

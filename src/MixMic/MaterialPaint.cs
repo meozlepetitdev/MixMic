@@ -395,10 +395,11 @@ internal static class MaterialPaint
 			Vertex(8,0,5,6), Vertex(2,3.5f,2,6) });
 	}
 
-	public static GraphicsPath Rosette(RectangleF area, float bloom = 1)
+	public const int RosettePoints = 112;
+	public static GraphicsPath Rosette(RectangleF area, float bloom = 1, PointF[] curve = null)
 	{
-		const int points = 112;
-		var curve = new PointF[points];
+		const int points = RosettePoints;
+		curve ??= new PointF[points];
 		float cx = area.X + area.Width / 2f, cy = area.Y + area.Height / 2f;
 		for (int i = 0; i < points; i++)
 		{

@@ -50,6 +50,17 @@ internal sealed class ExpressiveTheme
 
 	private static Color photoSeed;
 	private static ExpressiveTheme photoPalette;
+	private ExpressiveTheme black;
+	public static ExpressiveTheme Wrist
+	{
+		get
+		{
+			var t = Current;
+			if (!Settings.WristAmoled) return t;
+			return t.black ??= new ExpressiveTheme(Color.Black, Blend(Color.Black, t.Surface, .4f),
+				Blend(Color.Black, t.Container, .58f), t.Hover, t.Outline, t.Text, t.Muted, t.Accent, t.Alternate);
+		}
+	}
 	public static ExpressiveTheme Current
 	{
 		get
