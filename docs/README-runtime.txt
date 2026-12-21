@@ -14,7 +14,10 @@ Use the other controller for playback, microphone mute, and music sending.
 With the SteamVR dashboard closed, point the other controller at the watch
 and press the trigger. VRChat may also receive the trigger. Direct touch is available.
 Select the clock or four dots to open Volume, Alerts, and Timer.
-Volume controls sent music. Alerts use two pulses at 15% by default.
+Volume lets you select Mic send or Spotify. Drag or tap the 5% buttons.
+Play a song in Spotify on this PC to adjust its Windows mixer volume
+from the Player screen or watch. No account linking is needed.
+Alerts use two pulses at 15% by default.
 Timer shows the SteamVR connection duration and a separate stopwatch.
 Select the battery ring to see the levels supported by your SteamVR devices.
 Open the top-right watch button or Settings > Watch placement for a live preview.

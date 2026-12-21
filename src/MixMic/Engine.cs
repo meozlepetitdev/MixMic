@@ -68,6 +68,8 @@ internal class Engine : IDisposable
 
 	public volatile float Volume = 0.35f;
 
+	public readonly SpotifyVolume Spotify = new();
+
 	public volatile float VoiceVolume = 1f;
 
 	public volatile float DuckAmount = 0.6f;
@@ -298,6 +300,7 @@ internal class Engine : IDisposable
 			try
 			{
 				bool dirty = Dirty;
+				Spotify.Sync(num % 10 == 0);
 				if (num % 10 == 0 || dirty)
 				{
 					Dirty = false;
@@ -500,11 +503,13 @@ internal class Engine : IDisposable
 		return (registryKey != null && int.TryParse(registryKey.GetValue("CurrentBuildNumber") as string, out result)) ? result : 0;
 	}
 
-	private static SourceInfo[] ListSources(string current)
+	private SourceInfo[] ListSources(string current)
 	{
 		Dictionary<string, SourceInfo> dictionary = new Dictionary<string, SourceInfo>(StringComparer.OrdinalIgnoreCase);
 		int id = Process.GetCurrentProcess().Id;
-		foreach (IMMDevice item in Wasapi.All(0))
+		var outputs = Wasapi.All(0);
+		Spotify.BeginScan();
+		foreach (IMMDevice item in outputs)
 		{
 			try
 			{
@@ -516,7 +521,7 @@ internal class Engine : IDisposable
 				{
 					e.GetSession(i, out var s);
 					IAudioSessionControl2 audioSessionControl = (IAudioSessionControl2)s;
-					audioSessionControl.GetProcessId(out var pid);
+					int result = audioSessionControl.GetProcessId(out var pid);
 					audioSessionControl.GetState(out var s2);
 					if (pid == 0 || pid == id || s2 == 2)
 					{
@@ -532,6 +537,12 @@ internal class Engine : IDisposable
 					{
 						continue;
 					}
+					catch (System.ComponentModel.Win32Exception)
+					{
+						continue;
+					}
+					// Shared sessions may also carry sound from other processes.
+					if (result == 0) Spotify.Consider(processName, s2, s);
 					if (!Hidden.Contains(processName))
 					{
 						if (!dictionary.TryGetValue(processName, out var value))
@@ -548,10 +559,11 @@ internal class Engine : IDisposable
 					}
 				}
 			}
-			catch (COMException)
+			catch (Exception ex) when (ex is COMException || ex is UnauthorizedAccessException)
 			{
 			}
 		}
+		Spotify.Sync(true);
 		if (current != "@cable" && current != "" && !dictionary.ContainsKey(current))
 		{
 			SourceInfo sourceInfo = new SourceInfo();

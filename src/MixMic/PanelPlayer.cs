@@ -149,30 +149,44 @@ internal sealed partial class Panel
 	{
 		RectangleF area = new RectangleF(804, 123, 444, 484);
 		Card(area, Theme.SurfaceLow, 42);
-		Text(L.T("Mixage", "Mixer"), new RectangleF(831, 139, 225, 57), 40, Theme.Alternate, true);
+		Text(L.T("Mixage", "Mixer"), new RectangleF(831, 132, 225, 50), 36, Theme.Alternate, true);
 		int lit = engine.Enabled && engine.SourceFound ? (int)(Clamp(engine.Peak) * 16) : 0;
 		for (int i = 0; i < 16; i++)
-			Card(new RectangleF(1078 + i * 9, 156, 5, 24), i < lit ? Theme.Alternate : Theme.SecondaryContainer, 2.5f);
+			Card(new RectangleF(1078 + i * 9, 146, 5, 24), i < lit ? Theme.Alternate : Theme.SecondaryContainer, 2.5f);
+		int spotify = engine.Spotify.Percent;
+		Card(new RectangleF(826, 185, 400, 76), Theme.TertiaryContainer, 25);
+		if (spotify >= 0)
+		{
+			Slider("spotify-volume", new RectangleF(845, 193, 360, 60),
+				engine.Spotify.Muted ? L.T("Spotify · Muet", "Spotify · Muted") : "Spotify · Windows",
+				spotify / 100f, engine.Spotify.Request, persist: false);
+		}
+		else
+		{
+			Text("Spotify · Windows", new RectangleF(847, 194, 360, 26), 18, Theme.OnTertiaryContainer, true);
+			Text(L.T("Lance un titre sur ce PC pour régler le son.", "Play a track on this PC to adjust the volume."),
+				new RectangleF(847, 221, 360, 27), 15, Theme.OnTertiaryContainer);
+		}
 		string status = !engine.Enabled ? L.T("Envoi en pause", "Sending paused")
 			: engine.SourceConflict ? L.T("Entrée et sortie sur le même câble", "Input and output share the cable")
 			: !engine.SourceFound ? L.T("La source audio est absente", "Audio source missing")
 			: !engine.MicFound ? L.T("Sortie micro indisponible", "Microphone output unavailable")
 			: L.T("La musique passe dans le micro", "Music is routed to the microphone");
-		MaterialPaint.Fill(g, new RectangleF(826, 202, 400, 82), 26, 26, 7, 7, Theme.SurfaceHigh);
-		Toggle("send", new RectangleF(832, 206, 388, 74), L.T("Transmettre", "Send music"), status,
+		MaterialPaint.Fill(g, new RectangleF(826, 269, 400, 68), 24, 24, 7, 7, Theme.SurfaceHigh);
+		Toggle("send", new RectangleF(832, 270, 388, 66), L.T("Transmettre", "Send music"), status,
 			engine.Enabled, () => engine.Enabled = !engine.Enabled);
 		float expansion = Clamp(duckExpansion.Value);
-		MaterialPaint.Fill(g, new RectangleF(826, 288, 400, 95), 7, 7, Theme.SurfaceHigh);
-		MaterialPaint.Fill(g, new RectangleF(826, 387, 400, 68 + 69 * expansion), 7, 7, 26, 26, Theme.SurfaceHigh);
-		Slider("music-volume", new RectangleF(845, 309, 360, 65), L.T("Volume de la musique", "Music volume"),
+		MaterialPaint.Fill(g, new RectangleF(826, 341, 400, 71), 7, 7, Theme.SurfaceHigh);
+		MaterialPaint.Fill(g, new RectangleF(826, 416, 400, 51 + 63 * expansion), 7, 7, 24, 24, Theme.SurfaceHigh);
+		Slider("music-volume", new RectangleF(845, 347, 360, 60), L.T("Musique envoyée au micro", "Music sent to mic"),
 			engine.Volume, value => engine.Volume = value);
-		Toggle("lower", new RectangleF(832, 392, 388, 58), L.T("Atténuer quand je parle", "Lower when I speak"), "",
+		Toggle("lower", new RectangleF(832, 416, 388, 51), L.T("Atténuer quand je parle", "Lower when I speak"), "",
 			engine.Duck, () => engine.Duck = !engine.Duck);
 		if (expansion > 0)
 		{
 			GraphicsState reveal = g.Save();
-			g.SetClip(new RectangleF(826, 448, 400, 70 * expansion), CombineMode.Intersect);
-			Slider("duck-level", new RectangleF(845, 449, 360, 58), L.T("Intensité de l’atténuation", "Reduction amount"),
+			g.SetClip(new RectangleF(826, 463, 400, 67 * expansion), CombineMode.Intersect);
+			Slider("duck-level", new RectangleF(845, 464, 360, 58), L.T("Intensité de l’atténuation", "Reduction amount"),
 				engine.DuckAmount, value => engine.DuckAmount = value, enabled: engine.Duck && expansion > .85f);
 			g.Restore(reveal);
 		}

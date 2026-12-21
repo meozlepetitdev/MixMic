@@ -34,9 +34,11 @@ Pour affiner la visée, ouvrez le tableau de bord SteamVR, visez la montre avec 
 
 Sélectionnez la ligne de paroles synchronisées pour l’agrandir. Les mots se colorent progressivement si la source donne leurs horaires. La flèche en haut à droite ramène au lecteur.
 
+Sur le PC, ouvrez **Lecteur › Mixage**. Lancez un morceau dans l’application Spotify pour faire apparaître le curseur **Spotify · Windows**. Il fonctionne même lorsque l’envoi au micro est coupé. Aucun compte Spotify à relier dans MixMic. Le volume général, les autres applications, le lecteur web et les appareils Spotify Connect distants ne sont pas pilotés par ce curseur.
+
 Touchez l’heure ou les quatre points à côté de la date pour ouvrir **Outils**.
 
-- [**Volume**](docs/screenshots/fr/poignet-volume.png) règle la musique envoyée au micro. Faites glisser le curseur ou utilisez les touches ±5 %. Le volume de Windows reste inchangé.
+- [**Volume**](docs/screenshots/fr/poignet-volume.png) propose **Envoi micro** et **Spotify**. Faites glisser le curseur ou utilisez les touches ±5 %. Le premier règle la musique transmise au micro. Le second contrôle Spotify dans le mélangeur Windows et respecte le mode muet.
 - [**Alertes**](docs/screenshots/fr/poignet-alerts.png) fait vibrer deux fois la manette du poignet quand un casque, une manette ou un tracker signale un niveau faible hors charge. Le seuil par défaut de 15 % peut être remplacé par 10, 20 ou 25 %. Le bouton de test fonctionne même si les alertes sont désactivées.
 - [**Chrono**](docs/screenshots/fr/poignet-chrono.png) indique le temps écoulé depuis la connexion de MixMic à SteamVR. Le chronomètre indépendant continue de tourner quand vous changez d’onglet. Mettez-le en pause pour le remettre à zéro. Il repart de zéro à chaque lancement de MixMic.
 - **Batteries VR** affiche le niveau du casque, des manettes et des trackers quand SteamVR le fournit. La montre signale aussi la charge et la batterie faible.

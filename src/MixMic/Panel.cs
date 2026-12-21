@@ -264,6 +264,7 @@ internal sealed partial class Panel : IDisposable
 			if (page == 0)
 			{
 				Mix(media.Cover); Mix(engine.Volume); Mix(engine.Duck); Mix(engine.DuckAmount);
+				Mix(engine.Spotify.Percent); Mix(engine.Spotify.Muted);
 				Mix((int)(engine.Peak * 16));
 			}
 			else

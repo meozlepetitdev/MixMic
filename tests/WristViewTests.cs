@@ -4,6 +4,22 @@ namespace MixMic;
 
 internal static class WristViewTests
 {
+    private sealed class TestSession : ISimpleAudioVolume
+    {
+        public float Level = .72f;
+        public int Writes;
+        public bool Muted, Closed;
+        public void SetMasterVolume(float v, ref Guid context)
+        {
+            if (Closed) throw new System.Runtime.InteropServices.COMException();
+            Writes++;
+            Level = v;
+        }
+        public void GetMasterVolume(out float v) => v = Level;
+        public void SetMute(int mute, ref Guid context) => throw new Exception("Unexpected mute change");
+        public void GetMute(out int mute) => mute = Muted ? 1 : 0;
+    }
+
     static int Main()
     {
         Settings.Dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MixMicTests-" + Guid.NewGuid().ToString("N"));
@@ -165,6 +181,72 @@ internal static class WristViewTests
         Check(engine.Volume == .55f,"fine up");
         Hit(110,510,"quieter",true);
         Check(engine.Volume == .50f,"fine down");
+        var spotify = engine.Spotify;
+        var unrelated = new TestSession();
+        var session = new TestSession();
+        spotify.BeginScan();
+        spotify.Consider("SpotifyHelper", 1, unrelated);
+        spotify.Consider("chrome", 1, unrelated);
+        spotify.Consider("Spotify", 2, unrelated);
+        spotify.Sync(true);
+        Hit(305,245,"spotify-choice",true);
+        Hit(208,402,"");
+        Hit(300,510,"");
+        Check(spotify.Percent == -1, "no fallback to browser or other apps");
+        spotify.Consider("Spotify", 0, unrelated);
+        spotify.Consider("SPOTIFY", 1, session);
+        spotify.Consider("Spotify", 0, unrelated);
+        spotify.Sync(true);
+        Check(spotify.Percent == 72 && session.Writes == 0, "discovery only reads");
+        view.CursorPoint = null;
+        view.Render();
+        view.Image.Save(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "spotify-watch.png"));
+        Hit(300,510,"louder",true);
+        Check(spotify.Percent == 77 && engine.Volume == .50f, "wrist Spotify step isolated");
+        view.CursorPoint = new Point(208,402);
+        view.Click("gain");
+        view.Slide(127);
+        view.EndSlide();
+        view.CursorPoint = null;
+        spotify.Sync(false);
+        Check(session.Level == .25f && session.Writes == 1 && unrelated.Writes == 0,
+            "coalesced Spotify input and active session only");
+        session.Muted = true;
+        session.Level = .4f;
+        spotify.Sync(true);
+        Check(spotify.Muted && spotify.Percent == 40 && view.Render(), "external mixer change");
+        spotify.Request(.33f);
+        spotify.Sync(false);
+        Check(spotify.Muted && session.Level == .33f, "leave Windows mute intact");
+        session.Muted = false;
+        session.Level = .4f;
+        spotify.Sync(true);
+        using (var perf = new Perf())
+        using (var panel = new Panel(engine, new Vr(), media, perf))
+        {
+            panel.Update();
+            panel.Image.Save(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "spotify-pc.png"));
+            panel.Pointer(new Point(1113,235),true);
+            panel.Up();
+            spotify.Sync(false);
+            Check(session.Level == .75f && engine.Volume == .5f, "desktop slider");
+            panel.Update();
+            panel.Pointer(new Point(1201,235),true);
+            panel.CancelPointer();
+            spotify.Sync(false);
+            Check(session.Level == .75f, "desktop drag cancel");
+        }
+        session.Closed = true;
+        spotify.Request(.9f);
+        spotify.Sync(false);
+        Check(spotify.Percent == -1 && engine.Volume == .50f, "session closed during input");
+        spotify.BeginScan();
+        session.Closed = false;
+        session.Level = .11f;
+        spotify.Consider("Spotify",0,session);
+        spotify.Sync(true);
+        Check(spotify.Percent == 11, "reopen paused without replaying old volume");
+        Hit(110,245,"send-choice",true);
         Hit(204,166,"alerts-tab",true);
         Hit(270,446,"limit2",true);
         Check(Settings.BatteryAlert == 20, "threshold");

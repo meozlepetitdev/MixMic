@@ -10,6 +10,8 @@ internal sealed partial class WristView
 	private static readonly string[] TabIcons = { "volume", "vibrate", "timer" };
 	private static readonly int[] Limits = { 10, 15, 20, 25 };
 	private static readonly Rectangle SliderZone = new Rectangle(24, 356, 368, 92);
+	private static readonly Rectangle SendChoice = new Rectangle(24, 214, 181, 62);
+	private static readonly Rectangle SpotifyChoice = new Rectangle(211, 214, 181, 62);
 	private static readonly Rectangle ToolLeft = new Rectangle(24, 477, 181, 80);
 	private static readonly Rectangle ToolRight = new Rectangle(211, 477, 181, 80);
 	private static readonly Rectangle AlertToggle = new Rectangle(24, 224, 368, 83);
@@ -20,16 +22,17 @@ internal sealed partial class WristView
 	private MotionSpring tabSpring;
 	private MotionSpring alertSwitch;
 	internal TimeSpan TimerElapsed => timer.Elapsed;
-	private (int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag) lastTools;
+	private (int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag, bool Spotify, bool Muted) lastTools;
 	private readonly Stopwatch timer = new Stopwatch();
 	public long SessionStart;
 	public bool TestVibration;
 	private bool sliding;
 	public bool Sliding => sliding;
 	private int startVolume;
-	private int Percent => (int)Math.Round(engine.Volume * 100);
+	private bool spotifySelected;
+	private int Percent => spotifySelected ? engine.Spotify.Percent : (int)Math.Round(engine.Volume * 100);
 
-	private (int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag) ToolFrame(long tick, bool reduced)
+	private (int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag, bool Spotify, bool Muted) ToolFrame(long tick, bool reduced)
 	{
 		int tab = (int)screen - (int)Screen.Volume;
 		if (!ToolsOpen || reduced || last.Screen < Screen.Volume) tabSpring.Snap(Math.Max(0, tab));
@@ -44,7 +47,8 @@ internal sealed partial class WristView
 		return (screen == Screen.Volume ? Percent : 0, Settings.BatteryAlertsEnabled ? Settings.BatteryAlert : 0,
 			clock ? (int)timer.Elapsed.TotalSeconds : 0,
 			clock && SessionStart > 0 ? (int)Math.Max(0, (tick - SessionStart) / Stopwatch.Frequency) : 0,
-			clock && timer.IsRunning, sliding);
+			clock && timer.IsRunning, sliding, screen == Screen.Volume && spotifySelected,
+			screen == Screen.Volume && spotifySelected && engine.Spotify.Muted);
 	}
 
 	private string ToolAt(PointF point)
@@ -55,6 +59,9 @@ internal sealed partial class WristView
 			if (TabBox(i).Contains(p)) return TabIds[i];
 		if (screen == Screen.Volume)
 		{
+			if (SendChoice.Contains(p)) return "send-choice";
+			if (SpotifyChoice.Contains(p)) return "spotify-choice";
+			if (Percent < 0) return "";
 			if (SliderZone.Contains(p)) return "gain";
 			if (ToolLeft.Contains(p)) return "quieter";
 			if (ToolRight.Contains(p)) return "louder";
@@ -77,14 +84,16 @@ internal sealed partial class WristView
 	public void Slide(float x)
 	{
 		if (!sliding || screen != Screen.Volume || float.IsNaN(x)) return;
-		engine.Volume = (float)Math.Round(Math.Min(1, Math.Max(0, (x - 46) / 324)), 2);
+		float level = (float)Math.Round(Math.Min(1, Math.Max(0, (x - 46) / 324)), 2);
+		if (spotifySelected) engine.Spotify.Request(level);
+		else engine.Volume = level;
 	}
 
 	public void EndSlide()
 	{
 		if (!sliding) return;
 		sliding = false;
-		if (startVolume != Percent) Settings.Save(engine);
+		if (!spotifySelected && startVolume != Percent) Settings.Save(engine);
 	}
 
 	private void ClickTool(string id)
@@ -99,7 +108,13 @@ internal sealed partial class WristView
 		}
 		if (screen == Screen.Volume)
 		{
-			if (id == "gain" && CursorPoint.HasValue)
+			if (id == "send-choice" || id == "spotify-choice")
+			{
+				EndSlide();
+				spotifySelected = id == "spotify-choice";
+			}
+			else if (Percent < 0) return;
+			else if (id == "gain" && CursorPoint.HasValue)
 			{
 				startVolume = Percent;
 				sliding = true;
@@ -107,8 +122,9 @@ internal sealed partial class WristView
 			}
 			else if (id == "quieter" || id == "louder")
 			{
-				engine.Volume = Math.Max(0, Math.Min(100, Percent + (id == "louder" ? 5 : -5))) / 100f;
-				Settings.Save(engine);
+				float level = Math.Max(0, Math.Min(100, Percent + (id == "louder" ? 5 : -5))) / 100f;
+				if (spotifySelected) engine.Spotify.Request(level);
+				else { engine.Volume = level; Settings.Save(engine); }
 			}
 		}
 		else if (screen == Screen.Alerts)
@@ -139,7 +155,7 @@ internal sealed partial class WristView
 		(seconds / 3600).ToString("00") + ":" + (seconds / 60 % 60).ToString("00") + ":" + (seconds % 60).ToString("00");
 
 	private void DrawTools(Graphics g, ExpressiveTheme t, float press,
-		(int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag) state, float offset)
+		(int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag, bool Spotify, bool Muted) state, float offset)
 	{
 		string Caption(int tab) => tab == 0 ? "Volume" : tab == 1 ? L.T("Alertes", "Alerts") : L.T("Chrono", "Timer");
 		DrawPageTitle(g, t, null, L.T("Outils", "Tools"), false, press);
@@ -163,9 +179,20 @@ internal sealed partial class WristView
 		}
 		if (screen == Screen.Volume)
 		{
-			Fill(g, new RectangleF(24, 221, 368, 244), 37, t.SurfaceLow);
-			Label(g, L.T("Musique envoyée", "Music sent to mic"), 22, 2, t.Muted, new RectangleF(32, 235, 352, 32), Center);
-			Label(g, state.Volume + " %", 76, 2, t.Accent, new RectangleF(30, 267, 356, 91), Center);
+			Button(SendChoice, "send-choice", L.T("Envoi micro", "Mic send"),
+				state.Spotify ? t.SurfaceHigh : t.Accent, state.Spotify ? t.Text : t.OnAccent, 31, 10);
+			Button(SpotifyChoice, "spotify-choice", "Spotify",
+				state.Spotify ? t.Accent : t.SurfaceHigh, state.Spotify ? t.OnAccent : t.Text, 10, 31);
+			Fill(g, new RectangleF(24, 287, 368, 178), 37, t.SurfaceLow);
+			if (state.Volume < 0)
+			{
+				Panel.Glyph(g, "volume", 208, 337, 40, t.Alternate);
+				Label(g, L.T("Lance un titre dans Spotify sur ce PC.", "Play a track in Spotify on this PC."),
+					22, 2, t.Text, new RectangleF(47, 364, 322, 85), CenteredWrap);
+				g.Restore(save);
+				return;
+			}
+			Label(g, state.Volume + " %", 62, 2, t.Accent, new RectangleF(30, 286, 356, 78), Center);
 			float x = 46 + state.Volume * 3.24f;
 			float h = state.Drag || Hover == "gain" ? 46 : 36;
 			if (x > 56) MaterialPaint.Fill(g, new RectangleF(46, 402 - h / 2, x - 56, h), h / 2, 5, t.Accent);
@@ -173,8 +200,11 @@ internal sealed partial class WristView
 			Fill(g, new RectangleF(x - 4, 370, 8, 64), 4, t.Alternate);
 			Button(ToolLeft, "quieter", "− 5 %", t.SecondaryContainer, t.Text, 40, 10);
 			Button(ToolRight, "louder", "+ 5 %", t.SecondaryContainer, t.Text, 10, 40);
-			Label(g, engine.Enabled ? L.T("Envoi actif", "Sending") : L.T("Envoi coupé", "Send off"), 19, 2,
-				engine.Enabled ? t.Alternate : t.Muted, new RectangleF(30, 568, 356, 40), Center);
+			string detail = state.Spotify
+				? (state.Muted ? L.T("Muet dans Windows", "Muted in Windows") : L.T("Mélangeur Windows", "Windows mixer"))
+				: (engine.Enabled ? L.T("Envoi actif", "Sending") : L.T("Envoi coupé", "Send off"));
+			Label(g, detail, 19, 2, (state.Spotify ? !state.Muted : engine.Enabled) ? t.Alternate : t.Muted,
+				new RectangleF(30, 568, 356, 40), Center);
 		}
 		else if (screen == Screen.Alerts)
 		{
