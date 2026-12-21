@@ -113,8 +113,27 @@ if ($Release) {
     $dist = Join-Path $root 'dist'
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
     $archive = Join-Path $dist "MixMic-$version.zip"
-    $tempArchive = Join-Path $dist "MixMic-$version.tmp.zip"
-    Compress-Archive -Path $runtime -DestinationPath $tempArchive -Force
+    # Windows PowerShell Compress-Archive may store backslashes. Updaters through
+    # 1.7.0 require the literal MixMic/ prefix in the ZIP central directory.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Add-Type -AssemblyName System.IO.Compression
+    $packageFiles = @('MixMic.exe', 'MixMic.exe.config', 'model/fastenhancer_b_spec.onnx',
+                      'README.txt', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt')
+    $tempArchive = Join-Path $dist ("MixMic-$version." + [Guid]::NewGuid().ToString('N') + '.tmp')
+    $zip = [IO.Compression.ZipFile]::Open($tempArchive, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in $packageFiles) {
+            $sourcePath = Join-Path $runtime $file
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $sourcePath, "MixMic/$file")
+        }
+    } finally { $zip.Dispose() }
+    $zip = [IO.Compression.ZipFile]::OpenRead($tempArchive)
+    try {
+        foreach ($file in $packageFiles) {
+            $entry = $zip.GetEntry("MixMic/$file")
+            if ($null -eq $entry -or $entry.Length -eq 0) { throw "Invalid package entry: MixMic/$file" }
+        }
+    } finally { $zip.Dispose() }
     Move-Item -LiteralPath $tempArchive -Destination $archive -Force
     $hash = Get-FileSha256 $archive
     Set-Content -LiteralPath ($archive + '.sha256') -Value "$hash  MixMic-$version.zip" -NoNewline

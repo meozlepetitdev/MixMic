@@ -361,9 +361,10 @@ internal class Updater
 			{
 				if (entry.Length > 67108864 || (expanded += entry.Length) > 134217728)
 					throw new Exception(L.T("Archive décompressée trop grande", "Expanded archive too large"));
-				if (entry.FullName.StartsWith("MixMic/", StringComparison.Ordinal) && !entry.FullName.EndsWith("/"))
+				string name = entry.FullName.Replace('\\', '/');
+				if (name.StartsWith("MixMic/", StringComparison.Ordinal) && !name.EndsWith("/"))
 				{
-					string fullPath = Path.GetFullPath(Path.Combine(text6, entry.FullName.Substring(7).Replace('/', Path.DirectorySeparatorChar)));
+					string fullPath = Path.GetFullPath(Path.Combine(text6, name.Substring(7).Replace('/', Path.DirectorySeparatorChar)));
 					if (!fullPath.StartsWith(value, StringComparison.OrdinalIgnoreCase))
 					{
 						throw new Exception(L.T("Archive refusée : chemin invalide", "Archive rejected: invalid path"));
