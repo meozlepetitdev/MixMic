@@ -10,6 +10,7 @@ internal sealed partial class WristView
 {
 	private const double IntroSeconds = 10;
 	private const double WakeSeconds = .5;
+	private const float ClockStart = 2.6f, ClockEnd = 7.5f;
 	private int gameSeen;
 	private long introStart = -1, wakeStart = -1;
 	private MotionSpring wake, bloom, wordmark, clockIn, clockOut, reveal;
@@ -38,8 +39,8 @@ internal sealed partial class WristView
 			wakeStart = -1;
 			Entry(ref bloom, tick, MotionTokens.WearSpatialSlow);
 			Entry(ref wordmark, tick + Stopwatch.Frequency * 9 / 10, MotionTokens.WearSpatialDefault);
-			Entry(ref clockIn, tick + Stopwatch.Frequency * 31 / 10, MotionTokens.WearSpatialSlow);
-			Entry(ref clockOut, tick + Stopwatch.Frequency * 66 / 10, MotionTokens.WearSpatialDefault);
+			Entry(ref clockIn, tick + (long)(Stopwatch.Frequency * ClockStart), MotionTokens.WearSpatialSlow);
+			Entry(ref clockOut, tick + (long)(Stopwatch.Frequency * ClockEnd), MotionTokens.WearSpatialDefault);
 			Entry(ref reveal, tick + Stopwatch.Frequency * 94 / 10, MotionTokens.WearSpatialSlow);
 		}
 		else
@@ -105,9 +106,9 @@ internal sealed partial class WristView
 		using (var bg = new SolidBrush(Ink(t.Background))) g.FillRectangle(bg, 0, 0, W, H);
 		float time = (float)seconds;
 		float cy = 320 - 42 * wordmark.Value - 30 * exit;
-		float size = (64 + 173 * bloom.Value) * (1 - .42f * exit);
 		float beat = (float)Math.Sin(time * Math.PI * .83);
 		float dial = Unit(clockIn.Value - clockOut.Value);
+		float size = (64 + 173 * bloom.Value + 16 * (clockIn.Value - clockOut.Value)) * (1 - .42f * exit);
 		float petals = (.64f + .35f * beat) * (1 - dial);
 		Color accent = ExpressiveTheme.Blend(t.Accent, t.Alternate, .5f - .5f * beat);
 		var saved = g.Save();
@@ -119,18 +120,9 @@ internal sealed partial class WristView
 
 		// Two wave strokes become the hands of a clock, then return to the logo.
 		float energy = Unit((time - .25f) * 2) * Unit((8.9f - time) * 1.8f);
-		if (dial > 0)
-		{
-			using var marker = new SolidBrush(Color.FromArgb((int)(opacity * dial * .72f), t.OnAccent));
-			for (int i = 0; i < 12; i++)
-			{
-				double theta = i * Math.PI / 6;
-				float d = i % 3 == 0 ? 10 : 5;
-				float radius = size * (.30f + .12f * dial);
-				g.FillEllipse(marker, W/2 + radius * (float)Math.Sin(theta) - d/2,
-					cy - radius * (float)Math.Cos(theta) - d/2, d, d);
-			}
-		}
+		var hands = dial > 0 ? ClockAngles(local, time) : default;
+		float unfold = Smooth((time - ClockStart - .10f) / .32f) * Smooth((ClockEnd + .14f - time) / .32f);
+		if (dial > 0) DrawClockMarks(g, t, cy, size, time, dial, hands.Minute);
 		using var stroke = new Pen(Ink(t.OnAccent)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
 		for (int i = -2; i <= 2; i++)
 		{
@@ -142,12 +134,12 @@ internal sealed partial class WristView
 			float width = size * .055f;
 			float x = W/2 + i * size * .106f * (1 - dial);
 			float length = Math.Max(.05f, (h - width) / 2) * (1 - dial);
-			double turn = i < 0 ? (local.Hour % 12 + local.Minute / 60.0) / 12 : local.Minute / 60.0;
-			double angle = (turn > .5 ? turn - 1 : turn) * 2 * Math.PI * dial;
-			float reach = hand ? dial * size * (i < 0 ? .21f : .32f) : 0;
-			stroke.Width = width * (hand ? 1 : 1 - dial);
+			double angle = i < 0 ? hands.Hour : hands.Minute;
+			float reach = hand ? unfold * size * (i < 0 ? .225f : .323f) : 0;
+			stroke.Width = width * (hand ? 1 - i * dial * .18f : 1 - dial);
 			g.DrawLine(stroke, x, cy + length, x + reach * (float)Math.Sin(angle), cy - length - reach * (float)Math.Cos(angle));
 		}
+		if (dial > 0) DrawSecondHand(g, t, accent, cy, size, time, dial, hands.Second, local.Millisecond);
 		float r = size * .58f;
 		using (var pen = new Pen(Ink(t.SurfaceHighest), 7)) g.DrawEllipse(pen, W/2-r, cy-r, 2*r, 2*r);
 		using (var pen = new Pen(Ink(t.Alternate), 7) { StartCap = LineCap.Round, EndCap = LineCap.Round })
@@ -158,9 +150,79 @@ internal sealed partial class WristView
 		float title = Unit(wordmark.Value);
 		Label(g, "MixMic", 54, 2, Color.FromArgb((int)(title * opacity), t.Text),
 			new RectangleF(0, 452 - 25 * wordmark.Value, W, 70), Center);
-		var caption = new RectangleF(0, 517 - 24 * wordmark.Value, W, 39);
-		Label(g, "VRChat", 21, 2, Color.FromArgb((int)(title * opacity * (1 - dial)), t.Alternate), caption, Center);
-		if (dial > 0) Label(g, local.ToString("HH:mm"), 23, 2, Color.FromArgb((int)(dial * opacity), t.Alternate), caption, Center);
+		float y = 517 - 24 * wordmark.Value;
+		Label(g, "VRChat", 21, 2, Color.FromArgb((int)(title * opacity * Unit(1 - 2 * dial)), t.Alternate),
+			new RectangleF(0, y - 14 * dial, W, 39), Center);
+		if (dial > 0) Label(g, local.ToString("HH:mm"), 29, 2, Color.FromArgb((int)(Unit(2 * dial - 1) * opacity), t.Alternate),
+			new RectangleF(0, y + 22 * (1 - clockIn.Value + clockOut.Value), W, 39), Center);
+	}
+
+	private static float Smooth(float x)
+	{
+		x = Unit(x);
+		return x * x * (3 - 2 * x);
+	}
+
+	// Wind each hand relative to its live angle, so midnight and dropped frames
+	// never reverse the sweep. The small overshoot settles before the next hand.
+	internal static (double Hour, double Minute, double Second) ClockAngles(DateTime local, float time)
+	{
+		double Remaining(float start, float duration)
+		{
+			float p = (time - ClockStart - start) / duration;
+			return 1 - 1.015 * Smooth(p / .84f) + .015 * Smooth((p - .84f) / .16f);
+		}
+		double s = local.TimeOfDay.TotalSeconds;
+		return (2 * Math.PI * (s / 43200 - .48 * Remaining(.17f, 1.58f)),
+			2 * Math.PI * (s / 3600 - 1.12 * Remaining(.24f, 2.28f)),
+			2 * Math.PI * (s / 60 - .86 * Remaining(1.48f, 1.85f)));
+	}
+
+	private static void DrawClockMarks(Graphics g, ExpressiveTheme t, float cy, float size,
+		float time, float dial, double minute)
+	{
+		using var marker = new Pen(t.OnAccent) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+		float winding = Smooth((time - ClockStart - .2f) / .35f) * Smooth((ClockStart + 2.55f - time) / .55f);
+		for (int i = 0; i < 12; i++)
+		{
+			float appear = Smooth((time - ClockStart - .055f * i) / .32f);
+			float leave = Smooth((ClockEnd + .1f - .04f * (11 - i) - time) / .25f);
+			float scale = dial * appear * leave;
+			if (scale < .01f) continue;
+			double theta = i * Math.PI / 6;
+			float pulse = winding * Unit((float)(Math.Cos(theta - minute) - .80) * 5);
+			float dx = (float)Math.Sin(theta), dy = -(float)Math.Cos(theta);
+			bool major = i % 3 == 0;
+			float outer = size * (.32f + .11f * scale + .018f * pulse);
+			float inner = outer - (major ? 11 : 2) * scale - 7 * pulse;
+			marker.Width = (major ? 9 : 6) * scale;
+			marker.Color = Color.FromArgb((int)(255 * scale * ((major ? .85f : .52f) + .15f * pulse)), t.OnAccent);
+			g.DrawLine(marker, W/2 + dx * inner, cy + dy * inner, W/2 + dx * outer, cy + dy * outer);
+		}
+	}
+
+	private static void DrawSecondHand(Graphics g, ExpressiveTheme t, Color face, float cy, float size,
+		float time, float dial, double angle, int millisecond)
+	{
+		float shown = Smooth((time - ClockStart - 1.36f) / .4f) * Smooth((ClockEnd - time) / .44f);
+		float dx = (float)Math.Sin(angle), dy = -(float)Math.Cos(angle);
+		float reach = size * .362f * shown;
+		if (shown > 0)
+		{
+			Color ink = ExpressiveTheme.Blend(t.OnAccent, face, .3f);
+			using var needle = new Pen(ink, 3.5f * shown) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+			g.DrawLine(needle, W/2 - dx * reach * .2f, cy - dy * reach * .2f,
+				W/2 + dx * reach, cy + dy * reach);
+			float tip = 5 * shown;
+			using var bead = new SolidBrush(ink);
+			g.FillEllipse(bead, W/2 + dx * reach - tip, cy + dy * reach - tip, 2 * tip, 2 * tip);
+		}
+		float pulse = (float)Math.Sin(Math.PI * Unit(millisecond / 410f));
+		float hub = (11 + 2.5f * pulse * shown) * dial;
+		using var rim = new SolidBrush(t.OnAccent);
+		using var pin = new SolidBrush(face);
+		g.FillEllipse(rim, W/2 - hub, cy - hub, 2 * hub, 2 * hub);
+		g.FillEllipse(pin, W/2 - hub * .44f, cy - hub * .44f, hub * .88f, hub * .88f);
 	}
 
 	private readonly PointF[] introCurve = new PointF[MaterialPaint.RosettePoints];

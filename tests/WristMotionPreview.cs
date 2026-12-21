@@ -38,7 +38,7 @@ internal static class WristMotionPreview
         void Frame(double t, string save = null, double position = 84)
         {
             long before = Stopwatch.GetTimestamp();
-            view.RenderFrame(date, At(t), false, position);
+            view.RenderFrame(date.AddSeconds(t), At(t), false, position);
             cost += (Stopwatch.GetTimestamp()-before)*1000.0/Stopwatch.Frequency;
             if(save != null) view.Image.Save(Path.Combine(dir, save + ".png"), ImageFormat.Png);
             using var png = new MemoryStream();
@@ -49,7 +49,7 @@ internal static class WristMotionPreview
         }
         view.OnVisible(341,true,start,false);
         opacity.Retarget(1,MotionTokens.WearEffectsDefault,start);
-        for(int i=0;i<=300;i++) Frame(i/30.0, i==120 ? "dial" : i==240 ? "intro" : i==300 ? "amoled" : null);
+        for(int i=0;i<=300;i++) Frame(i/30.0, i==186 ? "dial" : i==240 ? "intro" : i==300 ? "amoled" : null);
         view.OnVisible(341,true,At(11),false);
         opacity.Snap(0);
         opacity.Retarget(1,MotionTokens.WearEffectsDefault,At(11));

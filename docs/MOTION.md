@@ -39,6 +39,8 @@ Pour générer un aperçu hors ligne, lancez la commande suivante à la racine d
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/preview-wrist.ps1
 ```
 
+Dans l’onglet **Horloge** de l’aperçu, les graduations se déploient à partir de midi. Les aiguilles effectuent chacune un balayage, puis rejoignent l’heure locale. La trotteuse avance en continu et le pivot marque les secondes. Le calcul part de l’heure de chaque image et du temps écoulé depuis le début de la séquence. Il reste synchronisé après une perte de suivi.
+
 ## Vérification
 
 ```powershell

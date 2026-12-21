@@ -356,6 +356,24 @@ internal static class WristViewTests
         Check(engine.VoiceMuted == mutedBefore, "intro blocks underlying actions");
         Check(Frame(3000,12) && view.Starting, "intro in progress");
         view.OnVisible(341, true, tick*5, false);
+        Check(Frame(4000,12) && Frame(5300,12) && Frame(6200,12) && view.Starting, "clock sweep and settle");
+        var early = WristView.ClockAngles(now, 3.35f);
+        var late = WristView.ClockAngles(now, 4.5f);
+        Check(late.Hour > early.Hour && late.Minute - early.Minute > Math.PI &&
+            late.Second > early.Second, "hands wind forward at different speeds");
+        var precise = WristView.ClockAngles(now.AddMilliseconds(15500), 6.2f);
+        bool Aligned(double angle, double turns) =>
+            Math.Abs(Math.IEEERemainder(angle - turns * 2 * Math.PI, 2 * Math.PI)) < .000001;
+        Check(Aligned(precise.Hour, (9 + (38 + 15.5 / 60) / 60) / 12) &&
+            Aligned(precise.Minute, (38 + 15.5 / 60) / 60) && Aligned(precise.Second, 15.5 / 60),
+            "hands settle on local time including fractional seconds");
+        var midnight = now.Date.AddDays(1);
+        var preMidnight = WristView.ClockAngles(midnight.AddMilliseconds(-1), 6.4f);
+        var postMidnight = WristView.ClockAngles(midnight.AddMilliseconds(1), 6.402f);
+        Check(Aligned(postMidnight.Hour - preMidnight.Hour, .002 / 43200) &&
+            Aligned(postMidnight.Minute - preMidnight.Minute, .002 / 3600) &&
+            Aligned(postMidnight.Second - preMidnight.Second, .002 / 60), "midnight rollover is continuous");
+        Check(Frame(7500,12) && Frame(7900,12) && view.Starting, "clock folds back into logo");
         Check(Frame(9450,12) && Frame(9999,12) && view.Starting, "tracking return keeps original timeline");
         Check(Frame(10000,12) && !view.Starting && !view.Waking, "10 s handoff");
         Check(!Frame(10050,12) && !view.IsAnimating, "no idle draws after intro");
