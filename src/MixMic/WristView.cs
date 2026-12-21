@@ -147,13 +147,13 @@ internal sealed partial class WristView : IDisposable
 	public void Dispose()
 	{
 		landscape.Dispose();
+		tileLayer?.Dispose();
 		Image.Dispose();
 	}
 
 	public string At(PointF point)
 	{
 		if (Starting || Grabbing) return "";
-		if (Waking && point.Y + WakeSlope * point.X > wakeFront + 24) return "";
 		if (Waking && screen != Screen.Player)
 		{
 			point.X = WakeX(point.X);
@@ -589,7 +589,6 @@ internal sealed partial class WristView : IDisposable
 			else if (ToolsOpen) DrawTools(g, theme, press, tools, offset);
 			else DrawFitPage(g, theme, press);
 			g.ResetTransform();
-			if (Waking) DrawWakeGradient(g, theme);
 			if (!Starting && CursorPoint is Point cursor)
 			{
 				int r = Pressed != "" ? 5 : 8;
@@ -641,7 +640,8 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawFace(Graphics g, ExpressiveTheme t, DateTime time)
 	{
-		using var tile = Lift(g, ClockTile);
+		using var tile = Lift(ref g, ClockTile);
+		if (tile.Hidden) return;
 		if (Hover == "tools" || Pressed == "tools")
 			Fill(g, new RectangleF(20, 17, 205, 103), 36, t.SurfaceHigh);
 		Panel.Glyph(g, "grid", 204, 102, 27, t.Alternate);
@@ -672,7 +672,8 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawMedia(Graphics g, ExpressiveTheme t, NowPlaying track, Bitmap cover, double position)
 	{
-		using var tile = Lift(g, MediaTile);
+		using var tile = Lift(ref g, MediaTile);
+		if (tile.Hidden) return;
 		Color ink = t.Text;
 		Color rail = t.SecondaryContainer;
 		float open = Arrival(MediaTile, WakeSpatial, 42);
@@ -774,7 +775,8 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawLyricsStrip(Graphics g, ExpressiveTheme t, LyricsSet lyrics, int line, int word, float wordProgress)
 	{
-		using var tile = Lift(g, LyricCard);
+		using var tile = Lift(ref g, LyricCard);
+		if (tile.Hidden) return;
 		if (media.Now == null && Devices.Length > 0)
 		{
 			ButtonShape(g, Rectangle.Round(LyricCard), "batteries", t.SurfaceLow, t.Text, 28, pressMotion.Value);
@@ -842,7 +844,8 @@ internal sealed partial class WristView : IDisposable
 	private void DrawStatusChip(Graphics g, ExpressiveTheme t, Rectangle r, string id, string icon, string text,
 		bool leading, float press)
 	{
-		using var tile = Lift(g, r);
+		using var tile = Lift(ref g, r);
+		if (tile.Hidden) return;
 		float on = Unit(leading ? micState.Value : sendState.Value);
 		Color fill = ExpressiveTheme.Blend(leading ? t.ErrorContainer : t.SurfaceLow, t.TertiaryContainer, on);
 		Color ink = ExpressiveTheme.Blend(leading ? t.Warning : t.Muted, t.Alternate, on);
@@ -854,7 +857,8 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawBatteryPill(Graphics g, ExpressiveTheme t, float press)
 	{
-		using var tile = Lift(g, BatterySummary);
+		using var tile = Lift(ref g, BatterySummary);
+		if (tile.Hidden) return;
 		Rectangle r = BatterySummary;
 		VrDeviceStatus headset = null;
 		VrDeviceStatus low = null;
@@ -1016,7 +1020,8 @@ internal sealed partial class WristView : IDisposable
 	private void DrawIconButton(Graphics g, Rectangle area, string id, string glyph, Color fill, Color ink,
 		float radius, float press, float otherRadius = -1, float iconSize = 34)
 	{
-		using var tile = Lift(g, area);
+		using var tile = Lift(ref g, area);
+		if (tile.Hidden) return;
 		ButtonShape(g, area, id, fill, ink, radius, press, otherRadius);
 		if (id == "play")
 			MaterialPaint.TransportIcon(g, area.X + area.Width / 2f, area.Y + area.Height / 2f,

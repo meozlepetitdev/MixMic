@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
 
 namespace MixMic;
@@ -9,7 +10,10 @@ namespace MixMic;
 internal sealed partial class WristView
 {
 	private const double IntroSeconds = 10;
-	private const double WakeSeconds = .5;
+	internal const double WakeSeconds = .9;
+	// All tile offsets and spring samples use the same reference timeline.
+	// Stretch the entire sequence so a slower wake has no idle tail.
+	private const int WakeTimelineMs = 500;
 	private const float ClockStart = 2.6f, ClockEnd = 7.5f;
 	private int gameSeen;
 	private long introStart = -1, wakeStart = -1;
@@ -21,7 +25,8 @@ internal sealed partial class WristView
 	private float WakeScale => .94f + .06f * wake.Value;
 	private float WakeX(float x) => (x - W * .5f * (1 - WakeScale)) / WakeScale;
 	private const float WakeSlope = .28f;
-	private float wakeFront, wakeMs;
+	private float wakeMs;
+	private Bitmap tileLayer;
 
 	// All tiles sample the same Wear springs, with different launch times.
 	// Sampling once per millisecond avoids recalculating a spring for every hit
@@ -32,7 +37,7 @@ internal sealed partial class WristView
 
 	private static float[] SampleWake(SpringSpec spec)
 	{
-		var values = new float[(int)(WakeSeconds * 1000) + 1];
+		var values = new float[WakeTimelineMs + 1];
 		var spring = new MotionSpring(0);
 		spring.Retarget(1, spec, 0);
 		for (int i = 1; i < values.Length; i++)
@@ -53,37 +58,17 @@ internal sealed partial class WristView
 		float age = wakeMs - launch - delay;
 		if (age <= 0) return 0;
 		float value = curve[Math.Min(curve.Length - 1, (int)age)];
-		return value + (1 - value) * Smooth((wakeMs - 450) / 50);
+		return value + (1 - value) * Smooth((wakeMs / WakeTimelineMs - .9f) * 10);
 	}
 
-	// Both the light and the tiles travel along y + slope*x. The ends of the
-	// ramp clear the bezel completely, including on the last pre-idle frame.
 	private void AdvanceWake(long tick)
 	{
-		wake.Advance(tick);
 		float p = Unit((float)((tick - wakeStart) / (WakeSeconds * Stopwatch.Frequency)));
-		wakeMs = p * (float)(WakeSeconds * 1000);
-		wakeFront = -170 + 1160 * (p + .22f * p * (1 - p));
+		wakeMs = p * WakeTimelineMs;
+		wake.Advance(wakeStart + (long)(wakeMs * .001 * Stopwatch.Frequency));
 	}
 
-	private void DrawWakeGradient(Graphics g, ExpressiveTheme t)
-	{
-		// A single pass over the existing watch texture, including wallpaper.
-		const float span = 1024 / (1 + WakeSlope * WakeSlope);
-		var start = new PointF(-span * WakeSlope, wakeFront - span);
-		var end = new PointF(span * WakeSlope, wakeFront + span);
-		using var veil = new LinearGradientBrush(start, end, t.Background, t.Background);
-		Color tint = ExpressiveTheme.Blend(t.Background, t.Accent, .45f);
-		Color shade = ExpressiveTheme.Blend(t.Background, t.Accent, .10f);
-		veil.InterpolationColors = new ColorBlend
-		{
-			Positions = new[] { 0f, .39f, .43f, .472f, .5f, .525f, .55f, .58f, 1f },
-			Colors = new[] { Color.FromArgb(0, t.Alternate), Color.FromArgb(0, t.Alternate),
-				Color.FromArgb(9, t.Alternate), Color.FromArgb(32, t.Alternate), Color.FromArgb(113, tint),
-				Color.FromArgb(222, shade), Color.FromArgb(253, t.Background), t.Background, t.Background }
-		};
-		g.FillRectangle(veil, 0, 0, W, H);
-	}
+	private float TileOpacity(RectangleF tile) => Unit(Arrival(tile, WakeEffects));
 
 	// The same transform is used for painting and pointing. Each tile lifts
 	// around its own center, settles and stops requesting work after wake.
@@ -101,29 +86,59 @@ internal sealed partial class WristView
 	{
 		private readonly Graphics canvas;
 		private readonly GraphicsState state;
+		private readonly Bitmap layer;
+		private readonly Graphics paint;
+		private readonly Rectangle bounds;
+		private readonly float opacity;
+		public readonly bool Hidden;
 
-		public TileTransform(Graphics g, (float Scale, float X, float Y) pose)
+		public TileTransform(WristView view, ref Graphics g, RectangleF tile)
 		{
+			this = default;
+			opacity = view.TileOpacity(tile);
+			Hidden = opacity < .002f;
+			if (Hidden) return;
+			var pose = view.WakePose(tile);
 			canvas = g;
-			state = g.Save();
+			if (opacity < .998f)
+			{
+				// Composite the entire tile once, including its text and artwork.
+				// All fading tiles share one small buffer. Pixels outside the
+				// tile stay transparent, even over a custom wallpaper.
+				bounds = Rectangle.FromLTRB((int)Math.Floor(tile.Left * pose.Scale + pose.X) - 8,
+					(int)Math.Floor(tile.Top * pose.Scale + pose.Y) - 8,
+					(int)Math.Ceiling(tile.Right * pose.Scale + pose.X) + 8,
+					(int)Math.Ceiling(tile.Bottom * pose.Scale + pose.Y) + 8);
+				layer = view.tileLayer ??= new Bitmap(W, MediaTile.Height + 32, PixelFormat.Format32bppPArgb);
+				g = paint = Graphics.FromImage(layer);
+				g.Clear(Color.Transparent);
+				g.SmoothingMode = SmoothingMode.AntiAlias;
+				g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+				g.TranslateTransform(-bounds.X, -bounds.Y);
+			}
+			else state = g.Save();
 			g.TranslateTransform(pose.X, pose.Y);
 			g.ScaleTransform(pose.Scale, pose.Scale);
 		}
 
-		public void Dispose() => canvas?.Restore(state);
+		public void Dispose()
+		{
+			if (paint == null) { canvas?.Restore(state); return; }
+			paint.Dispose();
+			using var fade = new ImageAttributes();
+			fade.SetColorMatrix(new ColorMatrix { Matrix33 = opacity });
+			canvas.DrawImage(layer, bounds, 0, 0, bounds.Width, bounds.Height, GraphicsUnit.Pixel, fade);
+		}
 	}
 
-	private TileTransform Lift(Graphics g, RectangleF tile)
-	{
-		if (!Waking || screen != Screen.Player) return default;
-		var pose = WakePose(tile);
-		return pose.Scale == 1 ? default : new TileTransform(g, pose);
-	}
+	private TileTransform Lift(ref Graphics g, RectangleF tile) =>
+		Waking && screen == Screen.Player ? new TileTransform(this, ref g, tile) : default;
 
 	private bool ContainsTile(RectangleF area, PointF point, RectangleF tile)
 	{
 		if (Waking && screen == Screen.Player)
 		{
+			if (TileOpacity(tile) < .45f) return false;
 			var pose = WakePose(tile);
 			point.X = (point.X - pose.X) / pose.Scale;
 			point.Y = (point.Y - pose.Y) / pose.Scale;

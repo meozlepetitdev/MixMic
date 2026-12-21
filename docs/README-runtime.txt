@@ -31,7 +31,7 @@ Also hold the trigger and push forward to enlarge or pull back to shrink.
 VRChat may receive these inputs. Release grip, then select Save on the watch.
 Use the desktop sliders if the controller does not report grip.
 Settings > Appearance lets you choose colors and reduce motion.
-The first watch view in VRChat plays a 10-second intro. Later wakes take 0.5 seconds.
+The first watch view in VRChat plays a 10-second intro. Later wakes take 0.9 seconds.
 Reduce motion skips both animations. AMOLED watch uses a black background
 and keeps your chosen colors. Turn it off to restore the previous background.
 Choose Background image there to match colors to a local picture.

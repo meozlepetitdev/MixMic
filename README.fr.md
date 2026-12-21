@@ -8,7 +8,7 @@ Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3
 
 ## Démarrage de la montre
 
-Au premier affichage du lecteur dans VRChat, le logo se transforme en cadran puis laisse place aux commandes en **10 secondes**. Les réveils suivants durent **0,5 seconde**. Activez **Réduire les animations** pour accéder directement au lecteur.
+Au premier affichage du lecteur dans VRChat, le logo se transforme en cadran puis laisse place aux commandes en **10 secondes**. Les réveils suivants durent **0,9 seconde**. Activez **Réduire les animations** pour accéder directement au lecteur.
 
 Dans **Réglages › Apparence › Montre AMOLED**, choisissez un fond noir pur au poignet. La palette reste active et l’image de fond revient quand vous désactivez le mode.
 

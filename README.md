@@ -11,7 +11,7 @@ The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.mat
 
 ## Watch startup
 
-The first time you view the wrist player in VRChat, the logo turns into a clock and reveals the controls over **10 seconds**. Later wakes take **0.5 seconds**. Enable **Reduce motion** for direct access to the player.
+The first time you view the wrist player in VRChat, the logo turns into a clock and reveals the controls over **10 seconds**. Later wakes take **0.9 seconds**. Enable **Reduce motion** for direct access to the player.
 
 Choose **Settings › Appearance › AMOLED watch** for a pure black background on your wrist. Your palette stays active. Turn it off to restore your previous background.
 

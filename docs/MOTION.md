@@ -33,7 +33,7 @@ La navigation repose sur le ressort standard, avec un fondu sortant plus rapide 
 
 [WristEntrance.cs](../src/MixMic/WristEntrance.cs) déclenche le démarrage de 10 secondes au premier affichage confirmé du lecteur pour un nouveau processus VRChat. La séquence suit une horloge monotone même si le poignet sort du champ. Les commandes restent inactives pendant cette séquence.
 
-Aux réveils suivants, un dégradé aux couleurs de la palette traverse le cadran en diagonale en 500 ms. Les tuiles du lecteur remontent chacune à leur tour. Les zones tactiles suivent le mouvement et s’activent au passage du dégradé. Le rendu utilise la texture existante. **Réduire les animations** supprime cette transition.
+Aux réveils suivants, les tuiles du lecteur remontent et apparaissent en fondu chacune à leur tour sur 900 ms. Le fond reste intact. Les zones tactiles suivent chaque tuile et s’activent à 45 % d’opacité. Toutes les tuiles partagent une petite surface de rendu pendant leur fondu. **Réduire les animations** supprime cette transition.
 
 Pour générer un aperçu hors ligne, lancez la commande suivante à la racine du dépôt puis ouvrez `out/Montre-1.10.0.html`. Le rendu utilise le code de la montre avec un morceau, une heure et des batteries de démonstration. La lecture au ralenti permet d’inspecter les transitions sans démarrer SteamVR.
 

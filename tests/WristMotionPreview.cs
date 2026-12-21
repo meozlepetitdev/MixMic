@@ -34,12 +34,14 @@ internal static class WristMotionPreview
         long start = Stopwatch.Frequency;
         long At(double t) => start + (long)Math.Round(t * Stopwatch.Frequency);
         double cost = 0;
+        int frameCount = 0;
         var opacity = new MotionSpring(0);
         void Frame(double t, string save = null, double position = 84)
         {
             long before = Stopwatch.GetTimestamp();
             view.RenderFrame(date.AddSeconds(t), At(t), false, position);
             cost += (Stopwatch.GetTimestamp()-before)*1000.0/Stopwatch.Frequency;
+            frameCount++;
             if(save != null) view.Image.Save(Path.Combine(dir, save + ".png"), ImageFormat.Png);
             using var png = new MemoryStream();
             view.Image.Save(png, ImageFormat.Png);
@@ -53,7 +55,8 @@ internal static class WristMotionPreview
         view.OnVisible(341,true,At(11),false);
         opacity.Snap(0);
         opacity.Retarget(1,MotionTokens.WearEffectsDefault,At(11));
-        for(int i=0;i<=30;i++) Frame(11+i/60.0);
+        int wakeFrames = (int)Math.Round(WristView.WakeSeconds * 60);
+        for(int i=0;i<=wakeFrames;i++) Frame(11+i/60.0);
         for(int i=0;i<=120;i++)
         {
             view.Hover = i >= 8 && i < 32 ? "mic" : i >= 48 && i < 78 ? "play" : i >= 88 && i < 113 ? "send" : "";
@@ -63,8 +66,8 @@ internal static class WristMotionPreview
             e.Enabled = i < 94;
             Frame(12+i/30.0, null, 84 + Math.Min(i,55)/30.0);
         }
-        html.WriteLine("]; init();</script>");
-        Console.WriteLine("453 frames, average raster time " + (cost/453).ToString("F2") + " ms");
+        html.WriteLine("]; init(" + wakeFrames + ");</script>");
+        Console.WriteLine(frameCount + " frames, average raster time " + (cost/frameCount).ToString("F2") + " ms");
         using var perf = new Perf();
         using var panel = new Panel(e, new Vr(), m, perf);
         panel.PreviewAppearance(false);

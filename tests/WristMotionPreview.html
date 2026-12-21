@@ -17,7 +17,7 @@ nav{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}nav button{padding:
 <input id="seek" type="range" min="0" step="1" value="0" aria-label="Image">
 <footer><button id="play">Lecture</button><button id="loop" aria-pressed="false" style="border-radius:24px;padding:12px;font-size:14px">Boucle</button><button id="slow" aria-pressed="false" aria-label="Ralenti">× 1</button><output id="time"></output></footer></section></main>
 <script>
-function init(){
+function init(wakeFrames){
 const el=id=>document.getElementById(id), play=el('play'),seek=el('seek'),face=el('face')
 let from=0,fps=30,raf=0,start=0,last=-1,speed=1,loop=false,holding=false
 function show(i){if(i===last)return; last=i;const [alpha,url]=frames[from+i];face.src=url;face.style.opacity=alpha/100;seek.value=i;el('time').value=(i/fps).toFixed(2)+' / '+(seek.max/fps).toFixed(2)+' s'}
@@ -34,7 +34,7 @@ function run(now){
   raf=requestAnimationFrame(run)
 }
 function begin(){if(+seek.value>=+seek.max)show(0);start=performance.now()-1000*seek.value/(fps*speed);play.textContent='Pause';raf=requestAnimationFrame(run)}
-const clips={intro:[0,30,300],clock:[72,30,168],wake:[301,60,30],actions:[332,30,120]}
+const clips={intro:[0,30,300],clock:[72,30,168],wake:[301,60,wakeFrames],actions:[302+wakeFrames,30,120]}
 function clip(key,go){stop();last=-1;const spec=clips[key];from=spec[0];fps=spec[1];seek.max=spec[2];for(const k in clips)el(k).setAttribute('aria-pressed',k===key);show(go?0:+seek.max);if(go)begin()}
 seek.oninput=()=>{stop();show(+seek.value)};play.onclick=()=>raf?stop():begin()
 for(const key in clips)el(key).onclick=()=>clip(key,true)
