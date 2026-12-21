@@ -379,9 +379,24 @@ internal static class WristViewTests
         Check(!Frame(10050,12) && !view.IsAnimating, "no idle draws after intro");
         view.OnVisible(341, true, tick*12, false);
         Check(Frame(11000,12) && view.Waking && !view.Starting, "wake without replay");
+        Hit(205,360,"");
+        int bg = ExpressiveTheme.Wrist.Background.ToArgb();
+        Check(view.Image.GetPixel(210,330).ToArgb() == bg, "wake begins with a closed curtain");
+        Check(Frame(11150,12) && view.Image.GetPixel(210,330).ToArgb() == bg &&
+            view.Image.GetPixel(208,146).ToArgb() != bg, "gradient reaches the song before playback");
+        Hit(100,60,"tools");
+        Hit(205,360,"");
+        Check(Frame(11250,12) && view.Image.GetPixel(210,330).ToArgb() != bg &&
+            view.Image.GetPixel(305,580).ToArgb() == bg, "playback reveals before the status chips");
+        Hit(205,316,"");
         Hit(205,360,"play");
+        Hit(305,580,"");
+        Check(Frame(11350,12), "status chips appear");
+        Hit(305,580,"send");
         Check(Frame(11499,12) && view.Waking, "wake still active at 499 ms");
+        int settled = view.Image.GetPixel(205,322).ToArgb();
         Check(Frame(11500,12) && !view.Waking && !Frame(11600,12), "wake settles at 500 ms");
+        Check(view.Image.GetPixel(205,322).ToArgb() == settled, "no flash on wake handoff");
         view.OnVisible(342, false, tick*13, false);
         Check(Frame(12000,12) && view.Starting, "new VRChat process");
         view.Click("play");

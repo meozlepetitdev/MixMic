@@ -20,6 +20,82 @@ internal sealed partial class WristView
 	internal bool Waking => wakeStart >= 0;
 	private float WakeScale => .94f + .06f * wake.Value;
 	private float WakeX(float x) => (x - W * .5f * (1 - WakeScale)) / WakeScale;
+	private const float WakeSlope = .28f;
+	private float wakeFront;
+
+	// Both the light and the tiles travel along y + slope*x. The ends of the
+	// ramp clear the bezel completely, including on the last pre-idle frame.
+	private void AdvanceWake(long tick)
+	{
+		wake.Advance(tick);
+		float p = Unit((float)((tick - wakeStart) / (WakeSeconds * Stopwatch.Frequency)));
+		wakeFront = -170 + 1160 * (p + .19f * p * (1 - p));
+	}
+
+	private void DrawWakeGradient(Graphics g, ExpressiveTheme t)
+	{
+		// A single pass over the existing watch texture, including wallpaper.
+		const float span = 1024 / (1 + WakeSlope * WakeSlope);
+		var start = new PointF(-span * WakeSlope, wakeFront - span);
+		var end = new PointF(span * WakeSlope, wakeFront + span);
+		using var veil = new LinearGradientBrush(start, end, t.Background, t.Background);
+		Color tint = ExpressiveTheme.Blend(t.Background, t.Accent, .56f);
+		Color shade = ExpressiveTheme.Blend(t.Background, t.Accent, .16f);
+		veil.InterpolationColors = new ColorBlend
+		{
+			Positions = new[] { 0f, .39f, .43f, .472f, .5f, .525f, .55f, .58f, 1f },
+			Colors = new[] { Color.FromArgb(0, t.Alternate), Color.FromArgb(0, t.Alternate),
+				Color.FromArgb(16, t.Alternate), Color.FromArgb(64, t.Alternate), Color.FromArgb(133, tint),
+				Color.FromArgb(222, shade), Color.FromArgb(253, t.Background), t.Background, t.Background }
+		};
+		g.FillRectangle(veil, 0, 0, W, H);
+	}
+
+	// The same transform is used for painting and pointing. Each tile lifts
+	// around its own center, settles and stops requesting work after wake.
+	private (float Scale, float X, float Y) WakePose(RectangleF tile)
+	{
+		float cx = tile.X + tile.Width / 2, cy = tile.Y + tile.Height / 2;
+		float p = Unit((wakeFront - cy - WakeSlope * cx + 114) / 348);
+		if (p >= 1) return (1, 0, 0);
+		float remaining = 1 - 1.035f * Smooth(p / .78f) + .035f * Smooth((p - .78f) / .22f);
+		float shrink = .14f * remaining;
+		return (1 - shrink, cx * shrink, cy * shrink + 23 * remaining);
+	}
+
+	private readonly struct TileTransform : IDisposable
+	{
+		private readonly Graphics canvas;
+		private readonly GraphicsState state;
+
+		public TileTransform(Graphics g, (float Scale, float X, float Y) pose)
+		{
+			canvas = g;
+			state = g.Save();
+			g.TranslateTransform(pose.X, pose.Y);
+			g.ScaleTransform(pose.Scale, pose.Scale);
+		}
+
+		public void Dispose() => canvas?.Restore(state);
+	}
+
+	private TileTransform Lift(Graphics g, RectangleF tile)
+	{
+		if (!Waking || screen != Screen.Player) return default;
+		var pose = WakePose(tile);
+		return pose.Scale == 1 ? default : new TileTransform(g, pose);
+	}
+
+	private bool ContainsTile(RectangleF area, PointF point, RectangleF tile)
+	{
+		if (Waking && screen == Screen.Player)
+		{
+			var pose = WakePose(tile);
+			point.X = (point.X - pose.X) / pose.Scale;
+			point.Y = (point.Y - pose.Y) / pose.Scale;
+		}
+		return area.Contains(point);
+	}
 
 	// Called only for a confirmed, visible wrist. A tracking hiccup or an
 	// overlay recreation does not start the long sequence again.
@@ -51,6 +127,7 @@ internal sealed partial class WristView
 				introStart = -1;
 				wakeStart = tick;
 				Entry(ref wake, tick, MotionTokens.WearSpatialDefault);
+				AdvanceWake(tick);
 			}
 		}
 	}

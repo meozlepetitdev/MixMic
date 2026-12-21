@@ -19,6 +19,8 @@ internal sealed partial class WristView : IDisposable
 	private enum Screen { Player, Batteries, Placement, Words, Volume, Alerts, Timer }
 
 	private static readonly Rectangle HeaderAction = new Rectangle(324, 37, 68, 68);
+	private static readonly Rectangle ClockTile = new Rectangle(24, 18, 201, 102);
+	private static readonly Rectangle MediaTile = new Rectangle(20, 132, 376, 174);
 	private static readonly Rectangle Previous = new Rectangle(20, 320, 98, 80);
 	private static readonly Rectangle Playback = new Rectangle(124, 315, 168, 90);
 	private static readonly Rectangle Next = new Rectangle(298, 320, 98, 80);
@@ -39,7 +41,7 @@ internal sealed partial class WristView : IDisposable
 	private static readonly RectangleF NextLyric = new RectangleF(34, 490, 337, 30);
 	private static readonly (string Id, Rectangle Area)[] PlayerButtons =
 	{
-		("tools", new Rectangle(24, 18, 201, 102)), ("words", Rectangle.Round(LyricCard)), ("adjust", HeaderAction), ("prev", Previous), ("play", Playback), ("next", Next),
+		("tools", ClockTile), ("words", Rectangle.Round(LyricCard)), ("adjust", HeaderAction), ("prev", Previous), ("play", Playback), ("next", Next),
 		("mic", Microphone), ("send", Sending), ("batteries", BatterySummary)
 	};
 	private static readonly (string Id, Rectangle Area)[] WordButtons =
@@ -149,12 +151,13 @@ internal sealed partial class WristView : IDisposable
 	public string At(PointF point)
 	{
 		if (Starting) return "";
-		if (Waking)
+		if (Waking && point.Y + WakeSlope * point.X > wakeFront + 24) return "";
+		if (Waking && screen != Screen.Player)
 		{
 			point.X = WakeX(point.X);
 			point.Y = (point.Y - (H * .5f + 215) * (1 - WakeScale)) / WakeScale;
 		}
-		if (screen == Screen.Player && UpdateVersion != "" && UpdateBadge.Contains(point)) return "update";
+		if (screen == Screen.Player && UpdateVersion != "" && ContainsTile(UpdateBadge, point, ClockTile)) return "update";
 		if (ToolsOpen) return ToolAt(point);
 		if (screen == Screen.Batteries)
 		{
@@ -171,7 +174,7 @@ internal sealed partial class WristView : IDisposable
 
 		foreach (var target in buttons)
 		{
-			if (!target.Area.Contains((int)Math.Floor(point.X), (int)Math.Floor(point.Y))) continue;
+			if (!ContainsTile(target.Area, point, target.Area)) continue;
 			int required = target.Id switch { "prev" => 1, "play" => 2, "next" => 4, _ => 0 };
 			if (required != 0 && (MediaControls(media.Now) & required) == 0) return "";
 			return target.Id switch
@@ -461,7 +464,7 @@ internal sealed partial class WristView : IDisposable
 		}
 		if (Waking)
 		{
-			wake.Advance(tick);
+			AdvanceWake(tick);
 			if (tick - wakeStart >= WakeSeconds * Stopwatch.Frequency) FinishEntrance();
 		}
 		bool player = MusicPage;
@@ -537,7 +540,7 @@ internal sealed partial class WristView : IDisposable
 		using (Graphics g = BeginWatch(Image, theme))
 		{
 			if (!Settings.WristAmoled && Wallpaper.Active && Settings.WristImage) Wallpaper.Current.Draw(g, theme, true);
-			if (Waking || Starting)
+			if ((Waking && screen != Screen.Player) || Starting)
 			{
 				float scale = Waking ? WakeScale : .94f + .06f * reveal.Value;
 				g.TranslateTransform(W * .5f * (1 - scale), (H * .5f + 215) * (1 - scale));
@@ -575,6 +578,7 @@ internal sealed partial class WristView : IDisposable
 			else if (ToolsOpen) DrawTools(g, theme, press, tools, offset);
 			else DrawFitPage(g, theme, press);
 			g.ResetTransform();
+			if (Waking) DrawWakeGradient(g, theme);
 			if (!Starting && CursorPoint is Point cursor)
 			{
 				int r = Pressed != "" ? 5 : 8;
@@ -626,6 +630,7 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawFace(Graphics g, ExpressiveTheme t, DateTime time)
 	{
+		using var tile = Lift(g, ClockTile);
 		if (Hover == "tools" || Pressed == "tools")
 			Fill(g, new RectangleF(20, 17, 205, 103), 36, t.SurfaceHigh);
 		Panel.Glyph(g, "grid", 204, 102, 27, t.Alternate);
@@ -656,9 +661,10 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawMedia(Graphics g, ExpressiveTheme t, NowPlaying track, Bitmap cover, double position)
 	{
+		using var tile = Lift(g, MediaTile);
 		Color ink = t.Text;
 		Color rail = t.SecondaryContainer;
-		MaterialPaint.Fill(g, new RectangleF(20, 132, 376, 174), 40, 40, 20, 20, t.SurfaceLow);
+		MaterialPaint.Fill(g, MediaTile, 40, 40, 20, 20, t.SurfaceLow);
 		Rectangle art = new Rectangle(32, track == null ? 166 : 144, 106, 106);
 		int inset = (int)Math.Round((1 - albumEntry.Value) * 14);
 		art.Inflate(-inset, -inset);
@@ -752,6 +758,7 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawLyricsStrip(Graphics g, ExpressiveTheme t, LyricsSet lyrics, int line, int word, float wordProgress)
 	{
+		using var tile = Lift(g, LyricCard);
 		if (media.Now == null && Devices.Length > 0)
 		{
 			ButtonShape(g, Rectangle.Round(LyricCard), "batteries", t.SurfaceLow, t.Text, 28, pressMotion.Value);
@@ -819,6 +826,7 @@ internal sealed partial class WristView : IDisposable
 	private void DrawStatusChip(Graphics g, ExpressiveTheme t, Rectangle r, string id, string icon, string text,
 		bool leading, float press)
 	{
+		using var tile = Lift(g, r);
 		float on = Unit(leading ? micState.Value : sendState.Value);
 		Color fill = ExpressiveTheme.Blend(leading ? t.ErrorContainer : t.SurfaceLow, t.TertiaryContainer, on);
 		Color ink = ExpressiveTheme.Blend(leading ? t.Warning : t.Muted, t.Alternate, on);
@@ -830,6 +838,7 @@ internal sealed partial class WristView : IDisposable
 
 	private void DrawBatteryPill(Graphics g, ExpressiveTheme t, float press)
 	{
+		using var tile = Lift(g, BatterySummary);
 		Rectangle r = BatterySummary;
 		VrDeviceStatus headset = null;
 		VrDeviceStatus low = null;
@@ -986,6 +995,7 @@ internal sealed partial class WristView : IDisposable
 	private void DrawIconButton(Graphics g, Rectangle area, string id, string glyph, Color fill, Color ink,
 		float radius, float press, float otherRadius = -1, float iconSize = 34)
 	{
+		using var tile = Lift(g, area);
 		ButtonShape(g, area, id, fill, ink, radius, press, otherRadius);
 		if (id == "play")
 			MaterialPaint.TransportIcon(g, area.X + area.Width / 2f, area.Y + area.Height / 2f,
