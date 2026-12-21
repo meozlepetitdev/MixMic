@@ -89,6 +89,12 @@ Closing or minimizing the window keeps MixMic running next to the clock. Click t
 <img src="docs/screenshots/en/ecran4.png" width="49%" alt="Microphone tab">
 </p>
 
+### Voice changer
+
+Choose **Mic › Voice**, select a profile and turn on the switch. Try **Velvet** for a subtle lower register or **Clear** for a slight lift. Adjust pitch and resonance independently. **Reset** returns both controls to zero. Turning the effect off keeps your settings.
+
+Select a physical microphone or, for the Steam Link mic, enable VB-Cable output and select **CABLE Output** in VRChat. Direct Steam Link audio bypasses the app. Processing runs locally on the CPU and adds 16 ms when active. Only the microphone path is affected. See **Mic › Latency** for the estimated total and [Voice processing](docs/VOICE.md) for limitations.
+
 ### Lyrics and the wrist player
 
 ![MixMic watch-style wrist player](docs/screenshots/en/poignet.png)

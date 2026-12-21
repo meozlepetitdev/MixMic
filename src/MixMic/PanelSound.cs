@@ -101,7 +101,7 @@ internal sealed partial class Panel
 
 	private void DrawMicrophone()
 	{
-		SectionTabs(new RectangleF(32, 122, 500, 48), (4, L.T("Micro", "Mic")), (5, L.T("Latence", "Latency")));
+		MicrophoneTabs();
 		Card(new RectangleF(32, 182, 664, 438), Theme.SurfaceLow, 36);
 		Card(new RectangleF(712, 182, 536, 438), Theme.SurfaceLow, 36);
 		Text(L.T("Entrée microphone", "Microphone input"), new RectangleF(56, 195, 610, 44), 31, Theme.Text, true);
@@ -145,7 +145,7 @@ internal sealed partial class Panel
 
 	private void DrawLatency()
 	{
-		SectionTabs(new RectangleF(32, 122, 500, 48), (4, L.T("Micro", "Mic")), (5, L.T("Latence", "Latency")));
+		MicrophoneTabs();
 		Card(new RectangleF(32, 182, 650, 438));
 		Card(new RectangleF(698, 182, 550, 438), Theme.Container);
 		Text(L.T("Trajet de la voix", "Voice path"), new RectangleF(56, 200, 598, 40), 27, Theme.Text, true);
@@ -153,7 +153,10 @@ internal sealed partial class Panel
 			new RectangleF(56, 254, 590, 70), 43, Theme.Accent, true);
 		Text(L.T("Latence estimée dans MixMic", "Estimated latency in MixMic"), new RectangleF(56, 324, 590, 36), 20, Theme.Muted);
 		SoundDetail(56, 382, 590, L.T("Entrée", "Input"), engine.VoiceThroughApp ? "20 ms" : L.T("Steam Link direct", "Direct Steam Link"));
-		SoundDetail(56, 438, 590, L.T("Filtre", "Filter"), engine.DenoiseActive ? Math.Round(Denoiser.DelayMs) + " ms" : L.T("Inactif", "Inactive"));
+		double processing = (engine.DenoiseActive ? Denoiser.DelayMs : 0) +
+			(engine.VoiceEffectActive ? VoiceChanger.DelayMs : 0);
+		SoundDetail(56, 438, 590, L.T("Filtres de voix", "Voice filters"),
+			processing > 0 ? Math.Round(processing) + " ms" : L.T("Inactif", "Inactive"));
 		SoundDetail(56, 494, 590, L.T("Sortie", "Output"), engine.UseCable ? "CABLE Output" : "Steam Streaming Microphone");
 		SoundDetail(56, 550, 590, L.T("Bloc de sortie", "Output block"), engine.OutputPeriodMs.ToString("0.0") + " ms");
 		Text(L.T("Sortie audio", "Audio output"), new RectangleF(722, 200, 500, 40), 27, Theme.Text, true);

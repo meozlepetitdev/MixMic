@@ -201,7 +201,7 @@ internal static class Program
 		wrist.Render(sampleTime);
 		wrist.Image.Save(Path.Combine(dir, "poignet-recalage.png"));
 
-		foreach (int tab in new[] { 0, 1, 2, 4, 5, 6, 7, 8, 9 })
+		foreach (int tab in new[] { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10 })
 		{
 			media.Now.At = DateTime.UtcNow;
 			panel.Tab = tab;

@@ -151,7 +151,7 @@ internal sealed partial class Panel : IDisposable
 	{
 		1 or 2 => 1,
 		8 => 2,
-		4 or 5 => 3,
+		4 or 5 or 10 => 3,
 		6 or 7 or 9 => 4,
 		_ => 0
 	};
@@ -289,10 +289,16 @@ internal sealed partial class Panel : IDisposable
 			break;
 		case 4:
 		case 5:
+			Mix(engine.VoiceEffectActive);
 			Mix(engine.Mics); Mix(engine.MicId); Mix(engine.HeadsetPresent); Mix(engine.DenoiseActive);
 			Mix(engine.DenoiseError); Mix(engine.Denoise); Mix(engine.VoiceVolume); Mix((int)(engine.VoicePeak * 18));
 			Mix(engine.Cable); Mix(engine.CablePresent); Mix(engine.LowLatency); Mix(engine.FastBroken);
 			Mix((int)engine.VoiceDelayMs); Mix(CableBuffer); Mix(OutputBluetooth); Mix(OutputName);
+			break;
+		case 10:
+			Mix(engine.VoiceChange); Mix(engine.VoicePitch); Mix(engine.VoiceTone); Mix(engine.VoiceEffectActive);
+			Mix(engine.CanChangeVoice);
+			if (!MotionPreferences.Reduced) Mix((int)(engine.VoicePeak * 18));
 			break;
 		case 6:
 			Mix(perf.Version);
@@ -354,6 +360,7 @@ internal sealed partial class Panel : IDisposable
 		case 2: DrawEqualizer(); break;
 		case 4: DrawMicrophone(); break;
 		case 5: DrawLatency(); break;
+		case 10: DrawVoiceChanger(); break;
 		case 6: DrawPerformance(); break;
 		case 7: DrawSettings(); break;
 		case 8: DrawLyrics(); break;
@@ -394,6 +401,7 @@ internal sealed partial class Panel : IDisposable
 			1 => L.T("Source audio", "Audio source"),
 			2 => L.T("Égaliseur", "Equalizer"),
 			4 => L.T("Microphone", "Microphone"),
+			10 => L.T("Voix", "Voice"),
 			5 => L.T("Routage et latence", "Routing and latency"),
 			6 => L.T("Performances", "Performance"),
 			7 => L.T("Réglages", "Settings"),

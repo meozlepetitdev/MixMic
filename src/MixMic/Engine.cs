@@ -37,6 +37,13 @@ internal class Engine : IDisposable
 
 	public volatile bool Duck = true;
 
+	public volatile bool VoiceChange;
+	public volatile int VoicePitch = -15;
+	public volatile int VoiceTone = -3;
+	public bool CanChangeVoice => MicId != "" || UseCable;
+	public bool VoiceEffectRequested => VoiceChange && (VoicePitch != 0 || VoiceTone != 0);
+	public volatile bool VoiceEffectActive;
+
 	public volatile bool Denoise;
 
 	public volatile bool Cable;
@@ -161,6 +168,9 @@ internal class Engine : IDisposable
 
 	private DateTime denoiseRetry;
 
+	private readonly VoiceChanger changer = new VoiceChanger();
+	private float previousLeft, previousRight, fromLeft, fromRight;
+	private int switchFade;
 	private Action<float[], int> voiceWrite;
 
 	public string ServerProcess = "vrserver";
@@ -207,7 +217,8 @@ internal class Engine : IDisposable
 		{
 			if (!(voiceKey == ""))
 			{
-				return 20.0 + (DenoiseActive ? Denoiser.DelayMs : 0.0) + voiceRing.DelayMs + OutputLatencyMs;
+				return 20.0 + (DenoiseActive ? Denoiser.DelayMs : 0.0) +
+					(VoiceEffectActive ? VoiceChanger.DelayMs : 0) + voiceRing.DelayMs + OutputLatencyMs;
 			}
 			return 0.0;
 		}
@@ -459,6 +470,7 @@ internal class Engine : IDisposable
 			}
 			voice.Dispose();
 			voice = null;
+			VoiceEffectActive = false;
 			rawVoice = 0f;
 			DenoiseActive = false;
 		}
@@ -472,7 +484,8 @@ internal class Engine : IDisposable
 				func = () => (!(mic == "quest")) ? OpenMic(mic) : Wasapi.Client(Wasapi.Find(0, Device));
 			}
 			denoiseReset = true;
-			voiceWrite = (float[] buffer, int count) => voiceRing.Write(buffer, count);
+			ResetVoiceEffect();
+			voiceWrite = WriteVoice;
 			voice = new Capture(func, loopback, OnVoice);
 		}
 		Error = text3 ?? "";
@@ -648,8 +661,26 @@ internal class Engine : IDisposable
 		});
 	}
 
-	private void OnVoice(float[] b, int n)
+	private void ResetVoiceEffect()
 	{
+		changer.Reset();
+		VoiceEffectActive = false;
+		previousLeft = previousRight = fromLeft = fromRight = 0;
+		switchFade = 0;
+	}
+
+	internal void OnVoice(float[] b, int n)
+	{
+		if (VoiceMuted)
+		{
+			// Do not queue microphone samples captured while muted for later replay.
+			Array.Clear(b, 0, n);
+			denoiseReset = true;
+			DenoiseActive = false;
+			ResetVoiceEffect();
+			voiceRing.Write(b, n);
+			return;
+		}
 		float num = voiceBoost;
 		if (num != 1f)
 		{
@@ -684,6 +715,46 @@ internal class Engine : IDisposable
 			}
 		}
 		DenoiseActive = false;
+		WriteVoice(b, n);
+	}
+
+	// Both raw and FastEnhancer output pass here. Music is mixed downstream.
+	private void WriteVoice(float[] b, int n)
+	{
+		if (n < 2) return;
+		int pitch = VoicePitch, tone = VoiceTone;
+		bool enabled = VoiceChange && (pitch != 0 || tone != 0);
+		if (VoiceMuted)
+		{
+			// A mute can also arrive during a denoiser callback.
+			Array.Clear(b, 0, n);
+			denoiseReset = true;
+			ResetVoiceEffect();
+		}
+		else
+		{
+			const int fadeFrames = 96;
+			if (enabled != VoiceEffectActive)
+			{
+				fromLeft = previousLeft;
+				fromRight = previousRight;
+				switchFade = fadeFrames;
+				VoiceEffectActive = enabled;
+				if (!enabled) changer.Reset();
+			}
+			if (enabled) changer.Process(b, n, pitch, tone);
+			// Bridge the discontinuity when switching between direct and delayed
+			// samples. This ramp is skipped on mute and never extends a packet.
+			for (int i = 0; switchFade > 0 && i < n; i += 2)
+			{
+				float u = switchFade-- / (float)fadeFrames;
+				u *= u * (3 - 2 * u);
+				b[i] += (fromLeft - b[i]) * u;
+				b[i+1] += (fromRight - b[i+1]) * u;
+			}
+			previousLeft = b[n-2];
+			previousRight = b[n-1];
+		}
 		voiceRing.Write(b, n);
 	}
 
@@ -774,6 +845,7 @@ internal class Engine : IDisposable
 		{
 			voice.Dispose();
 			voice = null;
+			VoiceEffectActive = false;
 			DenoiseActive = false;
 		}
 		if (render != null)

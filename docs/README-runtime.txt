@@ -30,6 +30,11 @@ briefly to refine pointing for this session. Tracking depends on the driver.
 Open the update banner or watch badge to see Settings > About on the PC.
 Choose Install to proceed. Dismiss the banner to hide this version's reminder.
 
+Mic > Voice offers optional local pitch and resonance controls.
+Start with Velvet or Clear. Enable the switch to apply the selected profile.
+Select a physical mic or route the Steam Link mic through VB-Cable.
+Active processing adds 16 ms to the mic path. Reset restores the original voice.
+
 FastEnhancer noise suppression runs on the mic before music is mixed in.
 Voice filtering needs Windows 11 24H2 or later. Leave VRChat's own
 noise suppression off when sending music.

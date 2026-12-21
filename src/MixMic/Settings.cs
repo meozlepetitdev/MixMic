@@ -183,6 +183,13 @@ internal static class Settings
 		e.Duck = B(dictionary, "duck", def: true);
 		e.VoiceMuted = B(dictionary, "mute", def: false);
 		e.Denoise = B(dictionary, "denoise", def: false);
+		e.VoiceChange = B(dictionary, "voiceChange", false);
+		e.VoicePitch = dictionary.TryGetValue("voicePitch", out var pitchText) &&
+			int.TryParse(pitchText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pitch) &&
+			pitch >= -40 && pitch <= 40 ? pitch : -15;
+		e.VoiceTone = dictionary.TryGetValue("voiceTone", out var toneText) &&
+			int.TryParse(toneText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int tone) &&
+			tone >= -8 && tone <= 8 ? tone : -3;
 		e.Cable = B(dictionary, "cable", def: false);
 		e.Eq.Enabled = B(dictionary, "eq", def: false);
 		e.LowLatency = B(dictionary, "lowLatency", def: true);
@@ -247,6 +254,9 @@ internal static class Settings
 				"duck=" + (e.Duck ? 1 : 0),
 				"mute=" + (e.VoiceMuted ? 1 : 0),
 				"denoise=" + (e.Denoise ? 1 : 0),
+				"voiceChange=" + (e.VoiceChange ? 1 : 0),
+				"voicePitch=" + e.VoicePitch.ToString(invariantCulture),
+				"voiceTone=" + e.VoiceTone.ToString(invariantCulture),
 				"cable=" + (e.Cable ? 1 : 0),
 				"eq=" + (e.Eq.Enabled ? 1 : 0),
 				"lowLatency=" + (e.LowLatency ? 1 : 0),
