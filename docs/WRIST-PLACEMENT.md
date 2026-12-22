@@ -1,6 +1,8 @@
 # Placement de la montre dans SteamVR
 
-Sur Windows, ouvrez **Réglages › Placement de la montre** et choisissez un poignet. Dans le casque, le bouton en haut à droite du cadran ouvre le réglage du poignet actif.
+Sur Windows, ouvrez **Réglages › Placement de la montre** et choisissez un poignet. Dans le casque, l’icône des curseurs à droite du cadran ouvre le réglage du poignet actif.
+
+Le calage utilise 250 ms de mesures stables du casque et de la manette. Les mesures invalides interrompent cet échantillonnage. Ensuite, SteamVR suit directement la manette. Pendant le réglage, la zone de visibilité est élargie pour pouvoir déplacer la montre.
 
 1. Sélectionnez **Caler au poignet**. Levez la main comme pour lire l’heure, regardez-la et restez immobile un instant. Si le cadran est hors de vue, lancez le calage depuis le PC.
 2. Pour affiner la pose, fermez le tableau de bord SteamVR. Visez le cadran avec l’autre manette, serrez le grip et déplacez ou tournez la main. Le cadran pivote autour de son centre.

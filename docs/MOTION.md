@@ -25,7 +25,8 @@ La navigation repose sur le ressort standard, avec un fondu sortant plus rapide 
 - Les curseurs utilisent une poignée verticale et deux segments espacés, avec un repère de fin. L’égaliseur remplit la piste depuis le point neutre de 0 dB. Les onglets secondaires et certaines commandes au poignet utilisent des boutons joints avec des coins intérieurs plus courts. [Matériel de référence Figma](https://www.figma.com/community/file/1035203688168086460/material-3-design-kit) · [Curseurs Material 3](https://developer.android.com/reference/kotlin/androidx/compose/material3/SliderDefaults)
 - Les choix liés forment des groupes de boutons et les actions similaires partagent des listes à coins segmentés. Le lecteur donne la priorité à lecture et pause avec un groupe indépendant et réserve les couleurs tertiaires au mixage et à la montre. [Groupes Material 3](https://m3.material.io/components/button-groups/guidelines) · [Lecteur Material 3 de référence](https://developer.android.com/design/ui/gallery/media/jetcaster)
 - Les paroles défilent autour de la ligne active avec un ressort dédié. Un saut dans le morceau affiche la ligne cible directement. Avec des paroles minutées par mot, le surlignage utilise la position du lecteur. Le texte déjà chanté conserve sa couleur jusqu’au passage à la ligne suivante. Chaque vue met en cache les mesures du mot courant et du début de la ligne. Sur la montre, la phrase qui arrive au centre grandit progressivement. Le mouvement réduit affiche directement la ligne et le mot courants.
-- [WristView.cs](../src/MixMic/WristView.cs) dessine dans sa texture existante quand le cadran change. [Vr.cs](../src/MixMic/Vr.cs) conserve des seuils d’apparition et de disparition distincts, attend 120 ms pour confirmer l’apparition et 220 ms pour confirmer la sortie, et tolère 350 ms de perte brève du suivi. Le retour haptique est espacé d’au moins 120 ms.
+- [WristPresence.cs](../src/MixMic/WristPresence.cs) attend 120 ms avant de réveiller la montre et 320 ms avant la veille (220 ms en mode classique). Le casque donne la direction de lecture. En cas de perte de suivi, la dernière image reste disponible pendant 350 ms avant le délai de veille. Les clics restent suspendus tant que le suivi est invalide.
+- [WristView.cs](../src/MixMic/WristView.cs) ignore la progression du morceau si elle ne modifie aucun élément visible. [Vr.cs](../src/MixMic/Vr.cs) réutilise la dernière texture pendant la disparition, limite les mesures de pose en veille et libère les tampons temporaires après 20 secondes en veille. Le retour haptique est espacé d’au moins 120 ms.
 - SteamVR reçoit la texture Direct3D 11 persistante préparée sur son adaptateur graphique. MixMic attend la première image valide pour montrer le cadran et garde la précédente si une mise à jour échoue. Le transfert brut sert de secours avec une fréquence réduite. [Guide des textures d’overlay OpenVR](https://github.com/ValveSoftware/openvr/wiki/IVROverlay::SetOverlayRaw)
 - Le réglage **Réduire les animations** et la préférence Windows s’appliquent en direct. Les déplacements et rebonds sont supprimés dans ce mode. La montre conserve un fondu bref et un changement de teinte au contact. [Animations de la zone cliente dans Windows](https://learn.microsoft.com/en-us/windows/win32/winauto/client-area-animation)
 
@@ -33,9 +34,9 @@ La navigation repose sur le ressort standard, avec un fondu sortant plus rapide 
 
 [WristEntrance.cs](../src/MixMic/WristEntrance.cs) déclenche le démarrage de 10 secondes au premier affichage confirmé du lecteur pour un nouveau processus VRChat. La séquence suit une horloge monotone même si le poignet sort du champ. Les commandes restent inactives pendant cette séquence.
 
-Aux réveils suivants, les tuiles du lecteur remontent et apparaissent en fondu chacune à leur tour sur 900 ms. Le fond reste intact. Les zones tactiles suivent chaque tuile et s’activent à 45 % d’opacité. Toutes les tuiles partagent une petite surface de rendu pendant leur fondu. **Réduire les animations** supprime cette transition.
+Si Smart Glance est désactivé, les tuiles du lecteur remontent et apparaissent en fondu chacune à leur tour sur 900 ms. Les zones tactiles suivent chaque tuile et s’activent à 45 % d’opacité. Toutes les tuiles partagent une petite surface de rendu pendant leur fondu. **Réduire les animations** supprime cette transition.
 
-Pour générer un aperçu hors ligne, lancez la commande suivante à la racine du dépôt puis ouvrez `out/Montre-1.10.0.html`. Le rendu utilise le code de la montre avec un morceau, une heure et des batteries de démonstration. La lecture au ralenti permet d’inspecter les transitions sans démarrer SteamVR.
+Pour générer un aperçu hors ligne, lancez la commande suivante à la racine du dépôt puis ouvrez `out/Montre-1.11.0.html`. Le menu du réveil propose les quatre cadrans. Le démarrage et les commandes utilisent le cadran musical. Le rendu utilise le code de la montre avec un morceau, une heure et des batteries de démonstration. La lecture au ralenti permet d’inspecter les transitions sans démarrer SteamVR.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/preview-wrist.ps1
@@ -44,6 +45,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/preview-wrist.ps1
 Dans l’onglet **Horloge** de l’aperçu, les graduations se déploient à partir de midi. Les aiguilles effectuent chacune un balayage, puis rejoignent l’heure locale. La trotteuse avance en continu et le pivot marque les secondes. Le calcul part de l’heure de chaque image et du temps écoulé depuis le début de la séquence. Il reste synchronisé après une perte de suivi.
 
 Le réveil du lecteur échantillonne les ressorts de [Wear Material 3](https://developer.android.com/reference/kotlin/androidx/wear/compose/material3/MotionScheme). Le bouton de lecture devance les deux autres commandes. Les boutons passent de capsules indépendantes à un groupe joint. La pochette passe du disque à la rosette en lecture. Les couleurs et la jauge de batterie utilisent le ressort sans dépassement. Les formes et les déplacements utilisent des ressorts spatiaux. Le minutage et les formes sont adaptés à l’écran allongé de MixMic.
+
+## Smart Glance dans SteamVR
+
+L’aperçu natif démarre par une séquence de huit secondes. Un signal stéréo synthétique alimente le même analyseur que dans la montre. Le lecteur montre successivement Onde, Spectre et Orbite, passe en mode nuit puis se replie.
+
+La capsule occupe 272 × 84 pixels au centre de la texture de 416 × 640 pixels. Elle s’ouvre après 700 ms face au casque ou au toucher. Ce délai et les dimensions sont des choix MixMic. La position de la manette et la texture restent fixes pendant le déploiement. La montre bloque les commandes en mouvement. La disparition des chiffres sur les autres cadrans suit l’opacité effective du cadran entrant.
+
+Le [langage visuel Wear OS](https://developer.android.com/design/ui/wear/guides/get-started/design-language?hl=fr) et les [commandes multimédias](https://developer.android.com/design/ui/wear/guides/patterns/media/controls) guident la hiérarchie. Les chiffres utilisent les contours de [Roboto Flex](https://developer.android.com/design/ui/wear/guides/styles/typography/fonts). Le moteur interpole cinq positions sur une trajectoire combinant graisse (565 à 825), largeur (90 à 114) et taille optique (38 à 70). Les autres textes utilisent les variantes statiques. Les axes varient pendant les transitions et au survol, puis se stabilisent pour ne plus solliciter le rendu.
+
+Le binaire embarque `assets/fonts/Clock.bin`. Pour le régénérer uniquement, installez `fonttools` et `brotli` avec Python puis lancez `python tools/clock-font.py`. L’exécution de MixMic ne nécessite pas Python.
+
+## Prototype Web initial
+
+Lancez `node tools/preview-concept.cjs` puis ouvrez `out/MixMic-Glance.html`. Le fichier contient la police et la boucle audio de démonstration. La lecture d’un morceau personnel reste locale. Ce prototype est indépendant du rendu SteamVR.
+
+La capsule de 272 × 84 reste centrée en (208, 320) dans le repère du cadran. **Rejouer** simule un regard prolongé après 700 ms en position fermée. Touchez l’heure pour inverser le mouvement. Les ressorts spatiaux pilotent la largeur, la hauteur et le déplacement des tuiles. Des ressorts à amortissement critique contrôlent les fondus. Le réglage de réduction des animations du navigateur supprime ces transitions et désactive la lecture initiale.
+
+Le prototype anime la graisse, la largeur et la taille optique de [Roboto Flex](https://developer.android.com/design/ui/wear/guides/styles/typography/fonts). Le style Onde suit le principe de [l’indicateur ondulé Material](https://developer.android.com/reference/kotlin/androidx/compose/material3/LinearWavyProgressIndicator.composable). Une seule phase relie les parties lue et restante. Quand le son est activé, trois groupes de fréquences modulent son amplitude.
 
 ## Vérification
 

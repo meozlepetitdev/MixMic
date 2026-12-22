@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Drawing.Text;
 using System.Globalization;
 
 namespace MixMic;
@@ -68,7 +69,7 @@ internal sealed partial class WristView : IDisposable
 	private static readonly StringFormat Left = Format(StringAlignment.Near);
 	private static readonly StringFormat Right = Format(StringAlignment.Far);
 	private static readonly StringFormat Center = Format(StringAlignment.Center);
-	private static readonly string[] Digits = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+	internal Rectangle DirtyPixels { get; private set; } = new Rectangle(0,0,W,H);
 	private const int WordFadeSteps = 48;
 
 	private static StringFormat Format(StringAlignment alignment) => new StringFormat(StringFormat.GenericTypographic)
@@ -134,7 +135,7 @@ internal sealed partial class WristView : IDisposable
 	public WristAlignment Alignment { get; private set; }
 	public long AlignmentRequestedAt { get; private set; }
 	public bool RecenterRequested { get; private set; }
-	public bool IsAnimating => Starting || Waking || previouslyAnimating || sweepingWord;
+	public bool IsAnimating => Starting || Waking || Folding || previouslyAnimating || sweepingWord;
 
 	public WristView(Engine engine, Media media)
 	{
@@ -143,6 +144,13 @@ internal sealed partial class WristView : IDisposable
 	}
 
 	private readonly MaterialPaint.AlbumLandscape landscape = new MaterialPaint.AlbumLandscape();
+
+	internal void TrimIdleBuffers()
+	{
+		landscape.Clear();
+		tileLayer?.Dispose();
+		tileLayer = null;
+	}
 
 	public void Dispose()
 	{
@@ -154,12 +162,26 @@ internal sealed partial class WristView : IDisposable
 	public string At(PointF point)
 	{
 		if (Starting || Grabbing) return "";
+		if (Capsule && screen==Screen.Player)
+			return !Folding && WatchBounds.Contains(point) ? "expand" : "";
 		if (Waking && screen != Screen.Player)
 		{
 			point.X = WakeX(point.X);
 			point.Y = (point.Y - (H * .5f + 215) * (1 - WakeScale)) / WakeScale;
 		}
-		if (screen == Screen.Player && UpdateVersion != "" && ContainsTile(UpdateBadge, point, ClockTile)) return "update";
+		if (screen == Screen.Player)
+		{
+			if (Settings.SmartGlance && !Waking && Settings.Face==WatchFace.Music &&
+				point.X>=22 && point.X<225 && point.Y>=18 && point.Y<85) return "compact";
+			if (Settings.Face != WatchFace.Music && point.Y < 313) return ClockHit(point);
+			if (!Settings.Layout.Lyrics && point.Y >= 407 && point.Y < 541)
+			{
+				if (ContainsTile(LeftWidget, point, LeftWidget)) return WidgetAction(Settings.Layout.Left);
+				if (ContainsTile(RightWidget, point, RightWidget)) return WidgetAction(Settings.Layout.Right);
+				return "";
+			}
+			if (UpdateVersion != "" && ContainsTile(UpdateBadge, point, ClockTile)) return "update";
+		}
 		if (ToolsOpen) return ToolAt(point);
 		if (screen == Screen.Batteries)
 		{
@@ -203,8 +225,25 @@ internal sealed partial class WristView : IDisposable
 	public void Click(string id)
 	{
 		if (Starting || Grabbing) return;
+		if (screen==Screen.Player && (id=="expand" || id=="compact"))
+		{
+			SetExpanded(id=="expand",Stopwatch.GetTimestamp(),MotionPreferences.Reduced);
+			return;
+		}
 		if (id == "update" && screen == Screen.Player && UpdateVersion != "") { ShowUpdate?.Invoke(); return; }
 		if (id == "tools" && screen == Screen.Player) { ChangeScreen(Screen.Volume); return; }
+		if (id == "session" && screen == Screen.Player) { ChangeScreen(Screen.Timer); return; }
+		if ((id == "trackers" || id == "batteries") && screen == Screen.Player)
+		{
+			selecting = null;
+			int first = Array.FindIndex(Devices, d => d.Signal != TrackerState.Normal);
+			bodyMode = first < 0 && id == "batteries" && Array.Exists(Devices, d => d.Tracker);
+			bodySpring.Snap(bodyMode ? 1 : 0);
+			if (first < 0 && id == "trackers") first = Array.FindIndex(Devices, d => d.Tracker);
+			batteryPage = Math.Max(0, first) / DevicesPerPage;
+			ChangeScreen(Screen.Batteries);
+			return;
+		}
 		if (ToolsOpen) { ClickTool(id); return; }
 		if (screen == Screen.Batteries && PowerClick(id)) return;
 		NowPlaying track = media.Now;
@@ -219,13 +258,6 @@ internal sealed partial class WristView : IDisposable
 			return;
 		case "align" when Adjusting && Alignment != WristAlignment.Waiting:
 			RequestHeadAlignment(editingHand);
-			return;
-		case "batteries" when screen == Screen.Player:
-			selecting = null;
-			bodyMode = Array.Exists(Devices, d => d.Tracker);
-			bodySpring.Snap(bodyMode ? 1 : 0);
-			batteryPage = 0;
-			ChangeScreen(Screen.Batteries);
 			return;
 		case "words" when screen == Screen.Player && CanExpand:
 			ChangeScreen(Screen.Words);
@@ -454,7 +486,10 @@ internal sealed partial class WristView : IDisposable
 
 	internal bool RenderFrame(DateTime time, long tick, bool reduced, double? samplePosition = null)
 	{
-		ExpressiveTheme theme = ExpressiveTheme.Wrist;
+		night = Settings.NightAt(time);
+		DirtyPixels = new Rectangle(0,0,W,H);
+		ExpressiveTheme theme = ExpressiveTheme.AtWrist(time);
+		StepGlance(tick,reduced);
 		if (reduced || Adjusting) FinishEntrance();
 		double seconds = Starting ? (tick - introStart) / (double)Stopwatch.Frequency : 0;
 		if (Starting && seconds >= IntroSeconds) FinishEntrance();
@@ -480,14 +515,22 @@ internal sealed partial class WristView : IDisposable
 		}
 		bool player = MusicPage;
 		NowPlaying track = player ? media.Now : null;
-		Bitmap cover = track == null ? null : media.Cover;
-		LyricsSet lyrics = Settings.Lyrics && track != null ? Lyrics?.Current : null;
+		bool compact=Capsule && !Folding;
+		bool showWords = screen == Screen.Words || (screen == Screen.Player && !compact && Settings.Layout.Lyrics);
+		LyricsSet lyrics = showWords && Settings.Lyrics && track != null ? Lyrics?.Current : null;
 		if (lyricMatch.Set != lyrics || lyricMatch.Track != track)
 			lyricMatch = (lyrics, track, lyrics != null && lyrics.Matches(track));
 		if (!lyricMatch.Matches) lyrics = null;
 		if (screen == Screen.Words && (lyrics?.State != LyricsSet.Synced || lyrics.Lines.Length == 0))
 			ChangeScreen(Screen.Player);
-		double position = samplePosition ?? track?.Current ?? 0;
+		bool showMedia = screen == Screen.Player && Settings.Face == WatchFace.Music;
+		Bitmap cover = (showMedia || Capsule) && track != null ? media.Cover : null;
+		// Windows may fall back to another media session when the selected app is idle.
+		string source=engine.SourceApp;
+		bool matches=source=="@cable" || string.IsNullOrEmpty(source) || string.IsNullOrEmpty(track?.AppId) ||
+			track.AppId.IndexOf(source,StringComparison.OrdinalIgnoreCase)>=0;
+		bool soundChanged=AdvanceMeter(tick,matches && (showMedia || Capsule) && track?.Playing==true, reduced);
+		double position = (showMedia && !compact) || lyrics != null ? samplePosition ?? track?.Current ?? 0 : 0;
 		int line = lyrics?.State == LyricsSet.Synced ? lyrics.LineAt(position) : -1;
 		int word = line >= 0 ? lyrics.WordAt(line, position) : -1;
 		UpdateLyricMotion(lyrics, line, position, tick, reduced);
@@ -508,7 +551,7 @@ internal sealed partial class WristView : IDisposable
 		}
 		float target = player ? (track?.Playing == true ? 1 : 0) : morphMotion.Target;
 		float down = Pressed == "" ? 0 : 1;
-		if (reduced)
+		if (reduced || compact)
 		{
 			morphMotion.Snap(target);
 			screenMotion.Snap((float)screen);
@@ -535,22 +578,44 @@ internal sealed partial class WristView : IDisposable
 		float press = pressMotion.Value;
 		float morph = morphMotion.Value;
 		var tools = ToolFrame(tick, reduced);
-		bool detailsMoving = AdvanceDetails(tick, reduced, player, track);
+		bool detailsMoving = AdvanceDetails(tick, reduced || compact, player, track);
+		detailsMoving |= Animate(ref numeralWeight, Hover=="compact" || Hover=="tools" ? 1 : 0,
+			MotionTokens.WearSpatialDefault,tick,reduced || !player);
 		if (screen != Screen.Batteries || reduced) bodySpring.Snap(bodyMode ? 1 : 0);
 		else bodySpring.Advance(tick);
-		bool animating = Starting || Waking || detailsMoving || bodySpring.IsActive || alertSwitch.IsActive || tabSpring.IsActive || morphMotion.IsActive || screenMotion.IsActive || pressMotion.IsActive ||
+		bool animating = Starting || Waking || Folding || detailsMoving || bodySpring.IsActive || alertSwitch.IsActive || tabSpring.IsActive || morphMotion.IsActive || screenMotion.IsActive || pressMotion.IsActive ||
 			pressEffects.IsActive || opticalMotion.IsActive || lyricMotion.IsActive;
-		var state = (player ? time.Ticks / TimeSpan.TicksPerMinute : 0, track?.Title, track?.Artist, track?.AppId,
-			target, (int)position, (int)(track?.Duration ?? 0), cover, controls, lyrics, Settings.Lyrics, line, word, wordBlend,
+		var state = (player || screen == Screen.Batteries ? time.Ticks / TimeSpan.TicksPerMinute : 0, track?.Title, track?.Artist, track?.AppId,
+			target, showMedia ? (int)position : 0, showMedia ? (int)(track?.Duration ?? 0) : 0, cover, controls, lyrics, Settings.Lyrics, line, word, wordBlend,
 			player && engine.MicFound, player && engine.VoiceMuted, (player || screen == Screen.Volume) && engine.Enabled,
 			player && engine.SourceFound, Hover, Pressed, theme, screen,
 			screen == Screen.Placement ? null : Devices, batteryPage, axis, editingHand,
 			Adjusting ? DisplayedPlacement(Placement) : 0, Alignment, reduced);
 		var photo = (Wallpaper.Revision, Settings.WristImage, Settings.BackgroundDim);
-		if (hasImage && lastVersion == UpdateVersion && lastPhoto == photo && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last)) return false;
+		int minutes = SessionStart > 0 ? (int)Math.Max(0, (tick - SessionStart) / (60 * Stopwatch.Frequency)) : -1;
+		var layout = (Settings.Face, Settings.Layout.Code, Settings.Layout.HasSession ? minutes : -1, L.Code);
+		if (layout != lastLayout) { lastLayout = layout; hasImage = false; }
+		if (hasImage && lastVersion == UpdateVersion && lastPhoto == photo && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last))
+		{
+			if (!soundChanged) return false;
+			// Meter-only frame. Keep the opaque player tile isolated from the rest of the dial.
+			if (showMedia && !Capsule && !CursorPoint.HasValue && !Starting)
+			{
+				using var g = Graphics.FromImage(Image);
+				g.SmoothingMode = SmoothingMode.AntiAlias;
+				g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+				DirtyPixels = Rectangle.Inflate(MediaTile,2,2);
+				g.SetClip(DirtyPixels);
+				using var erase = new SolidBrush(theme.Background);
+				g.FillRectangle(erase, DirtyPixels);
+				if (!night && !Settings.WristAmoled && Wallpaper.Active && Settings.WristImage) Wallpaper.Current.Draw(g,theme,true);
+				DrawMedia(g,theme,track,cover,position);
+				return true;
+			}
+		}
 		using (Graphics g = BeginWatch(Image, theme))
 		{
-			if (!Settings.WristAmoled && Wallpaper.Active && Settings.WristImage) Wallpaper.Current.Draw(g, theme, true);
+			if (!night && !Settings.WristAmoled && Wallpaper.Active && Settings.WristImage) Wallpaper.Current.Draw(g, theme, true);
 			if ((Waking && screen != Screen.Player) || Starting)
 			{
 				float scale = Waking ? WakeScale : .94f + .06f * reveal.Value;
@@ -558,18 +623,21 @@ internal sealed partial class WristView : IDisposable
 				g.ScaleTransform(scale, scale);
 			}
 			float offset = reduced ? 0 : Math.Max(-16, Math.Min(16, move * 11));
-			if (player)
+			if (compact) DrawGlance(g,theme,time,cover);
+			else if (player)
 			{
 				bool words = screen == Screen.Words;
 				if (words) DrawPageTitle(g, theme, track.Title, L.T("Paroles", "Lyrics"), false, press);
-				else DrawFace(g, theme, time);
+				else if (showMedia) DrawFace(g, theme, time);
+				else DrawClockHome(g, theme, time, press);
 				GraphicsState content = g.Save();
 				g.TranslateTransform(offset, 0);
 				if (words) DrawContext(g, theme, lyrics, line, word, wordBlend / (float)WordFadeSteps);
 				else
 				{
-					DrawMedia(g, theme, track, cover, position);
-					DrawLyricsStrip(g, theme, lyrics, line, word, wordBlend / (float)WordFadeSteps);
+					if (showMedia) DrawMedia(g, theme, track, cover, position);
+					if (Settings.Layout.Lyrics) DrawLyricsStrip(g, theme, lyrics, line, word, wordBlend / (float)WordFadeSteps);
+					else DrawWidgets(g, theme, minutes, track, press);
 				}
 				g.Restore(content);
 				if (!words) DrawTransport(g, theme, controls, target > 0, press, morph);
@@ -579,13 +647,14 @@ internal sealed partial class WristView : IDisposable
 				DrawStatusChip(g, theme, Sending, "send", "source",
 					!engine.Enabled ? L.T("Envoi coupé", "Send off") : !engine.SourceFound ? L.T("Sans source", "No source") : L.T("Envoi actif", "Sending"),
 					false, press);
-				if (!words)
+				if (showMedia)
 				{
 					DrawBatteryPill(g, theme, press);
 					DrawIconButton(g, HeaderAction, "adjust", "sliders", theme.SurfaceHigh, theme.Text, 34, press);
 				}
+				if (Capsule) DrawGlance(g,theme,time,cover);
 			}
-			else if (screen == Screen.Batteries) DrawPowerPage(g, theme, press, offset);
+			else if (screen == Screen.Batteries) DrawPowerPage(g, theme, press, offset, time);
 			else if (ToolsOpen) DrawTools(g, theme, press, tools, offset);
 			else DrawFitPage(g, theme, press);
 			g.ResetTransform();
@@ -645,20 +714,9 @@ internal sealed partial class WristView : IDisposable
 		if (Hover == "tools" || Pressed == "tools")
 			Fill(g, new RectangleF(20, 17, 205, 103), 36, t.SurfaceHigh);
 		Panel.Glyph(g, "grid", 204, 102, 27, t.Alternate);
-		// Fixed numeral slots keep the time from moving as digits change.
-		const int digitWidth = 43, separatorWidth = 19;
-		int x = 24;
-		void Numeral(int value)
-		{
-			Label(g, Digits[value], 69, 2, t.Text, new RectangleF(x, 14, digitWidth, 79), Center);
-			x += digitWidth;
-		}
-		Numeral(time.Hour / 10);
-		Numeral(time.Hour % 10);
-		Label(g, ":", 66, 2, t.Accent, new RectangleF(x, 14, separatorWidth, 79), Center);
-		x += separatorWidth;
-		Numeral(time.Minute / 10);
-		Numeral(time.Minute % 10);
+		if (!Capsule)
+			WristNumerals.Draw(g,time.ToString("HH':'mm",CultureInfo.InvariantCulture),123,56,68,
+				(.97f-.29f*numeralWeight.Value)*Unit(Arrival(ClockTile,WakeSpatial)),t.Text,t.Accent);
 		if (UpdateVersion != "")
 		{
 			Fill(g, UpdateBadge, 18, Hover == "update" ? t.Alternate : t.Accent);
@@ -681,15 +739,12 @@ internal sealed partial class WristView : IDisposable
 		Color surface = ExpressiveTheme.Blend(t.SurfaceLow, t.PrimaryContainer,
 			.75f * (1 - Unit(Arrival(MediaTile, WakeEffects, 54))));
 		MaterialPaint.Fill(g, MediaTile, top, top, bottom, bottom, surface);
-		Rectangle art = new Rectangle(32, track == null ? 166 : 144, 106, 106);
+		int side = Settings.Visual == WatchVisual.Orbit ? 75 : 96;
+		Rectangle art = new Rectangle(85-side/2,193-side/2,side,side);
 		int inset = (int)Math.Round((1 - albumEntry.Value) * 14);
 		art.Inflate(-inset, -inset);
 		float bloomAmount = Arrival(MediaTile, WakeSpatial, 78);
-		using var mask = MaterialPaint.Rosette(art, morphMotion.Value * bloomAmount, introCurve);
-		GraphicsState saved = g.Save();
-		g.SetClip(mask, CombineMode.Intersect);
-		if (cover == null || !media.DrawCover(g, art, cover)) landscape.Draw(g, art, t);
-		g.Restore(saved);
+		if (!Capsule) DrawCover(g,t,art,cover,morphMotion.Value*bloomAmount);
 		string title = string.IsNullOrWhiteSpace(track?.Title) ? L.T("Aucune lecture", "Nothing playing") : track.Title;
 		if (track == null)
 		{
@@ -699,6 +754,13 @@ internal sealed partial class WristView : IDisposable
 			return;
 		}
 		Label(g, SourceCaption(track), 15, 2, t.Alternate, new RectangleF(150, 139, 232, 21), Left);
+		if (Settings.Visual != WatchVisual.Off)
+		{
+			Label(g,title,22,2,ink,new RectangleF(149,160,233,54),WrapText);
+			Label(g,track.Artist,18,1,t.Muted,new RectangleF(150,213,232,26),Left);
+			PaintMusicLevel(g,t,position,track.Duration);
+			return;
+		}
 		RectangleF titleArea = new RectangleF(149, 159, 233, 64);
 		if (lastTitle != title)
 		{
@@ -714,13 +776,7 @@ internal sealed partial class WristView : IDisposable
 		Label(g, title, titleSize, 2, ink, titleArea, WrapText);
 		Label(g, track.Artist, 19, 1, t.Muted, new RectangleF(150, 224, 232, 26), Left);
 		float progress = track.Duration > 0 ? Math.Max(0, Math.Min(1, (float)(position / track.Duration))) : 0;
-		if (track.Playing && progress > 0)
-		{
-			float end = 101 + 214 * progress;
-			MaterialPaint.Wave(g, 103, end - 2, 276, .78f, t.Accent);
-			if (end < 309) Fill(g, new RectangleF(end + 6, 273, 309 - end, 6), 3, rail);
-		}
-		else DrawProgress(g, new RectangleF(101, 272, 214, 8), progress, t.Accent, rail);
+		DrawProgress(g, new RectangleF(101, 272, 214, 8), progress, t.Accent, rail);
 		Label(g, Panel.Time(position), 17, 2, ink, new RectangleF(28, 261, 70, 29), Center);
 		Label(g, track.Duration > 0 ? Panel.Time(track.Duration) : "—", 17, 2, t.Muted,
 			new RectangleF(318, 261, 70, 29), Center);
@@ -855,25 +911,36 @@ internal sealed partial class WristView : IDisposable
 		Label(g, text, 18, 2, ink, new RectangleF(r.X + 45, r.Y, r.Width - 53, r.Height), Left);
 	}
 
-	private void DrawBatteryPill(Graphics g, ExpressiveTheme t, float press)
+	private void DrawBatteryPill(Graphics g, ExpressiveTheme t, float press, int shift = 0)
 	{
-		using var tile = Lift(ref g, BatterySummary);
-		if (tile.Hidden) return;
 		Rectangle r = BatterySummary;
+		r.Offset(shift, 0);
+		using var tile = Lift(ref g, r);
+		if (tile.Hidden) return;
+		int x = 275 + shift;
 		VrDeviceStatus headset = null;
 		VrDeviceStatus low = null;
+		bool lost = false;
 		foreach (VrDeviceStatus d in Devices)
 		{
+			if (d.Signal != TrackerState.Normal) lost = true;
 			if (d.IsHeadset) headset = d;
 			if (d.Battery >= 0 && d.Battery <= Settings.BatteryAlert && !d.Charging && (low == null || d.Battery < low.Battery)) low = d;
+		}
+		if (lost)
+		{
+			ButtonShape(g, r, "batteries", t.ErrorContainer, t.Warning, 43, press);
+			Label(g, "!", 30, 2, t.Warning, new RectangleF(x - 30, 35, 60, 38), Center);
+			Label(g, L.T("Suivi", "Track"), 16, 2, t.Warning, new RectangleF(x - 40, 73, 80, 23), Center);
+			return;
 		}
 		Color ink = low == null ? t.Alternate : t.Warning;
 		int level = low?.Battery ?? headset?.Battery ?? -1;
 		ButtonShape(g, r, "batteries", low == null ? t.SurfaceLow : t.ErrorContainer, ink, 43, press);
-		int sweep = level > 0 ? (int)Math.Round(level * Unit(Arrival(BatterySummary, WakeEffects, 20))) : level;
-		Gauge(g, 275, 71, 37, sweep, ink, t.SecondaryContainer);
-		Panel.Glyph(g, low == null ? "headset" : "battery", 275, 59, 23, ink);
-		Label(g, level < 0 ? "—" : level + "%", 18, 2, ink, new RectangleF(242, 69, 66, 24), Center);
+		int sweep = level > 0 ? (int)Math.Round(level * Unit(Arrival(r, WakeEffects, 20))) : level;
+		Gauge(g, x, 71, 37, sweep, ink, t.SecondaryContainer);
+		Panel.Glyph(g, low == null ? "headset" : "battery", x, 59, 23, ink);
+		Label(g, level < 0 ? "—" : level + "%", 18, 2, ink, new RectangleF(x - 33, 69, 66, 24), Center);
 	}
 
 	private static void Gauge(Graphics g, float x, float y, float radius, int level, Color color, Color track)
@@ -893,7 +960,13 @@ internal sealed partial class WristView : IDisposable
 			t.SecondaryContainer, t.OnSecondaryContainer, 32, press);
 	}
 
-	private void DrawPowerPage(Graphics g, ExpressiveTheme t, float press, float offset)
+	internal static string EndLabel(DateTime now, int minutes)
+	{
+		DateTime end = now.AddMinutes(minutes);
+		return end.ToString("HH:mm") + (end.Date == now.Date ? "" : L.T(" +1 j", " +1d"));
+	}
+
+	private void DrawPowerPage(Graphics g, ExpressiveTheme t, float press, float offset, DateTime local)
 	{
 		if (selecting != null) { DrawAssignment(g, t, press); return; }
 		DrawPageTitle(g, t, null, L.T("Batteries", "Batteries"), false, press);
@@ -915,18 +988,25 @@ internal sealed partial class WristView : IDisposable
 			var row = PowerRow(i);
 			int y = row.Y;
 			float top = i == 0 ? 28 : JoinedCorner, bottom = i == count - 1 ? 28 : JoinedCorner;
-			bool editable = d.Tracker && !string.IsNullOrEmpty(d.Serial);
+			bool editable = d.Tracker && !string.IsNullOrEmpty(d.Serial) && d.Signal != TrackerState.Disconnected;
 			Color bg = editable && Hover == "assign" + i ? t.SurfaceHigh : t.SurfaceLow;
 			MaterialPaint.Fill(g, row, top, top, bottom, bottom, bg);
 			Color ink = PowerColor(d, t);
-			Gauge(g, 58, y + 34, 23, d.Battery, ink, t.SecondaryContainer);
+			Gauge(g, 58, y + 34, 23, d.Signal == TrackerState.Disconnected ? -1 : d.Battery, ink, t.SecondaryContainer);
 			Panel.Glyph(g, d.IsHeadset ? "headset" : "battery", 58, y + 34, 23, ink);
-			Label(g, d.Name, 19, 2, t.Text, new RectangleF(94, y + (d.Tracker ? 6 : 1), 171, d.Tracker ? 26 : 66), Left);
+			bool fault = d.Signal != TrackerState.Normal;
+			string name = d.Tracker && TrackerMap.Resolve(d) != BodySlot.None ? SlotLabel(TrackerMap.Resolve(d)) : d.Name;
+			Label(g, name, 19, 2, t.Text, new RectangleF(94, y + (d.Tracker ? 6 : 1), 171, d.Tracker ? 26 : 66), Left);
 			if (d.Tracker)
-				Label(g, SlotLabel(TrackerMap.Resolve(d)), 16, 1, t.Muted, new RectangleF(94, y + 33, 176, 26), Left);
-			Label(g, d.Battery < 0 ? "—" : d.Battery + "%", 23, 2, ink, new RectangleF(275, y, 80, 68), Right);
+			{
+				string detail = fault ? SignalLabel(d) : d.Charging ? L.T("En charge", "Charging") :
+					d.Battery <= 0 || string.IsNullOrEmpty(d.Serial) ? d.Name : d.MinutesLeft > 0 ?
+					RemainingLabel(d) + "   ·   " + L.T("Fin ", "Until ") + EndLabel(local,d.MinutesLeft) : RemainingLabel(d);
+				Label(g, detail, 16, 1, fault ? ink : t.Muted, new RectangleF(94, y + 33, 266, 26), Left);
+			}
+			Label(g, d.Battery < 0 || d.Signal == TrackerState.Disconnected ? "—" : d.Battery + "%", 23, 2, ink, new RectangleF(275, y, 80, d.Tracker ? 39 : 68), Right);
 			if (editable) Panel.Glyph(g, "right", 373, y + 34, 22, t.Muted);
-			if (d.Charging) Bolt(g, 271, y + 34, t.Alternate);
+			if (d.Charging && !fault) Bolt(g, 271, y + 34, t.Alternate);
 		}
 		g.Restore(content);
 		if (LastBatteryPage > 0)

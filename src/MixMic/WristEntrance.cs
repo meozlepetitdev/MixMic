@@ -68,13 +68,19 @@ internal sealed partial class WristView
 		wake.Advance(wakeStart + (long)(wakeMs * .001 * Stopwatch.Frequency));
 	}
 
-	private float TileOpacity(RectangleF tile) => Unit(Arrival(tile, WakeEffects));
+	private float TileOpacity(RectangleF tile) => Capsule ? RevealTile(tile) : Unit(Arrival(tile, WakeEffects));
 
 	// The same transform is used for painting and pointing. Each tile lifts
 	// around its own center, settles and stops requesting work after wake.
 	private (float Scale, float X, float Y) WakePose(RectangleF tile)
 	{
 		float cx = tile.X + tile.Width / 2, cy = tile.Y + tile.Height / 2;
+		if (Capsule)
+		{
+			float gap = 1 - RevealTile(tile);
+			float shrinkBy = gap * (tile == Playback ? .16f : .09f);
+			return (1-shrinkBy,cx*shrinkBy,cy*shrinkBy+gap*(cy < 310 ? 14 : cy < 405 ? 8 : -14));
+		}
 		bool side = tile == Previous || tile == Next;
 		float remaining = 1 - Arrival(tile, side ? WakeFast : WakeSpatial);
 		float shrink = (side || tile == Playback ? .36f : tile == ClockTile ? .12f : .19f) * remaining;
@@ -109,7 +115,12 @@ internal sealed partial class WristView
 					(int)Math.Floor(tile.Top * pose.Scale + pose.Y) - 8,
 					(int)Math.Ceiling(tile.Right * pose.Scale + pose.X) + 8,
 					(int)Math.Ceiling(tile.Bottom * pose.Scale + pose.Y) + 8);
-				layer = view.tileLayer ??= new Bitmap(W, MediaTile.Height + 32, PixelFormat.Format32bppPArgb);
+				if (view.tileLayer == null || bounds.Height > view.tileLayer.Height)
+				{
+					view.tileLayer?.Dispose();
+					view.tileLayer = new Bitmap(W, Math.Max(MediaTile.Height, (int)tile.Height) + 32, PixelFormat.Format32bppPArgb);
+				}
+				layer = view.tileLayer;
 				g = paint = Graphics.FromImage(layer);
 				g.Clear(Color.Transparent);
 				g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -132,7 +143,7 @@ internal sealed partial class WristView
 	}
 
 	private TileTransform Lift(ref Graphics g, RectangleF tile) =>
-		Waking && screen == Screen.Player ? new TileTransform(this, ref g, tile) : default;
+		(Waking || Capsule) && screen == Screen.Player ? new TileTransform(this, ref g, tile) : default;
 
 	private bool ContainsTile(RectangleF area, PointF point, RectangleF tile)
 	{
@@ -151,6 +162,13 @@ internal sealed partial class WristView
 	internal void OnVisible(int game, bool rising, long tick, bool reduced)
 	{
 		if (game == 0) gameSeen = 0;
+		if (rising && Settings.SmartGlance && screen == Screen.Player &&
+			(reduced || game <= 0 || game == gameSeen) && !Starting)
+		{
+			if (reduced && game >= 0) gameSeen = game;
+			BeginGlance(tick);
+			return;
+		}
 		if (reduced || Adjusting)
 		{
 			FinishEntrance();
@@ -214,7 +232,7 @@ internal sealed partial class WristView
 			tick, instant || screen != Screen.Volume);
 		moving |= Animate(ref volumeThumb, sliding || Hover == "gain" ? 1 : 0, MotionTokens.WearSpatialFast,
 			tick, instant || screen != Screen.Volume);
-		if (instant || screen != Screen.Player) albumEntry.Snap(1);
+		if (instant || screen != Screen.Player || Settings.Face != WatchFace.Music) albumEntry.Snap(1);
 		else if (track?.Title != last.Title) Entry(ref albumEntry, tick, MotionTokens.WearSpatialDefault);
 		albumEntry.Advance(tick);
 		if (Hover != "" && hoverId != Hover) { hoverId = Hover; hoverMotion.Snap(0); }
@@ -353,13 +371,13 @@ internal sealed partial class WristView
 
 	private readonly PointF[] introCurve = new PointF[MaterialPaint.RosettePoints];
 
-	private static Graphics BeginWatch(Bitmap bitmap, ExpressiveTheme theme)
+	private Graphics BeginWatch(Bitmap bitmap, ExpressiveTheme theme)
 	{
 		Graphics g = Graphics.FromImage(bitmap);
 		g.SmoothingMode = SmoothingMode.AntiAlias;
 		g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 		g.Clear(Color.Transparent);
-		using GraphicsPath bezel = Panel.RoundPath(new RectangleF(1, 1, W - 2, H - 2), 73);
+		using GraphicsPath bezel = Panel.RoundPath(WatchBounds, 42+31*Unit(shellHeight.Value));
 		using (var bg = new SolidBrush(theme.Background)) g.FillPath(bg, bezel);
 		using (var edge = new Pen(theme.OutlineVariant, 2)) g.DrawPath(edge, bezel);
 		g.SetClip(bezel);

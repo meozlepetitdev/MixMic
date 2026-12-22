@@ -51,15 +51,18 @@ internal sealed class ExpressiveTheme
 	private static Color photoSeed;
 	private static ExpressiveTheme photoPalette;
 	private ExpressiveTheme black;
+	private static readonly ExpressiveTheme Amber = new ExpressiveTheme(
+		0x030100, 0x231610, 0x34201A, 0x553229, 0x744A38, 0xEAC2A5, 0xC89E85, 0xFFAD80, 0xF5C693);
+	internal static ExpressiveTheme AtWrist(DateTime time) => ForWrist(Settings.NightAt(time) ? Amber : Current);
 	public static ExpressiveTheme Wrist
 	{
-		get
-		{
-			var t = Current;
+		get => AtWrist(DateTime.Now);
+	}
+	private static ExpressiveTheme ForWrist(ExpressiveTheme t)
+	{
 			if (!Settings.WristAmoled) return t;
 			return t.black ??= new ExpressiveTheme(Color.Black, Blend(Color.Black, t.Surface, .4f),
 				Blend(Color.Black, t.Container, .58f), t.Hover, t.Outline, t.Text, t.Muted, t.Accent, t.Alternate);
-		}
 	}
 	public static ExpressiveTheme Current
 	{

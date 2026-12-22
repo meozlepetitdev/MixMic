@@ -27,6 +27,8 @@ internal static class WristViewTests
         Settings.ReduceMotion = true;
         Settings.Lyrics = true;
         Settings.Wrist = 1;
+        Settings.SmartGlance = false; // Keep exercising the alternative direct wake.
+        Settings.Light = WatchLight.Day;
         using var engine = new Engine("Spotify", "Steam Streaming Microphone");
         engine.MicFound = true;
         using var media = new Media();
@@ -304,13 +306,16 @@ internal static class WristViewTests
         Check(spotify.Percent == 52 && session.Level == .11f, "reopen paused without replaying old volume");
         Hit(110,245,"send-choice",true);
         Hit(204,166,"alerts-tab",true);
-        Hit(270,446,"limit2",true);
+        Hit(270,350,"limit2",true);
+        Hit(270,446,"signal-switch",true);
+        Check(Settings.TrackingAlerts, "tracking loss switch independent of battery alert");
         Check(Settings.BatteryAlert == 20, "threshold");
         Hit(325,264,"alerts-switch",true);
+        Settings.TrackingAlerts = false;
         Settings.BatteryAlertsEnabled = true;
         Settings.BatteryAlert = 10;
         Settings.Load(engine);
-        Check(!Settings.BatteryAlertsEnabled && Settings.BatteryAlert == 20 && engine.Volume == .1f, "preferences");
+        Check(Settings.TrackingAlerts && !Settings.BatteryAlertsEnabled && Settings.BatteryAlert == 20 && engine.Volume == .1f, "preferences");
         Hit(203,552,"pulse",true);
         Check(view.TestVibration, "pulse request");
         Hit(337,156,"timer-tab",true);
@@ -449,6 +454,264 @@ internal static class WristViewTests
         Settings.Load(engine);
         Check(Settings.WristAmoled && ExpressiveTheme.Wrist.Background.ToArgb() == Color.Black.ToArgb() &&
             ExpressiveTheme.Wrist.Accent == ExpressiveTheme.Current.Accent, "AMOLED persists with palette");
+        var presence = new WristPresence();
+        bool Probe(int ms, bool tracked, bool facing) => presence.Update(tracked, facing, tick * ms / 1000, true);
+        Check(presence.InView(.8f,.9f,.4f,.3f,true), "normal reading pose");
+        Check(!presence.InView(.8f,.9f,.7f,.65f,true), "arm at rest");
+        Check(!presence.InView(.9f,.6f,.4f,.3f,true) && presence.InView(.9f,.6f,.4f,.3f,false), "smart or classic");
+        Check(!Probe(0,true,true) && !Probe(100,true,false) && !Probe(130,true,true), "ignore passing hand");
+        Check(Probe(260,true,true) && presence.InView(.4f,.6f,.9f,.6f,true), "wake and hold on edge");
+        Check(Probe(550,false,false) && Probe(580,true,true), "short tracking dropout");
+        Check(Probe(610,true,false) && Probe(900,true,true), "brief turn away");
+        Check(Probe(930,true,false) && !Probe(1260,true,false), "intentional sleep");
+        Check(!Probe(1300,true,true) && Probe(1430,true,true), "wake after sleep");
+        Check(Probe(1800,false,false) && !Probe(2140,false,false), "sustained tracking loss");
+        presence.Reset();
+        Check(!presence.Visible && !Probe(2200,false,true), "no wake on invalid pose");
+
+        var runtime = new TrackerRuntime();
+        int Estimate(int minute, int battery, string serial = "waist", bool charging = false) =>
+            runtime.Observe(serial, battery, charging, tick * minute * 60);
+        for (int i=0;i<15;i++) Check(Estimate(i,75-i/5) < 0, "wait for reliable drops");
+        Check(Estimate(15,72) == 360, "estimate from observed discharge");
+        Check(Estimate(16,73) == 360, "tolerate one point wobble");
+        Check(Estimate(17,72, "foot") < 0, "do not inherit another tracker");
+        Check(Estimate(18,71,"foot",true) < 0 && Estimate(19,-1,"foot") < 0, "charging or no reading");
+        for (int i=0;i<=15;i++) Estimate(20+i,95-i/5);
+        Check(Estimate(38,91) < 0 && Estimate(39,90,"") < 0, "discard stale or anonymous data");
+        var stats = new TrackerHistory(Settings.Dir);
+        var firstTracker = new TrackerRuntime(stats);
+        var secondTracker = new TrackerRuntime(stats);
+        for (int i=0;i<=30;i++)
+        {
+            firstTracker.Observe("hip", 90-i/5, false, i*60*tick);
+            secondTracker.Observe("ankle", 75-i/10, false, i*60*tick);
+        }
+        stats.Flush();
+        var loaded = new TrackerHistory(Settings.Dir);
+        var again = new TrackerRuntime(loaded);
+        Check(again.Observe("hip",60,false,0)==300 && again.Observe("ankle",60,false,tick)==600, "learn per serial across sessions");
+        Check(again.Observe("hip",60,true,2*tick)<0 && again.Observe("hip",61,false,3*tick)==305, "charging pauses prediction");
+        Check(again.Observe("other",60,false,4*tick)<0, "no estimate for new device");
+        loaded.Learn("hip",10);
+        loaded.Flush();
+        Check(new TrackerHistory(Settings.Dir).Rate("hip")==6.5, "persist weighted update");
+        string rates = System.IO.Path.Combine(Settings.Dir,"tracker-rates.txt");
+        System.IO.File.WriteAllText(rates,"!?:32\nbroken\naGlw:900000");
+        Check(new TrackerHistory(Settings.Dir).Rate("hip")==0,"ignore invalid rate file");
+        System.IO.File.Delete(rates);
+        Check(WristView.EndLabel(now,145).StartsWith("00:03 +1") && WristView.EndLabel(now,10)=="21:48","local end time with rollover");
+        var signal = new TrackerSignal("hip");
+        int alerts = 0, samples = 0;
+        void Sample(bool valid,int n,bool connected=true)
+        {
+            for(int i=0;i<n;i++) if(signal.Sample(connected,valid,samples++*tick/5)) alerts++;
+        }
+        Sample(false,15);
+        Check(alerts==0, "no haptic before acquisition");
+        Sample(true,6); Sample(false,9); Sample(true,6);
+        Check(alerts==0 && signal.State==TrackerState.Normal, "brief occlusion ignored");
+        Sample(false,30);
+        Check(alerts==1 && signal.State==TrackerState.Lost, "one warning on sustained loss");
+        Sample(true,2); Sample(false,15);
+        Check(alerts==1, "unstable recovery doesn't rearm");
+        Sample(true,7); Sample(false,16);
+        Check(alerts==2, "re-arm after stable tracking");
+        Sample(true,7); Sample(false,20,false);
+        Check(alerts==2 && signal.State==TrackerState.Disconnected, "distinguish disconnect");
+        var savedDevices = view.Devices;
+        view.Devices = new VrDeviceStatus[6];
+        for(int i=0;i<6;i++) view.Devices[i]=new VrDeviceStatus("D"+i,50) {Tracker=i>=3, Serial="x"+i};
+        view.Devices[5].Signal = TrackerState.Disconnected;
+        view.PreviewScreen("player");
+        view.Click("batteries");
+        view.Render(now);
+        Hit(61,590,"battery-prev");
+        Hit(202,222,"");
+        view.Devices[5] = view.Devices[5].WithSignal(TrackerState.Lost);
+        Hit(202,222,"assign0");
+        view.Devices = savedDevices;
+
+        view.PreviewScreen("player");
+        media.Now = song;
+        Settings.Face = WatchFace.Analog;
+        view.TrimIdleBuffers();
+        Frame(20000,12,true);
+        Hit(150,160,"tools"); Hit(353,71,"batteries"); Hit(353,163,"adjust"); Hit(353,250,"tools");
+        Hit(100,467,"session"); Hit(302,467,"trackers",true); Hit(357,70,"back",true);
+        view.UpdateVersion = "1.12";
+        Hit(353,250,"update");
+        view.UpdateVersion = "";
+        Settings.Layout.Choose(true, WatchWidget.Trackers);
+        Check(Settings.Layout.Right == WatchWidget.Session, "swap duplicate widgets");
+        Settings.Face = WatchFace.Digital;
+        Check(Frame(21000,12,true), "switch face");
+        Hit(100,467,"tools"); Hit(302,467,"trackers");
+        Settings.Face = WatchFace.Minimal;
+        Check(Frame(22000,12,true), "minimal");
+        Hit(302,467,"batteries");
+        int redraws = 0;
+        for (int i=1;i<=600;i++) if (Frame(22000 + i * 1000 / 60,12+i/60.0,true)) redraws++;
+        Check(redraws == 0, "no texture updates on a static dial when playback advances");
+        Console.WriteLine("Static dial redraws in 600 simulated frames: " + redraws);
+        Settings.Layout.Lyrics = true;
+        Settings.SmartWrist = false;
+        Settings.Save(engine);
+        Settings.Face = WatchFace.Music;
+        Settings.SmartWrist = true;
+        Array.Clear(Settings.Faces,0,Settings.Faces.Length);
+        Settings.Load(engine);
+        Check(!Settings.SmartWrist && Settings.Face == WatchFace.Minimal && Settings.Layout.Lyrics, "restore smart and face");
+        Check(Settings.Faces[1].Left == WatchWidget.Trackers && Settings.Faces[0].Lyrics, "independent layouts");
+        Check(WatchLayout.Parse(WatchFace.Music,"99").Lyrics && WatchLayout.Parse(WatchFace.Analog,"5").Left == WatchWidget.Session,
+            "malformed and duplicate widget fallback");
+        view.OnVisible(351,true,tick*34,true);
+        view.OnVisible(351,true,tick*35,false);
+        Check(Frame(34250,12) && view.Waking && Frame(34901,12) && !view.Waking, "wake rebuilds transient buffers");
+        Settings.ReduceMotion = true;
+        using (var perf = new Perf())
+        using (var panel = new Panel(engine, new Vr(), media, perf) { Tab = 7, Lyrics = lyrics })
+        {
+            void TapPanel(int x, int y)
+            {
+                panel.Update();
+                panel.Pointer(new Point(x,y), true);
+                panel.Up();
+            }
+            TapPanel(230,366);
+            TapPanel(880,245);
+            Check(Settings.Face == WatchFace.Digital, "desktop face picker");
+            TapPanel(951,380);
+            Check(Settings.Layout.Left == WatchWidget.Controllers, "desktop widget picker");
+            TapPanel(850,316);
+            Check(Settings.Layout.Lyrics, "desktop lyrics switch");
+            TapPanel(1100,150);
+            Check(!Settings.Layout.Lyrics && Settings.Layout.Left == WatchWidget.Song, "reset only this face");
+            TapPanel(1190,540);
+            Check(Settings.SmartWrist, "desktop smart wake");
+            TapPanel(58,150);
+            panel.Update();
+            Settings.Load(engine);
+            Check(Settings.SmartWrist && Settings.Face == WatchFace.Digital && Settings.Faces[3].Lyrics, "save on desktop click");
+        }
+        // Exercise the real render path independently of SteamVR and WASAPI.
+        Settings.ReduceMotion=false;
+        Settings.Light=WatchLight.Auto;
+        Settings.SmartGlance=true;
+        Settings.Face=WatchFace.Music;
+        Settings.Visual=WatchVisual.Wave;
+        Settings.Layout.Lyrics=false;
+        Check(!Settings.NightAt(now.Date.AddHours(7)) && !Settings.NightAt(now.Date.AddHours(22).AddTicks(-1)) &&
+              Settings.NightAt(now.Date.AddHours(22)) && Settings.NightAt(now.Date.AddHours(7).AddTicks(-1)), "night boundaries");
+        var dayPalette = ExpressiveTheme.Current;
+        Check(ExpressiveTheme.AtWrist(now).Accent != ExpressiveTheme.AtWrist(now.AddHours(1)).Accent &&
+              ExpressiveTheme.Current==dayPalette, "night affects only the watch");
+        using (var watch = new WristView(engine,media))
+        {
+            song.Playing=true;
+            media.Now=song;
+            long glanceOrigin=50*tick;
+            bool Draw(int ms,bool reduced=false) => watch.RenderFrame(now,glanceOrigin+tick*ms/1000,reduced,42);
+            watch.OnVisible(0,true,glanceOrigin,false);
+            Check(Draw(0)&&watch.Capsule && watch.WatchBounds==new RectangleF(72,278,272,84),"capsule centered");
+            Check(watch.Image.GetPixel(100,50).A==0 && watch.At(new PointF(200,40))=="" &&
+                watch.At(new PointF(208,320))=="expand", "transparent noninteractive margin");
+            Check(!Draw(650), "stable capsule without audio has no redraws");
+            watch.ReadingPose(false,glanceOrigin+tick*66/100);
+            Check(!Draw(1100)&&watch.WatchBounds.Height==84,"turning away cancels the dwell");
+            watch.ReadingPose(true,glanceOrigin+tick*11/10);
+            Draw(1361);
+            Draw(1570);
+            Check(watch.Capsule && watch.WatchBounds.Height>84 && watch.WatchBounds.Height<638 &&
+                watch.At(new PointF(208,360))=="","no early press on moving transport");
+            Draw(2900);
+            Check(!watch.Capsule && watch.At(new PointF(80,52))=="compact" && watch.At(new PointF(203,101))=="tools",
+                "open clock and tools have separate hit areas");
+            Draw(3000);
+            int transportPixel=watch.Image.GetPixel(208,362).ToArgb();
+            float[] tone = new float[2048];
+            for(int j=0;j<1024;j++)
+            {
+                tone[2*j]=(float)Math.Sin(j*2*Math.PI*20/1024);
+                tone[2*j+1]=-tone[2*j];
+            }
+            engine.WatchAudio.Request();
+            engine.WatchAudio.Push(tone,tone.Length);
+            Check(Draw(3050) && watch.MeterActive && watch.DirtyPixels.Height<200 &&
+                watch.Image.GetPixel(208,362).ToArgb()==transportPixel, "meter-only dirty region without transport changes");
+            Check(!Draw(3060),"meter capped");
+            engine.WatchAudio.Push(tone,tone.Length);
+            Settings.Visual=WatchVisual.Spectrum;
+            Check(Draw(3100),"spectrum");
+            Settings.Visual=WatchVisual.Orbit;
+            Check(Draw(3200),"orbit");
+            song.AppId="other.player";
+            engine.WatchAudio.Push(tone,tone.Length);
+            Check(Draw(3250) && !watch.MeterActive,"ignore a different Windows media session");
+            song.AppId="SpotifyAB.SpotifyMusic";
+            Settings.Visual=WatchVisual.Off;
+            Check(Draw(3300)&&!watch.MeterActive,"stop visualization");
+            watch.SetExpanded(false,glanceOrigin+tick*4,false);
+            Draw(4300);
+            Check(watch.Capsule && watch.WatchBounds.Height<630,"fold back");
+            Draw(5500);
+            Check(watch.WatchBounds.Width==272 && watch.Image.GetPixel(90,70).A==0,"fold clears the entire previous image");
+            watch.SetExpanded(true,glanceOrigin+tick*6,false);
+            Draw(6100,true);
+            Check(!watch.Capsule && !watch.IsAnimating,"reduce motion settles");
+            var audio=new WatchAudio();
+            float[] bands=new float[WatchAudio.Bands];
+            audio.Push(tone,tone.Length);
+            Check(!audio.Read(bands),"hidden analyzer ignores capture");
+            audio.Request();
+            audio.Push(tone,tone.Length);
+            Check(audio.Read(bands)&&bands[21]>.7f&&bands[40]<.1f,"opposite phase stereo preserves 937 Hz");
+            Check(!audio.Read(bands),"do not transform the same samples twice");
+            Array.Clear(tone,0,tone.Length);
+            audio.Push(tone,tone.Length);
+            Check(audio.Read(bands)&&Array.TrueForAll(bands,v=>v==0),"digital silence");
+            song.Playing=false;
+        }
+        foreach (WatchFace face in new[]{WatchFace.Analog, WatchFace.Digital, WatchFace.Minimal})
+        {
+            Settings.Face=face;
+            using var dial=new WristView(engine,media);
+            dial.OnVisible(0,true,50*tick,false);
+            for(int ms=675;ms<=1500;ms+=25)
+            {
+                dial.RenderFrame(now,50*tick+ms*tick/1000,false,42);
+                int lit=0;
+                for(int y=30;y<354 && lit<10;y+=5)
+                    for(int x=46;x<288;x+=5)
+                    {
+                        Color c=dial.Image.GetPixel(x,y);
+                        if(c.A>160 && c.R>90) lit++;
+                    }
+                Check(lit>=10,"continuous Smart Glance content "+face+" "+ms);
+            }
+        }
+        Settings.Face=WatchFace.Music;
+        var update=new Updater();
+        bool reportedUnavailable=false;
+        try { update.ReadRelease("",404); } catch(Exception error){reportedUnavailable=error.Message.Contains("404");}
+        Check(reportedUnavailable && !update.ReadRelease("{\"tag_name\":\"v1.0.0\"}",200), "missing release differs from old release");
+        DateTime utc=DateTime.UtcNow;
+        Check(Updater.CheckDue(utc.AddDays(1).ToString("o"),utc) && !Updater.CheckDue(utc.ToString("o"),utc), "recover after PC clock rollback");
+        Settings.ReduceMotion=true;
+        using (var perf = new Perf())
+        using (var screen = new Panel(engine,new Vr(),media,perf))
+        {
+            screen.PreviewFaces();
+            void PressAt(int x,int y){screen.Update();screen.Pointer(new Point(x,y),true);screen.Up();}
+            PressAt(780,147);
+            PressAt(1148,151);
+            PressAt(440,255);
+            PressAt(1110,345);
+            PressAt(911,470);
+            Settings.Load(engine);
+            Check(Settings.Wrist==2 && !Settings.SmartGlance && Settings.Light==WatchLight.Night &&
+                Settings.Visual==WatchVisual.Spectrum,"display controls saved");
+        }
         System.IO.File.Delete(System.IO.Path.Combine(Settings.Dir, "settings.txt"));
         System.IO.Directory.Delete(Settings.Dir);
         Console.WriteLine($"{checks} checks and idle frame passed.");

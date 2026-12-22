@@ -1,0 +1,8 @@
+const fs=require('node:fs')
+let html=fs.readFileSync('tests/WristConcept.html','utf8')
+const font=fs.readFileSync('assets/fonts/RobotoFlex-latin.woff2')
+if(font.toString('ascii',0,4)!=='wOF2') throw new Error('Invalid Roboto Flex asset')
+html=html.replace('@VARIABLE@',font.toString('base64'))
+html=html.replace('@LICENSE@',fs.readFileSync('assets/fonts/OFL.txt','utf8').replaceAll('--','—'))
+fs.mkdirSync('out',{recursive:true})
+fs.writeFileSync('out/MixMic-Glance.html',html)

@@ -26,11 +26,21 @@ internal static class Settings
 	public static bool MatchImage = true;
 	public static bool WristImage = true;
 	public static bool WristAmoled;
+	public static bool SmartWrist = true;
+	public static bool SmartGlance = true;
+	public static WatchVisual Visual = WatchVisual.Wave;
+	public static WatchLight Light = WatchLight.Auto;
+	public static bool NightAt(DateTime time) => Light == WatchLight.Night ||
+		(Light == WatchLight.Auto && (time.Hour >= 22 || time.Hour < 7));
+	public static WatchFace Face;
+	public static readonly WatchLayout[] Faces = new WatchLayout[4];
+	public static WatchLayout Layout => Faces[(int)Face] ??= WatchLayout.Default(Face);
 	public static float BackgroundDim = .43f;
 	public static float CardOpacity = .73f;
 	public static bool ReduceMotion;
 	public static int BatteryAlert = 15;
 	public static bool BatteryAlertsEnabled = true;
+	public static bool TrackingAlerts;
 
 	public static WristPlacement WristLeft = WristPlacement.Default;
 
@@ -203,12 +213,24 @@ internal static class Settings
 		MatchImage = B(dictionary, "matchImage", true);
 		WristImage = B(dictionary, "wristImage", true);
 		WristAmoled = B(dictionary, "wristAmoled", false);
+		SmartWrist = B(dictionary, "smartWrist", true);
+		SmartGlance = B(dictionary, "smartGlance", true);
+		Visual = dictionary.TryGetValue("watchVisual", out var vis) && int.TryParse(vis,out int v) && v >= 0 && v <= 3 ? (WatchVisual)v : WatchVisual.Wave;
+		Light = dictionary.TryGetValue("watchLight", out var light) && int.TryParse(light,out int l) && l >= 0 && l <= 2 ? (WatchLight)l : WatchLight.Auto;
+		Face = dictionary.TryGetValue("watchFace", out var face) && int.TryParse(face, out int index) &&
+			index >= 0 && index < Faces.Length ? (WatchFace)index : WatchFace.Music;
+		for (int i = 0; i < Faces.Length; i++)
+		{
+			dictionary.TryGetValue("watchLayout" + i, out var saved);
+			Faces[i] = WatchLayout.Parse((WatchFace)i, saved);
+		}
 		BackgroundDim = F(dictionary, "backgroundDim", .43f);
 		CardOpacity = F(dictionary, "cardOpacity", .73f);
 		if (float.IsNaN(BackgroundDim)) BackgroundDim = .43f;
 		if (float.IsNaN(CardOpacity)) CardOpacity = .73f;
 		ReduceMotion = B(dictionary, "reduceMotion", def: false);
 		BatteryAlertsEnabled = B(dictionary, "batteryAlertsEnabled", def: true);
+		TrackingAlerts = B(dictionary, "trackingAlerts", def: false);
 		BatteryAlert = dictionary.TryGetValue("batteryAlert", out var battery) &&
 			int.TryParse(battery, out int limit) && (limit == 10 || limit == 15 || limit == 20 || limit == 25)
 			? limit : 15;
@@ -271,10 +293,20 @@ internal static class Settings
 				"matchImage=" + (MatchImage ? 1 : 0),
 				"wristImage=" + (WristImage ? 1 : 0),
 				"wristAmoled=" + (WristAmoled ? 1 : 0),
+				"smartWrist=" + (SmartWrist ? 1 : 0),
+				"smartGlance=" + (SmartGlance ? 1 : 0),
+				"watchVisual=" + (int)Visual,
+				"watchLight=" + (int)Light,
+				"watchFace=" + (int)Face,
+				"watchLayout0=" + (Faces[0] ?? WatchLayout.Default(WatchFace.Music)).Code,
+				"watchLayout1=" + (Faces[1] ?? WatchLayout.Default(WatchFace.Analog)).Code,
+				"watchLayout2=" + (Faces[2] ?? WatchLayout.Default(WatchFace.Digital)).Code,
+				"watchLayout3=" + (Faces[3] ?? WatchLayout.Default(WatchFace.Minimal)).Code,
 				"backgroundDim=" + BackgroundDim.ToString(invariantCulture),
 				"cardOpacity=" + CardOpacity.ToString(invariantCulture),
 				"reduceMotion=" + (ReduceMotion ? 1 : 0),
 				"batteryAlertsEnabled=" + (BatteryAlertsEnabled ? 1 : 0),
+				"trackingAlerts=" + (TrackingAlerts ? 1 : 0),
 				"batteryAlert=" + BatteryAlert,
 				"trackerMap=" + TrackerMap.Serialize(),
 				"wristLeft=" + Placement(WristLeft),

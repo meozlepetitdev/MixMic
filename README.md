@@ -9,9 +9,23 @@ No mic switching, nothing injected into the game. Runs in the SteamVR dashboard 
 
 The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.material.io/) interface with bottom navigation, shape-changing controls, and Roboto Flex typography. Choose a palette or reduce motion under **Settings › Appearance**. MixMic also follows the Windows animation setting. [Motion and spring settings](docs/MOTION.md)
 
+## Watch faces and widgets
+
+Under **Settings › Faces and widgets**, choose Music (default), Analog, Digital or Minimal. Each face remembers either lyrics or a pair of widgets. Choose from VR session, Trackers, Controllers and Track. Picking a widget already in use swaps their positions. [Preview all four faces](docs/screenshots/fr/cadrans.png)
+
+Tap **Trackers** to see remaining time and estimated local end time. Initial learning requires ten minutes, two drops and three percentage points of loss. MixMic stores a mean discharge rate per serial in `%APPDATA%\MixMic\tracker-rates.txt` and combines it with later sessions. Charging suspends estimates. Devices without a battery reading or serial number have no runtime estimate. To reset learning, close MixMic and remove this file.
+
+Tap the tracking warning to locate the affected tracker. Disconnected devices remain visible briefly. Enable **Tools › Alerts › Tracking loss** for a vibration when tracking drops for two seconds after a stable signal.
+
+**Smart wake and sleep** uses headset direction and wrist position. Raise your wrist and face the dial to wake it. Lower your hand or turn away to hide it. Turn this option off to restore the previous visibility thresholds.
+
 ## Watch startup
 
-The first time you view the wrist player in VRChat, the logo turns into a clock and reveals the controls over **10 seconds**. Later wakes take **0.9 seconds**. Enable **Reduce motion** for direct access to the player.
+The first VRChat wake plays a **10-second** intro. On later wakes **Smart Glance** starts as a centered capsule. Face it for **0.7 seconds** or tap to expand. Tap the Music clock to collapse it. The four dots open Tools.
+
+Under **Settings › Faces and widgets › Display and visualizer**, choose a wrist, set night mode and select [Wave, Spectrum or Orbit](docs/screenshots/fr/smart-glance.png). Auto uses a warm palette from 10 PM to 7 AM local PC time. Day and Night override the schedule.
+
+The Music face analyzes the selected app locally on Windows 11 even when mic send is off. VB-Cable requires mic send. Analysis pauses in sleep. Select Off for a simple progress bar. The settings preview uses sample values. Reduce motion freezes the visualizer and skips transitions. Also disable Smart Glance for immediate access.
 
 Choose **Settings › Appearance › AMOLED watch** for a pure black background on your wrist. Your palette stays active. Turn it off to restore your previous background.
 
@@ -107,7 +121,7 @@ Select a physical microphone or, for the Steam Link mic, enable VB-Cable output 
 
 - **Lyrics**: turn on *Look up lyrics online* in the Lyrics tab. MixMic sends the song's title, artist, album and length to lrclib.net, nothing else. Synced lyrics follow the active line and highlight the current word when word timing is available. Plain lyrics can be scrolled in the desktop Lyrics tab.
 - **Wrist player**: choose *Left* or *Right* in the Lyrics tab, then look at that wrist in VR. The watch shows the local time, track, progress, current and next lyric, microphone state, and send state. With the SteamVR dashboard closed, aim the opposite controller at the watch. Press the trigger when the dot reaches a button, then release before the next click. VRChat may also receive the trigger. Direct touch works without the trigger. Select synced lyrics for the expanded view. It hides when you look away.
-- **Wrist tools** — Select the clock or the four dots by the date. [Volume](docs/screenshots/en/poignet-volume.png) lets you choose **Mic send** or **Spotify**. Drag the slider or adjust in 5% steps. [Alerts](docs/screenshots/en/poignet-alerts.png) sends two pulses to the watch controller when a device reports low battery while unplugged. Choose 10%, 15% (default), 20%, or 25%, or switch alerts off. [Timer](docs/screenshots/en/poignet-chrono.png) shows the time since MixMic connected to SteamVR and a separate stopwatch that keeps running across tabs. Pause before resetting.
+- **Wrist tools** — Select the four dots by the date. [Volume](docs/screenshots/en/poignet-volume.png) lets you choose **Mic send** or **Spotify**. Drag the slider or adjust in 5% steps. [Alerts](docs/screenshots/en/poignet-alerts.png) sends two pulses to the watch controller when a device reports low battery while unplugged. Choose 10%, 15% (default), 20%, or 25%, or switch alerts off. [Timer](docs/screenshots/en/poignet-chrono.png) shows the time since MixMic connected to SteamVR and a separate stopwatch that keeps running across tabs. Pause before resetting.
 - **Spotify · Windows** — Play a track in the Spotify desktop app to use the Windows mixer slider on the Player screen or wrist. It works with mic sending off and preserves mute. No account linking is needed. It leaves the system volume, other apps, web player and remote Spotify Connect devices alone.
 - **Music levels** — Since 1.9.3, Spotify and Mic send use a logarithmic scale on desktop and wrist. Five points correspond to 2 dB between 1% and 100%. Zero is silent. The update keeps existing gains, so displayed percentages can change and may differ from the Windows mixer.
 - **Body** maps battery percentages to SteamVR roles. Your left side appears on the left. Open **List** and select a tracker to override its position locally. **Use SteamVR role** restores automatic assignment. Unmapped devices remain in the list. Shared positions show the lowest known charge. [See the body view](docs/screenshots/en/poignet-corps.png)

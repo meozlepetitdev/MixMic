@@ -9,11 +9,18 @@ Extract this folder somewhere permanent, then run MixMic.exe.
 4. In Player, turn Send music on.
 5. To use the wrist watch, open Lyrics > Wrist player and choose Left or Right.
 
-The wrist watch shows the local time, track, progress, and active lyrics.
+Choose Music, Analog, Digital or Minimal under Settings > Faces and widgets.
+Each face remembers lyrics or two widgets. Tap Trackers for estimated time
+remaining and local end time. MixMic learns discharge rates across sessions.
+Close MixMic and remove %APPDATA%\MixMic\tracker-rates.txt to reset learning.
+Tools > Alerts > Tracking loss enables a vibration after two seconds of lost
+tracking. Tap the tracking warning to find the affected tracker.
+Raise your wrist and look at the dial to wake it. Smart wake and sleep
+uses headset direction. You can turn it off in the same settings page.
 Use the other controller for playback, microphone mute, and music sending.
 With the SteamVR dashboard closed, point the other controller at the watch
 and press the trigger. VRChat may also receive the trigger. Direct touch is available.
-Select the clock or four dots to open Volume, Alerts, and Timer.
+Select the four dots to open Volume, Alerts, and Timer.
 Volume lets you select Mic send or Spotify. Drag or tap the 5% buttons.
 Play a song in Spotify on this PC to adjust its Windows mixer volume
 from the Player screen or watch. No account linking is needed.
@@ -31,8 +38,13 @@ Also hold the trigger and push forward to enlarge or pull back to shrink.
 VRChat may receive these inputs. Release grip, then select Save on the watch.
 Use the desktop sliders if the controller does not report grip.
 Settings > Appearance lets you choose colors and reduce motion.
-The first watch view in VRChat plays a 10-second intro. Later wakes take 0.9 seconds.
-Reduce motion skips both animations. AMOLED watch uses a black background
+The first watch view in VRChat plays a 10-second intro. On later wakes tap
+the Smart Glance capsule or face it for 0.7 seconds. Tap the Music clock to fold.
+Under Settings > Faces and widgets > Display and visualizer, choose your wrist,
+night mode (Auto from 10 PM to 7 AM local time), and Wave, Spectrum, Orbit or Off.
+On Windows 11 the Music face can analyze the selected app with mic send off.
+VB-Cable requires sending. Analysis pauses in sleep. Reduce motion skips transitions
+and freezes the visualizer. AMOLED watch uses a black background
 and keeps your chosen colors. Turn it off to restore the previous background.
 Choose Background image there to match colors to a local picture.
 Adjust dimming and card opacity, or turn off Watch background for a solid dial.

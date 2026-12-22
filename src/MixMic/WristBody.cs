@@ -39,7 +39,7 @@ internal sealed partial class WristView
 		if (HeaderAction.Contains(p)) return "back";
 		if (selecting != null)
 		{
-			if (!Array.Exists(Devices, d => d.Serial == selecting && d.Tracker)) return "";
+			if (!Array.Exists(Devices, d => d.Serial == selecting && d.Tracker && d.Signal != TrackerState.Disconnected)) return "";
 			for (int i = 0; i <= 10; i++)
 				if (RoleBox(i).Contains(p)) return "role" + i;
 			return "";
@@ -52,7 +52,7 @@ internal sealed partial class WristView
 			int index = batteryPage * DevicesPerPage + i;
 			if (index >= Devices.Length) break;
 			var d = Devices[index];
-			if (PowerRow(i).Contains(p) && d.Tracker && !string.IsNullOrEmpty(d.Serial)) return "assign" + i;
+			if (PowerRow(i).Contains(p) && d.Tracker && d.Signal != TrackerState.Disconnected && !string.IsNullOrEmpty(d.Serial)) return "assign" + i;
 		}
 		return null;
 	}
@@ -64,7 +64,7 @@ internal sealed partial class WristView
 			if (id != "back")
 			{
 				if (!id.StartsWith("role") || !int.TryParse(id.Substring(4), out int role) || role < 0 || role > 10) return true;
-				if (Array.Exists(Devices, d => d.Tracker && d.Serial == selecting))
+				if (Array.Exists(Devices, d => d.Tracker && d.Serial == selecting && d.Signal != TrackerState.Disconnected))
 				{
 					TrackerMap.Set(selecting, RoleAt(role));
 					Settings.Save(engine);
@@ -81,7 +81,7 @@ internal sealed partial class WristView
 		{
 			int index = batteryPage * DevicesPerPage + row;
 			if (row < 0 || row >= DevicesPerPage || index >= Devices.Length || !Devices[index].Tracker ||
-				string.IsNullOrEmpty(Devices[index].Serial)) return true;
+				Devices[index].Signal == TrackerState.Disconnected || string.IsNullOrEmpty(Devices[index].Serial)) return true;
 			selecting = Devices[index].Serial;
 		}
 		else return false;
@@ -108,7 +108,7 @@ internal sealed partial class WristView
 
 	private void DrawAssignment(Graphics g, ExpressiveTheme t, float press)
 	{
-		var d = Array.Find(Devices, item => item.Tracker && item.Serial == selecting);
+		var d = Array.Find(Devices, item => item.Tracker && item.Serial == selecting && item.Signal != TrackerState.Disconnected);
 		DrawPageTitle(g, t, d == null ? L.T("Déconnecté", "Disconnected") : d.Name + " · " + SlotLabel(TrackerMap.Resolve(d)),
 			L.T("Position", "Position"), false, press);
 		if (d == null) return;
@@ -123,7 +123,11 @@ internal sealed partial class WristView
 		}
 	}
 
+	private static string SignalLabel(VrDeviceStatus d) => d.Signal == TrackerState.Lost ?
+		L.T("Suivi perdu", "Tracking lost") : L.T("Déconnecté", "Disconnected");
+
 	private static Color PowerColor(VrDeviceStatus d, ExpressiveTheme t) =>
+		d.Signal != TrackerState.Normal ? t.Warning :
 		d.Battery < 0 ? t.Muted : d.Charging ? t.Alternate : d.Battery <= Settings.BatteryAlert ? t.Warning : t.Accent;
 
 	private static void Bolt(Graphics g, int x, int y, Color color)
@@ -197,6 +201,13 @@ internal sealed partial class WristView
 			}
 			int px = left ? 26 : 306;
 			var rect = new RectangleF(px,labelY-20,84,40);
+			if (d.Signal != TrackerState.Normal)
+			{
+				Fill(g,rect,12,t.ErrorContainer);
+				Label(g,d.Signal == TrackerState.Lost ? L.T("Perdu","Lost") : L.T("Hors ligne","Offline"),
+					16,2,t.Warning,rect,Center);
+				return;
+			}
 			Fill(g,rect,low ? 12 : 20,low ? t.Warning : d.Charging ? t.TertiaryContainer : t.SurfaceHigh);
 			if (d.Charging) Bolt(g,px+13,labelY,c);
 			if (d.Charging) { rect.X += 12; rect.Width -= 12; }

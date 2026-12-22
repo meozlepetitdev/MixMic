@@ -15,9 +15,10 @@ internal sealed partial class WristView
 	private static readonly Rectangle ToolLeft = new Rectangle(24, 477, 181, 80);
 	private static readonly Rectangle ToolRight = new Rectangle(211, 477, 181, 80);
 	private static readonly Rectangle AlertToggle = new Rectangle(24, 224, 368, 83);
+	private static readonly Rectangle SignalToggle = new Rectangle(24, 411, 368, 83);
 	private static readonly Rectangle TestPulse = new Rectangle(24, 523, 368, 76);
 	private static Rectangle TabBox(int i) => new Rectangle(22 + i * 126, 119, 120, 80);
-	private static Rectangle LimitBox(int i) => new Rectangle(24 + i * 93, 410, 89, 72);
+	private static Rectangle LimitBox(int i) => new Rectangle(24 + i * 93, 317, 89, 72);
 	private bool ToolsOpen => screen >= Screen.Volume;
 	private MotionSpring tabSpring;
 	private MotionSpring alertSwitch;
@@ -69,6 +70,7 @@ internal sealed partial class WristView
 		if (screen == Screen.Alerts)
 		{
 			if (AlertToggle.Contains(p)) return "alerts-switch";
+			if (SignalToggle.Contains(p)) return "signal-switch";
 			if (TestPulse.Contains(p)) return "pulse";
 			for (int i = 0; i < Limits.Length; i++)
 				if (LimitBox(i).Contains(p)) return "limit" + i;
@@ -131,6 +133,7 @@ internal sealed partial class WristView
 		{
 			if (id == "pulse") { TestVibration = true; return; }
 			if (id == "alerts-switch") Settings.BatteryAlertsEnabled = !Settings.BatteryAlertsEnabled;
+			else if (id == "signal-switch") Settings.TrackingAlerts = !Settings.TrackingAlerts;
 			else if (id.Length == 6 && id.StartsWith("limit") && id[5] >= '0' && id[5] <= '3')
 			{
 				Settings.BatteryAlert = Limits[id[5] - '0'];
@@ -217,8 +220,12 @@ internal sealed partial class WristView
 			float blend = Math.Max(0, Math.Min(1, alertSwitch.Value));
 			Fill(g, new RectangleF(300, 246, 70, 39), 20, ExpressiveTheme.Blend(t.SecondaryContainer, t.Accent, blend));
 			Fill(g, new RectangleF(305 + 31 * alertSwitch.Value, 251, 29, 29), 15, on ? t.OnAccent : t.Muted);
-			Label(g, L.T("La manette côté montre vibre deux fois", "Two pulses on the watch controller"), 20, 1,
-				t.Muted, new RectangleF(44, 315, 328, 77), CenteredWrap);
+			bool notify = Settings.TrackingAlerts;
+			ButtonShape(g, SignalToggle, "signal-switch", t.SurfaceHigh, t.Text, 31, press);
+			Label(g, L.T("Perte de suivi", "Tracking loss"), 23, 2, t.Text, new RectangleF(45, 416, 240, 40), Left);
+			Label(g, L.T("Vibrer après 2 secondes", "Vibrate after 2 seconds"), 16, 1, t.Muted, new RectangleF(45, 452, 250, 30), Left);
+			Fill(g, new RectangleF(300, 433, 70, 39), 20, notify ? t.Accent : t.SecondaryContainer);
+			Fill(g, new RectangleF(notify ? 336 : 305, 438, 29, 29), 15, notify ? t.OnAccent : t.Muted);
 			for (int i = 0; i < 4; i++)
 			{
 				bool active = on && state.Limit == Limits[i];

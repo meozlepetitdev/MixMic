@@ -158,10 +158,19 @@ internal class Updater
 
 	public void CheckDaily()
 	{
-		if (Settings.Updates && DateTime.UtcNow >= nextAutomaticCheck && State != Available && State != Downloading && State != Ready && (!DateTime.TryParse(Settings.LastUpdateCheck, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var result) || !((DateTime.UtcNow - result).TotalHours < 20.0)))
+		DateTime now = DateTime.UtcNow;
+		bool pending = State == Available && Latest != Settings.DismissedVersion;
+		if (Settings.Updates && now >= nextAutomaticCheck && !pending && State != Downloading && State != Ready && CheckDue(Settings.LastUpdateCheck,now))
 		{
 			Check();
 		}
+	}
+
+	internal static bool CheckDue(string last,DateTime utcNow)
+	{
+		if (!DateTime.TryParse(last, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind,out var stamp)) return true;
+		double hours=(utcNow-stamp.ToUniversalTime()).TotalHours;
+		return hours < 0 || hours >= 20;
 	}
 
 	public void Check()
@@ -191,10 +200,15 @@ internal class Updater
 	private bool Look()
 	{
 		string text = Net.Get(Api, "application/vnd.github+json", out var status, out var _);
+		return ReadRelease(text,status);
+	}
+
+	internal bool ReadRelease(string text,int status)
+	{
 		switch (status)
 		{
 		case 404:
-			return false;
+			throw new Exception(L.T("Version GitHub introuvable (404). Réessayez plus tard.","GitHub release unavailable (404). Try again later."));
 		case 200:
 			if (text != null)
 			{

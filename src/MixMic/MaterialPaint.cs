@@ -302,7 +302,14 @@ internal static class MaterialPaint
 		private Bitmap tile;
 		private ExpressiveTheme palette;
 
-		public void Dispose() => tile?.Dispose();
+		public void Clear()
+		{
+			tile?.Dispose();
+			tile = null;
+			palette = null;
+		}
+
+		public void Dispose() => Clear();
 
 		public void Draw(Graphics target, Rectangle area, ExpressiveTheme theme)
 		{

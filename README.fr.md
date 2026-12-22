@@ -6,9 +6,32 @@ MixMic mélange la musique d’une application et votre voix dans le micro utili
 
 Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3 Expressive](https://m3.material.io/), avec une navigation basse, des commandes qui changent de forme et une typographie Roboto Flex. **Réglages › Apparence** permet de choisir une palette ou de réduire les animations.
 
+## Cadrans et widgets
+
+![Les quatre cadrans en mode AMOLED, avec des données de démonstration](docs/screenshots/fr/cadrans.png)
+
+Dans **Réglages › Cadrans et widgets**, choisissez **Musical** (par défaut), **Analogique**, **Numérique** ou **Minimaliste**. Chaque cadran mémorise sa configuration. Sous les commandes, affichez les paroles ou deux widgets parmi Session VR, Trackers, Manettes et Morceau. Choisir un widget déjà utilisé échange les deux positions.
+
+Le widget **Trackers** affiche le tracker actif le moins chargé. Touchez-le pour voir la durée et l’heure de fin estimées de chaque batterie. La mention **+1 j** indique le lendemain. Lors du premier apprentissage, MixMic attend au moins dix minutes de mesures, deux baisses et trois points de perte. Une recharge suspend la prédiction. Lors des sessions suivantes, MixMic combine la moyenne mémorisée et les nouvelles mesures. Les estimations restent indicatives et nécessitent un pourcentage et un identifiant exploitables.
+
+MixMic conserve uniquement l’identifiant du tracker et son rythme moyen de décharge dans `%APPDATA%\MixMic\tracker-rates.txt`. Pour réinitialiser cet apprentissage, fermez MixMic et supprimez ce fichier.
+
+L’indicateur **! Suivi** ouvre la liste sur le premier tracker en difficulté. **Suivi perdu** correspond à une pose invalide ou dégradée pendant deux secondes. Un tracker déconnecté reste brièvement dans la liste. Activez les vibrations dans **Outils › Alertes › Perte de suivi**. Le retour haptique nécessite un suivi stable avant la perte.
+
+Le **réveil et la veille intelligents** utilisent la position du poignet et l’orientation du casque. Levez la main et tournez le cadran vers vous. Abaissez la main ou détournez la tête pour le masquer. Vous pouvez revenir aux seuils classiques dans les réglages du cadran. [Recaler la montre](docs/WRIST-PLACEMENT.md)
+
 ## Démarrage de la montre
 
-Au premier affichage du lecteur dans VRChat, le logo se transforme en cadran puis laisse place aux commandes en **10 secondes**. Les réveils suivants durent **0,9 seconde**. Activez **Réduire les animations** pour accéder directement au lecteur.
+Au premier affichage dans VRChat, le logo se transforme en cadran puis laisse place aux commandes en **10 secondes**. Aux réveils suivants, **Smart Glance** affiche une capsule centrée. Gardez la montre face à vous pendant **0,7 s** ou touchez la capsule pour ouvrir le cadran. Sur le cadran musical, touchez l’heure pour le replier. Les quatre points ouvrent les outils.
+
+![Smart Glance et les trois visualiseurs](docs/screenshots/fr/smart-glance.png)
+
+Dans **Réglages › Cadrans et widgets › Affichage et visualiseur**, sélectionnez le poignet et ajustez la montre.
+
+- **Auto** utilise une palette ambrée de 22 h à 7 h, heure locale du PC. Le fond personnalisé revient le matin. **Jour** et **Nuit** forcent la palette.
+- **Onde**, **Spectre** et **Orbite** réagissent au son du cadran musical. **Aucun** garde la progression simple. L’aperçu des réglages utilise un signal illustratif.
+- Sous Windows 11, la montre analyse localement l’application choisie dans Mixage, même si l’envoi au micro est coupé. Avec VB-Cable, activez l’envoi. En veille, l’analyse s’arrête.
+- **Réduire les animations** fige le visualiseur et supprime les transitions. Désactivez aussi Smart Glance pour accéder immédiatement au lecteur.
 
 Dans **Réglages › Apparence › Montre AMOLED**, choisissez un fond noir pur au poignet. La palette reste active et l’image de fond revient quand vous désactivez le mode.
 
@@ -46,7 +69,7 @@ Sur le PC, ouvrez **Lecteur › Mixage**. Lancez un morceau dans l’application
 
 Depuis la 1.9.3, **Spotify** et **Envoi micro** utilisent une échelle logarithmique sur le PC et la montre. De 1 à 100 %, cinq points correspondent à 2 dB. À 0 %, le son est coupé. Les niveaux existants sont conservés à la mise à jour. Le pourcentage affiché peut donc changer et différer de celui du mélangeur Windows.
 
-Touchez l’heure ou les quatre points à côté de la date pour ouvrir **Outils**.
+Touchez les quatre points à côté de la date pour ouvrir **Outils**.
 
 - [**Volume**](docs/screenshots/fr/poignet-volume.png) propose **Envoi micro** et **Spotify**. Faites glisser le curseur ou utilisez les touches ±5 %. Le premier règle la musique transmise au micro. Le second contrôle Spotify dans le mélangeur Windows et respecte le mode muet.
 - [**Alertes**](docs/screenshots/fr/poignet-alerts.png) fait vibrer deux fois la manette du poignet quand un casque, une manette ou un tracker signale un niveau faible hors charge. Le seuil par défaut de 15 % peut être remplacé par 10, 20 ou 25 %. Le bouton de test fonctionne même si les alertes sont désactivées.

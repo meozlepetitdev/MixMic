@@ -5,6 +5,8 @@
 ### Roboto Flex (typography)
 
 MixMic Flex Text and MixMic Flex Display are static subsets of [Roboto Flex](https://github.com/google/fonts/tree/main/ofl/robotoflex).
+The native watch embeds MixMic clock outlines (Material.Clock.bin) derived from the same OFL-licensed family. The data contains numerals and the colon sampled at five positions along the weight, width and optical size axes.
+The Smart Glance web preview embeds the variable Latin subset from [Google Fonts](https://fonts.google.com/specimen/Roboto+Flex), using the weight, width and optical size axes. The same OFL is included in the offline HTML.
 Copyright 2017 The Roboto Flex Project Authors. The fonts are licensed under the SIL Open Font License 1.1, included in [assets/fonts/OFL.txt](assets/fonts/OFL.txt) and embedded as `Material.OFL.txt` in the executable.
 
 ### FastEnhancer (noise suppression model)

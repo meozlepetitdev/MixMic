@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MixMic · Smart Glance</title>
+<style>
+@font-face{font-family:Flex;src:url('data:font/woff2;base64,@VARIABLE@') format('woff2');font-weight:100 1000;font-stretch:25% 151%;font-display:block}
+:root{color-scheme:dark;--lav:#c8c4ff;--sea:#a8ebd3;--secondary:#c9c7d9}
+*{box-sizing:border-box}
+body{margin:0;background:#111119;color:#f2effc;font:470 16px/1.35 Flex,system-ui}
+main{width:min(94%,990px);min-height:100svh;margin:auto;display:grid;grid-template-columns:46% 48%;gap:6%;align-items:center;padding:30px 0}
+#stage{align-self:center;display:grid;place-items:center;position:sticky;top:3vh}
+svg{display:block;width:min(95%,58vh,402px);overflow:visible;font-family:Flex,system-ui}
+#stage svg{filter:drop-shadow(0 22px 25px #0005);touch-action:manipulation}
+svg text{fill:var(--ink);font-weight:705;font-variation-settings:"wdth" 102,"opsz" 26}
+svg [data-time]{font-variant-numeric:tabular-nums}
+svg [data-tag]{font-weight:830;letter-spacing:.7px}
+svg [data-title],svg [data-line]{font-weight:745}
+.dim{fill:var(--dim)}.mint{fill:var(--mint)}.vio{fill:var(--vio)}
+.body{font-weight:490;font-variation-settings:"wdth" 105,"opsz" 19}
+.press,[data-toggle]{cursor:pointer}.press{transform-box:fill-box;transform-origin:center;transition:scale .33s cubic-bezier(.2,1.42,.35,1)}
+.press:hover{filter:brightness(1.13)}.press:active{scale:.91}
+button{cursor:pointer;border:none;font:640 15px Flex,system-ui;color:inherit;background:#333342;padding:14px;border-radius:26px;transition:background .22s,border-radius .35s cubic-bezier(.2,1.4,.4,1),transform .25s}
+button:hover{background:#494958}button:active{transform:scale(.94);border-radius:11px}button:focus-visible{outline:3px solid var(--sea);outline-offset:3px}
+small{font-weight:730;font-size:14px;display:flex;align-items:center;gap:12px;color:var(--sea);letter-spacing:1.6px}
+small i{display:flex;align-items:center;justify-content:center;gap:3px;width:33px;height:33px;background:var(--sea);border-radius:13px}
+i b{display:block;width:3px;background:#153329;height:9px;border-radius:2px}i b:nth-child(2){height:19px}i b:nth-child(3){height:14px}
+h1{font-size:clamp(38px,5vw,58px);font-variation-settings:"wdth" 111,"wght" 815,"opsz" 48;letter-spacing:-1.6px;line-height:1.1;margin:13px 0 23px}
+h2{font-size:20px;font-weight:695;margin:0 0 11px}p{font-size:15px;line-height:1.4;color:var(--secondary);margin:10px 0 0}
+section{padding:18px 22px;background:#20202d;border-radius:30px 30px 9px 9px;margin-bottom:5px}
+section+section{border-radius:9px}section:last-of-type{border-radius:9px 9px 30px 30px}
+.row{display:flex;gap:5px;align-items:stretch}.row button{flex:1;padding:13px 4px;white-space:nowrap;border-radius:9px}
+.row button:first-child{border-radius:28px 9px 9px 28px}.row button:last-child{border-radius:9px 28px 28px 9px}
+.row button[aria-pressed=true]{background:var(--lav);color:#1b2141;border-radius:28px}
+#glances button[aria-pressed=true]{background:var(--sea);color:#0b352c}
+#styles button{display:grid;place-items:center;gap:4px;padding-top:10px;padding-bottom:10px}
+#styles svg{height:22px;width:42px}
+#audio{margin:16px 0 5px}#audio button{border-radius:26px}
+#sound{background:var(--sea);color:#143731;flex:1.1}
+#source{overflow-wrap:anywhere;font-size:14px;margin:9px 5px 0}
+header,footer{display:flex;justify-content:space-between;align-items:baseline}
+#slow,#pause{padding:6px 12px;font-size:14px;color:var(--lav);background:transparent}
+#slow{background:#363549}
+#slow[aria-pressed=true]{background:#e8c1f5;color:#2c1633}
+footer{padding:4px 8px}footer span{font-size:13px;color:var(--secondary)}
+@media(max-width:740px){main{grid-template-columns:1fr;gap:14px;width:min(94%,455px);padding-top:12px}#stage{position:static}svg{width:min(73vw,34vh)}h1{font-size:34px;margin:8px 0 13px}section{padding:14px 16px}small{font-size:13px}p{font-size:14px}footer{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main><div id="stage"></div>
+<div><small><i><b></b><b></b><b></b></i>MIXMIC　/　MONTRE VR</small>
+<h1>Smart Glance</h1>
+<section><header><h2>Ouverture</h2><button id="slow" aria-pressed="false">Ralenti × 0,5</button></header>
+<div class="row" id="glances"><button>Capsule</button><button>Lecteur</button><button>Rejouer</button></div>
+<p>Touche l’heure pour ouvrir ou replier la montre. Rejouer simule un regard de plus de 0,7 s.</p></section>
+<section><h2>Visualiseur audio</h2><div class="row" id="styles">
+<button><svg viewBox="0 0 44 24" aria-hidden="true"><path stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M5 10v4m7-9v14m7-11v8m7-13v18m7-15v12m7-8v4"/></svg>Spectre</button>
+<button><svg viewBox="0 0 44 24" aria-hidden="true"><path stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" d="M2 12C9 12 9 4 15 4S22 20 29 20S35 12 42 12"/></svg>Onde</button>
+<button><svg viewBox="0 0 44 24" aria-hidden="true"><circle cx="22" cy="12" r="9" stroke="currentColor" stroke-width="4" stroke-dasharray="2 2.71" fill="none"/><circle cx="22" cy="12" r="4" fill="currentColor"/></svg>Orbite</button></div>
+<div class="row" id="audio"><button id="sound">Activer le son</button><button id="load">Ouvrir un son…</button></div>
+<input type="file" id="file" accept="audio/*" hidden><p id="source" role="status">Boucle de démo · Lecture locale, sans envoi</p></section>
+<section><h2>Mode nuit</h2><div class="row" id="modes"><button>Auto</button><button>Jour</button><button>Nuit</button></div><p id="hours"></p></section>
+<footer><span>Aperçu interactif</span><button id="pause">Mettre la démo en pause</button></footer>
+</div></main>
+<script>
+const $=id=>document.getElementById(id), tau=Math.PI*2, clamp=x=>Math.max(0,Math.min(1,x))
+const themes=[['#050509','#eaeafa','#bfc1d8','#a5efda','#c6c2ff','#151620','#34364a','#243d3c','#161830','#444659'],['#030100','#e1b599','#b48d76','#efad79','#ffaf80','#1d1210','#321e19','#2c1b13','#281109','#503328']]
+const lyrics=['Les fenêtres éteintes','La ville respire sous nos pas','Et le vent ramène l’écho','Les lumières du quai']
+const f=x=>x.toFixed(1), pad=x=>String(x).padStart(2,'0'), tc=x=>Math.floor(x/60)+':'+pad(Math.floor(x%60))
+function flower(cx,cy,r){let path='';for(let i=0;i<120;i++){let a=tau*i/120,q=r*(1+.06*Math.cos(a*10));path+=(i?'L':'M')+f(cx+q*Math.cos(a))+' '+f(cy+q*Math.sin(a))}return path+'Z'}
+function face(id){
+const tile=(n,rest)=>'<g data-part="'+n+'">'+rest+'</g>'
+return `<svg viewBox="0 0 416 640" xmlns="http://www.w3.org/2000/svg" aria-label="Montre MixMic">
+<defs><clipPath id="petal${id}"><path d="${flower(85,193,44)}"/></clipPath><clipPath id="window${id}"><rect data-mask/></clipPath></defs>
+<rect data-shell fill="var(--black)" stroke="var(--line)" stroke-width="2.5"/>
+<g clip-path="url(#window${id})">
+${tile(0,`<g transform="translate(273,71)"><circle r="41" fill="var(--surface)"/><circle r="36" fill="none" stroke="var(--mint)" stroke-width="5" stroke-dasharray="171 60" transform="rotate(125)" stroke-linecap="round"/><rect x="-11" y="-15" width="22" height="12" rx="5" stroke="var(--mint)" stroke-width="2" fill="none"/><text y="19" font-size="18" class="mint" text-anchor="middle">84%</text></g>
+<g class="press" data-action="night"><circle cx="358" cy="71" r="34" fill="var(--low)"/><path data-moon fill="var(--vio)" d="M359 55a16 16 0 1 0 15 21a15 15 0 0 1-15-21Z"/></g>`)}
+${tile(1,`<rect x="20" y="130" width="376" height="181" rx="35" fill="var(--surface)"/>
+<text x="149" y="161" font-size="15" class="mint" data-tag>MIXMIC</text><text x="149" y="194" font-size="22.5" data-title>Les lumières du quai</text><text x="149" y="221" class="dim body" font-size="19" data-artist>Ciel Morse</text>
+<g data-rail><text x="43" y="296" font-size="16" data-pos>1:24</text><path d="M105 290H310" stroke="var(--low)" stroke-linecap="round" stroke-width="6"/><path data-progress stroke="var(--vio)" stroke-width="6" stroke-linecap="round"/><text x="371" y="296" font-size="16" text-anchor="end" data-total>3:28</text></g>
+<g data-visual stroke-linecap="round" fill="none">
+<path data-a stroke="var(--vio)"/><path data-b stroke="var(--mint)"/>
+<rect data-marker width="5.5" height="32" rx="3" y="243" fill="var(--ink)"/>
+</g>`)}
+${tile(2,`<g class="press" data-action="prev"><path d="M56 320H107Q118 320 118 331V389Q118 400 107 400H56Q20 400 20 364V356Q20 320 56 320" fill="var(--low)"/><path d="M57 350V370M78 350L62 360L78 370Z" fill="var(--ink)" stroke="var(--ink)" stroke-width="3"/></g>
+<g class="press" data-action="play"><rect data-key x="124" y="316" width="168" height="88" rx="22" fill="var(--vio)"/><path data-play fill="var(--dark)" d="M194 344H204V376H194ZM212 344H222V376H212Z"/></g>
+<g transform="translate(416 0) scale(-1 1)"><g class="press" data-action="next"><path d="M56 320H107Q118 320 118 331V389Q118 400 107 400H56Q20 400 20 364V356Q20 320 56 320" fill="var(--low)"/><path d="M57 350V370M78 350L62 360L78 370Z" fill="var(--ink)" stroke="var(--ink)" stroke-width="3"/></g></g>`)}
+${tile(3,`<rect x="20" y="415" width="376" height="115" rx="31" fill="var(--surface)"/><g data-words><text x="35" y="466" font-size="22" data-line>La ville respire sous nos pas</text><text x="35" y="504" class="dim body" font-size="20" data-next>Et le vent ramène l’écho</text></g><path d="M366 452l7 7-7 7" fill="none" stroke="var(--vio)" stroke-width="3"/>`)}
+${tile(4,`<rect x="24" y="542" width="181" height="72" rx="32" fill="var(--good)"/><rect x="211" y="542" width="181" height="72" rx="32" fill="var(--good)"/><text x="69" y="585" class="mint" font-size="18">Micro actif</text><text x="257" y="585" class="mint" font-size="18">Envoi actif</text><path d="M43 577v-4a5 5 0 0 1 10 0v5a5 5 0 0 1-10 0Z M39 578a9 9 0 0 0 18 0M48 587v4M228 571h20v13h-20ZM233 588h10" stroke="var(--mint)" stroke-width="2" fill="none" stroke-linecap="round"/>`)}
+<g data-art><g clip-path="url(#petal${id})"><rect x="30" y="137" width="109" height="110" fill="var(--line)"/><circle cx="91" cy="185" r="19" fill="var(--mint)"/><path d="M35 192 Q51 176 78 193T136 179V246H30Z" fill="var(--vio)"/><path d="M31 194 Q57 223 87 201T141 207V246H31Z" fill="var(--low)"/><path d="M33 223 Q53 199 81 212T139 202V246H33Z" fill="var(--dark)"/><path d="M59 166l2 5 5 2-5 1-2 6-1-6-5-1 5-2Z" fill="var(--ink)"/></g></g>
+<g data-clock data-toggle>
+ <text x="0" y="0" text-anchor="middle" data-time>16:24</text>
+ <text x="0" y="48" text-anchor="middle" font-size="18" class="dim body" data-date>lundi 21 déc.</text>
+</g>
+<g data-glance><path data-mini d="" stroke-linecap="round" stroke-width="5.5" fill="none" stroke="var(--mint)"/></g>
+<rect data-hit data-toggle fill="transparent"/>
+</g>
+</svg>`}
+
+// Wear spatial springs retain velocity even if the wearer changes direction.
+// Effects use critical damping so opacity never bounces back.
+class Spring {
+ constructor(value,k,z,tempo=1){
+  this.x=this.target=value;this.v=0;this.w=Math.sqrt(k);this.z=z;this.tempo=tempo
+ }
+ snap(value){this.target=this.x=value;this.v=this.delay=0}
+ aim(value,delay=0){
+  if(value===this.target)return
+  this.delay=this.moving?0:delay;this.target=value
+ }
+ get moving(){return this.x!==this.target||this.v!==0}
+ step(dt){
+  if(!this.moving)return this.x
+  const rest=Math.max(0,dt-this.delay)
+  this.delay=Math.max(0,this.delay-dt)
+  const t=rest*this.tempo
+  if(!t)return this.x
+  const q=this.x-this.target,a=this.w*this.z,b=this.w*Math.sqrt(1-this.z*this.z)
+  const decay=Math.exp(-a*t),s=b?Math.sin(b*t)/b:t,c=Math.cos(b*t)
+  this.x=this.target+decay*(q*c+(this.v+a*q)*s)
+  this.v=decay*(this.v*c-(a*this.v+this.w*this.w*q)*s)
+  if(Math.abs(this.x-this.target)<.00025&&Math.abs(this.v)<.005)this.snap(this.target)
+  return this.x
+ }
+}
+class GlanceMotion {
+ constructor(open=0){
+  this.width=new Spring(open,350,.75,.66)
+  this.height=new Spring(open,200,.80,.62)
+  this.tiles=[0,1,2,3,4].map(()=>({pose:new Spring(open,350,.75,.76),alpha:new Spring(open,500,1,.75)}))
+  this.all=[this.width,this.height,...this.tiles.flatMap(x=>[x.pose,x.alpha])]
+ }
+ aim(open,instant=false){
+  if(instant){for(const s of this.all)s.snap(open);return}
+  this.width.aim(open,open?0:.14)
+  this.height.aim(open,open?.045:.08)
+  this.tiles.forEach(({pose,alpha},i)=>{
+   const delay=open?[.26,.24,.28,.345,.405][i]:(4-i)*.019
+   pose.aim(open,delay);alpha.aim(open,delay+.018)
+  })
+ }
+ get moving(){return this.all.some(s=>s.moving)}
+ step(dt){for(const s of this.all)s.step(dt);return this}
+}
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
+const inkNames=['black','ink','dim','mint','vio','surface','low','good','dark','line']
+const rgb=themes.map(p=>p.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))))
+function tint(svg,n){
+ n=clamp(n)
+ if(svg._tint===n)return
+ svg._tint=n
+ inkNames.forEach((key,i)=>{
+  const channels=rgb[0][i].map((v,j)=>Math.round(v+(rgb[1][i][j]-v)*n))
+  svg.style.setProperty('--'+key,'rgb('+channels.join(',')+')')
+ })
+}
+// A single continuous wave, with a quiet lead-in and a gap around the scrubber.
+// Group bands before sampling the envelope so individual FFT bins never kink it.
+function wave(amp,phase,level,ratio){
+ let low=0,mid=0,hi=0
+ for(let i=0;i<42;i++){
+  if(i<14)low+=amp[i]/14
+  else if(i<28)mid+=amp[i]/14
+  else hi+=amp[i]/14
+ }
+ const x0=45,x1=371,len=x1-x0,thumb=x0+ratio*len
+ function y(x){
+  const u=(x-x0)/len,v=1-u
+  const energy=low*v*v+2*mid*v*u+hi*u*u
+  const envelope=ease(u*7)*ease(v*7)
+  const radius=(4+12*Math.sqrt(energy))*level*envelope
+  return 258-radius*Math.sin(tau*(u*5.25-phase*.81)+.33*Math.sin(tau*u-phase*1.6))
+ }
+ // Cubic Hermite segments share their tangent. Both sides use one phase.
+ function segment(left,right){
+  if(right-left<1)return ''
+  let d='M'+f(left)+' '+f(y(left))
+  const dy=x=>(y(x+.01)-y(x-.01))*50
+  for(let x=left;x<right;){
+   const b=Math.min(x+8,right),h=(b-x)/3
+   d+='C'+f(x+h)+' '+f(y(x)+dy(x)*h)+' '+f(b-h)+' '+f(y(b)-dy(b)*h)+' '+f(b)+' '+f(y(b))
+   x=b
+  }
+  return d
+ }
+ return [segment(thumb+10,x1),segment(x0,thumb-10),thumb]
+}
+function paint(svg,s,night,t,m,amp,meta={}){
+ const cache=svg._nodes??={}
+ const el=n=>cache[n]??=svg.querySelector('[data-'+n+']')
+ const attr=(n,k,v)=>{const a=el(n);if(a.getAttribute(k)!==String(v))a.setAttribute(k,v)}
+ const txt=(n,v)=>{if(el(n).textContent!==v)el(n).textContent=v}
+ const h=m.height.x,w=m.width.x,p=clamp(h),closed=!h&&!w
+ const moving=svg._h!==h||svg._w!==w||m.moving||svg._active;svg._active=m.moving
+ const orbit=s===2
+ tint(svg,night)
+ txt('time',meta.clock??'16:24');txt('date',meta.date??'lundi 21 déc.')
+ if(moving||svg._style!==s||svg._orbit!==meta.orbit){
+  svg._w=w;svg._h=h;svg._style=s;svg._orbit=meta.orbit
+  const width=272+141*w,height=84+553*h,r=42+34*p
+  for(const n of ['shell','mask']){
+   attr(n,'x',f(208-width/2));attr(n,'y',f(320-height/2))
+   attr(n,'width',f(width));attr(n,'height',f(height));attr(n,'rx',f(r))
+  }
+  const drift=ease((p-.27)/.73),scale=1+.44*drift
+  attr('clock','transform',`translate(${f(208-85*drift)} ${f(320-264*h)}) scale(${scale})`)
+  // Numerals stay anchored on their optical center for every axis value.
+  attr('time','font-size',48);attr('time','y',17)
+  el('time').style.fontVariationSettings='"wght" '+f(695+112*p)+', "wdth" '+f(97+12*p)+', "opsz" '+f(46+22*p)
+  attr('date','opacity',ease((p-.86)/.14));attr('date','y',34);attr('date','font-size',13.5)
+  attr('glance','opacity',1-ease(p*4))
+  const artScale=.60+(.40-.18*(meta.orbit??+orbit))*p
+  attr('art','transform',`translate(${f(113-28*drift)} ${f(320-127*(1-(1-p)**1.4))}) scale(${artScale}) translate(-85 -193)`)
+  const parts=svg._parts??=svg.querySelectorAll('[data-part]')
+  parts.forEach((g,i)=>{
+   const {pose,alpha}=m.tiles[i],gate=[.87,.80,.62,.75,.87][i],a=clamp(alpha.x)*ease((p-gate)/.12),delta=1-pose.x
+   const cy=[71,220,360,472,578][i],k=1-delta*(i===2?.18:.10)
+   const shift=(i===0?25:i===1?15:i===2?10:-14)*delta
+   g.setAttribute('opacity',a)
+   g.setAttribute('transform',`translate(${f(208*(1-k))} ${f(cy*(1-k)+shift)}) scale(${k})`)
+   g.style.pointerEvents=a>.84&&p>.9?'auto':'none'
+  })
+  for(const [k,v] of Object.entries(p>.55?{x:18,y:15,width:210,height:102}:{x:72,y:278,width:272,height:84}))attr('hit',k,v)
+ }
+ if(p<.25){
+  let mini=''
+  for(let i=0;i<5;i++){
+   const height=2.5+(meta.level??1)*(.35+amp[i*7])*(i===2?13:i%2?9:5)
+   mini+='M'+(287+i*8)+' '+f(320-height)+'v'+f(2*height)
+  }
+  attr('mini','d',mini)
+ }
+ if(closed)return
+ const position=meta.pos??(84+t)%208,total=meta.duration??208,ratio=clamp(position/total)
+ const level=(meta.level??1)*(1-.32*night)
+ let A='',B='',thumb
+ if(s===1)[A,B,thumb]=wave(amp,t,level,ratio)
+ else for(let i=0;i<amp.length;i++){
+  const a=amp[i]*level,u=i/(amp.length-1)
+  if(!orbit){
+   const height=1.5+14*a,bar='M'+f(46+324*u)+' '+f(257-height)+'v'+f(2*height)
+   if(i<10)B+=bar;else A+=bar
+  }else{
+   const angle=i*tau/amp.length-tau/4,dx=Math.cos(angle),dy=Math.sin(angle)
+   const bar='M'+f(85+41*dx)+' '+f(193+41*dy)+'l'+f(dx*(2+a*12))+' '+f(dy*(2+a*12))
+   if(i%8<3)B+=bar;else A+=bar
+  }
+ }
+ for(const [n,d] of [['a',A],['b',B]]){
+  attr(n,'d',d);attr(n,'stroke-width',s===0?5.8:orbit?3.5:n==='a'?5:7)
+ }
+ attr('a','opacity',s===1?.49:1)
+ attr('marker','opacity',s===1?1:0);attr('marker','x',f((thumb??0)-2.75));attr('marker','y',242)
+ attr('visual','opacity',meta.visual??1)
+ attr('rail','transform',orbit?'translate(0 -20)':'')
+ attr('rail','opacity',meta.visual??1)
+ el('rail').querySelectorAll('path').forEach(path=>path.style.display=s===1?'none':'')
+ txt('pos',tc(position));txt('total',tc(total))
+ attr('progress','d','M105 290H'+f(105+205*ratio))
+ attr('play','d',meta.paused?'M198 343L224 360L198 377Z':'M194 344H204V376H194ZM212 344H222V376H212Z')
+ attr('key','rx',f(39-17*(meta.level??1)))
+ const line=(Math.floor(t/4)+1)%lyrics.length
+ const lyricEntry=meta.name||meta.reduced?1:ease((t%4)/.48)
+ attr('words','transform','translate(0 '+f(10*(1-lyricEntry))+')')
+ attr('words','opacity',.52+.48*lyricEntry)
+ txt('line',meta.name?'Fichier local':lyrics[line]);txt('next',meta.name?'Paroles indisponibles':lyrics[(line+1)%lyrics.length])
+ if(meta.name){txt('tag','MIXMIC');txt('title',meta.name.length>17?meta.name.slice(0,16)+'…':meta.name);txt('artist','Sur ce PC')}
+}
+
+const demo=t=>Array.from({length:42},(_,i)=>clamp(.06+Math.pow(.5+.5*Math.cos(t*7-i*.41),2)*.49+.24*Math.sin(i*.62+t*3.1)**2+.38*Math.exp(-((t*2)%1)*5)*Math.exp(-i*.07)))
+function preview(){
+ $('stage').innerHTML=face(0)
+ const svg=$('stage').firstChild,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ let style=1,desiredStyle=1,mode=0,look=1,playing=!reduced,audible=false,ctx,analyser,vol,src,buf,offset=0,base=performance.now()/1000,title=''
+ let last=0,raf=0,dirty=true,slow=false,wait=-1,lastDay=-1,dayText=""
+ const localNight=()=>+(new Date().getHours()>=22||new Date().getHours()<7)
+ const motion=new GlanceMotion(+reduced),tintMotion=new Spring(localNight(),260,1,.65)
+ const playMotion=new Spring(+playing,350,.75),visual=new Spring(1,1400,1,.8),orbit=new Spring(0,350,.75)
+ const data=new Uint8Array(512),spectrum=new Float32Array(42)
+ const elapsed=()=>offset+(playing?Math.max(0,performance.now()/1000-base):0)
+ const schedule=()=>{if(!raf&&!document.hidden)raf=requestAnimationFrame(loop)}
+ function refresh(){dirty=true;schedule()}
+ function aim(s,v){if(reduced)s.snap(v);else s.aim(v)}
+ function measure(dt){
+  analyser.getByteFrequencyData(data)
+  for(let i=0;i<42;i++){
+   const b=Math.round(Math.pow(310,i/42)),end=Math.max(b+1,Math.round(Math.pow(310,(i+1)/42)))
+   let value=0
+   for(let j=b;j<end;j++)value=Math.max(value,data[j])
+   const amp=value/255
+   spectrum[i]+=(amp-spectrum[i])*(1-Math.exp(-dt/(amp>spectrum[i]?.055:.21)))
+  }
+  return spectrum
+ }
+ function loop(now){
+  raf=0
+  const fast=motion.moving||tintMotion.moving||playMotion.moving||visual.moving||orbit.moving
+  if(!dirty&&!fast&&now-last<(motion.height.x===0?65:nightTarget()?32:15)){schedule();return}
+  const dt=last?Math.min(.08,Math.max(0,(now-last)/1000)):0
+  last=now;dirty=false
+  const dr=dt*(slow?.5:1)
+  if(look===2&&motion.height.x<.01&&motion.width.x<.01){
+   wait+=dr
+   if(wait>=.7)chooseLook(1)
+  }
+  if(desiredStyle!==style&&visual.x<.025){
+   style=desiredStyle;aim(visual,1)
+  }
+  const night=tintMotion.step(dt),level=playMotion.step(dt)
+  motion.step(dr)
+  const t=elapsed(),bars=src&&playing?measure(dt):demo(t)
+  const date=new Date()
+  if(date.getDate()!==lastDay){lastDay=date.getDate();dayText=date.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'})} paint(svg,style,night,t,motion,bars,{
+   clock:mode===0?pad(date.getHours())+':'+pad(date.getMinutes()):mode===2?'23:48':'16:24',
+   date:dayText,
+   name:title,paused:!playing,pos:title?t%buf.duration:(84+t)%208,duration:title?buf.duration:208,
+   level:clamp(level),visual:visual.step(dt),orbit:orbit.step(dt),reduced
+  })
+  if(playing||look===2||fast||motion.moving||desiredStyle!==style||visual.moving)schedule()
+ }
+ function group(id,initial,set){
+  const buttons=Array.from($(id).children)
+  function pick(i){buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));set(i);refresh()}
+  buttons.forEach((b,i)=>b.onclick=()=>pick(i));pick(initial);return pick
+ }
+ const chooseLook=group('glances',reduced?1:2,i=>{
+  look=i;wait=0;motion.aim(+(i===1),reduced)
+ })
+ const chooseStyle=group('styles',1,i=>{
+  desiredStyle=i;aim(visual,i===style?1:0);aim(orbit,+(i===2))
+ })
+ const nightTarget=()=>mode?+(mode===2):localNight()
+ function applyMode(){
+  const target=nightTarget()
+  aim(tintMotion,target)
+  $('hours').textContent=mode?(target?'Aperçu de nuit · Mouvement atténué':'Aperçu de jour · Palette originale'):'22 h – 7 h · Heure du PC · '+(target?'Nuit':'Jour')
+ }
+ const chooseMode=group('modes',0,i=>{mode=i;applyMode()})
+ $('slow').onclick=()=>{slow=!slow;$('slow').setAttribute('aria-pressed',slow);refresh()}
+ if(reduced)$('slow').hidden=true
+function makeLoop(){
+ const rate=24000,b=ctx.createBuffer(1,rate*16,rate),out=b.getChannelData(0),chords=[[50,57,60,65],[46,53,57,62],[41,48,55,57],[48,55,58,64]]
+ const hz=n=>440*2**((n-69)/12)
+ for(let bar=0;bar<8;bar++){
+  const ch=chords[bar%4],freq=ch.map(hz),bass=hz(ch[0]-12)
+  for(let i=0;i<2*rate;i++){
+   const t=i/rate,k=t%.5,hat=t%.25,x=bar*2*rate+i,beat=Math.floor(t*4)
+   const note=freq[[2,1,3,2,0,1,2,3][beat]]*2
+   let y=.32*Math.sin(tau*(49*k+2.7*(1-Math.exp(-45*k))))*Math.exp(-k*13)
+   y+=.15*Math.sin(tau*bass*k)*Math.exp(-3*k)*Math.min(1,k*70)
+   y+=(Math.random()-.5)*Math.exp(-65*hat)*(beat%4===2?.18:.048)
+   y+=.10*Math.sin(tau*note*hat)*Math.exp(-hat*15)*Math.min(1,hat*250)
+   for(let j=0;j<4;j++)y+=.044*Math.sin(tau*freq[j]*t)*Math.min(1,t*5,(2-t)*5)
+   out[x]=y*Math.min(1,(.25-hat)*200)
+  }
+ }
+ return b
+}
+async function setup(){if(!ctx){ctx=new AudioContext();analyser=ctx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.6;vol=ctx.createGain();vol.gain.value=0;analyser.connect(vol);vol.connect(ctx.destination)}await ctx.resume()}
+function restart(){
+ aim(playMotion,+playing)
+ if(src){src.stop();src.disconnect();src=null}
+ if(buf&&playing){src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.connect(analyser);src.start(0,elapsed()%buf.duration)}
+ if(vol)vol.gain.setTargetAtTime(audible?.45:0,ctx.currentTime,.025)
+ $('sound').textContent=audible?'Couper le son':'Activer le son'
+ $('pause').textContent=playing?'Mettre la démo en pause':'Reprendre la démo';refresh()
+}
+function toggle(){offset=elapsed();base=performance.now()/1000;playing=!playing;restart()}
+$('sound').onclick=async()=>{try{await setup();buf??=makeLoop();audible=!audible;if(audible&&!playing)toggle();else restart()}catch{$('source').textContent='Lecture audio indisponible sur ce navigateur.'}}
+$('load').onclick=()=>$('file').click()
+$('file').onchange=async()=>{const file=$('file').files[0];if(!file)return
+ if(file.size>32*1024*1024){$('source').textContent='Choisis un extrait de moins de 32 Mo.';return}
+ try{await setup();$('source').textContent='Décodage sur ton PC…';const audio=await ctx.decodeAudioData(await file.arrayBuffer());if(!audio.duration)throw Error()
+ buf=audio;title=file.name.replace(/\.[^.]+$/,'');offset=0;base=performance.now()/1000;audible=playing=true;$('source').textContent='Lecture locale · '+file.name;chooseLook(1);restart()
+ }catch{$('source').textContent='Format non lisible. Essaie un MP3 ou un WAV.'}}
+$('pause').onclick=toggle
+svg.onclick=e=>{
+ const action=e.target.closest('[data-action]')?.dataset.action
+ if(e.target.closest('[data-toggle]'))chooseLook(look===1?0:1)
+ if(action==='night')chooseMode(nightTarget()?1:2)
+ if(action==='play')toggle()
+ if(action==='prev'||action==='next'){
+  offset=Math.max(0,elapsed()+(action==='next'?10:-10));base=performance.now()/1000;restart()
+ }
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){cancelAnimationFrame(raf);raf=0}
+ else{last=0;applyMode();refresh()}
+})
+setInterval(()=>{if(!mode){applyMode();refresh()}},15000)
+}
+preview()
+</script>
+<!-- @LICENSE@ -->
+</html>

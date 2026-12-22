@@ -21,6 +21,15 @@ internal sealed class VrDeviceStatus
 	public int Battery;
 	public bool Charging;
 	public bool IsHeadset;
+	public int MinutesLeft = -1;
+	public TrackerState Signal;
+	public long DisconnectedAt;
+	internal VrDeviceStatus WithSignal(TrackerState state)
+	{
+		var copy = (VrDeviceStatus)MemberwiseClone();
+		copy.Signal = state;
+		return copy;
+	}
 
 	public VrDeviceStatus(string name, int battery = -1, bool charging = false, bool isHeadset = false)
 	{
@@ -310,14 +319,17 @@ internal class Vr
 	public bool WristCompatibility => wristGpuFailed;
 
 	private bool wristShown;
+	private long hiddenSince, lastSleepProbe;
 
-	private bool wristFacing;
-
-	private long lastTrackingTick;
-
-	private long facingChangeTick;
-
-	private bool facingCandidate;
+	private readonly WristPresence presence = new WristPresence();
+	private bool wristFacing => presence.Visible;
+	private readonly TrackerRuntime[] trackerRuntime = new TrackerRuntime[64];
+	private readonly TrackerSignal[] trackerSignals = new TrackerSignal[64];
+	private TrackerHistory trackerHistory;
+	private long lastSignalCheck;
+	private readonly float[] stableWrist = new float[12], stableHead = new float[12];
+	private uint steadyDevice;
+	private long steadySample;
 
 	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
 	[return: MarshalAs(UnmanagedType.I1)]
@@ -369,6 +381,7 @@ internal class Vr
 	private WristView view;
 
 	public bool Connected { get; private set; }
+	internal long WatchSessionStart => Connected ? sessionStart : 0;
 
 	public bool IsVisible
 	{
@@ -781,6 +794,9 @@ internal class Vr
 			Connected = false;
 			Devices = Array.Empty<VrDeviceStatus>();
 			lastBatteryTick = 0;
+			Array.Clear(trackerRuntime, 0, trackerRuntime.Length);
+			Array.Clear(trackerSignals, 0, trackerSignals.Length);
+			trackerHistory?.Flush();
 			alertDevices = null;
 			alerts.Reset();
 			appliedPlacement = null;
@@ -814,7 +830,7 @@ internal class Vr
 			return null;
 		}
 		Marshal.Copy(IntPtr.Add(poseBuf, num), array, 0, array.Length);
-		return array;
+		return Pose.IsRigid(array) ? array : null;
 	}
 
 	private unsafe bool IsSteady(uint device)
@@ -843,6 +859,8 @@ internal class Vr
 		dashboardSlide = false;
 		view?.EndSlide();
 		view?.ResetGrab(true);
+		view?.TrimIdleBuffers();
+		hiddenSince = lastSleepProbe = 0;
 		watchScratch = null;
 		view = null;
 		wristDevice = uint.MaxValue;
@@ -850,9 +868,10 @@ internal class Vr
 		appliedPlacement = null;
 		wristScale = float.NaN;
 		alignmentRequest = alignmentSteadySince = 0;
-		wristShown = wristFacing = facingCandidate = false;
+		wristShown = false;
+		presence.Reset();
 		wristAlpha = submittedWristAlpha = 0f;
-		lastTrackingTick = facingChangeTick = lastContactTick = lastWristRawUpload = 0;
+		lastContactTick = lastWristRawUpload = 0;
 		laserHover = "";
 		directPointer.Reset();
 		wristVisibility.Snap(0);
@@ -868,21 +887,26 @@ internal class Vr
 	private void HideWrist()
 	{
 		SubmitWristAlpha(0f);
-		if (wristShown && hide(wrist) == 0) wristShown = false;
+		if (wristShown && hide(wrist) == 0)
+		{
+			wristShown = false;
+			hiddenSince = Stopwatch.GetTimestamp();
+		}
 		laserHover = "";
 		wristAlpha = 0f;
 		wristVisibility.Snap(0);
 	}
 
-	private bool SubmitWristFrame(WristView frame, long now)
+	private bool SubmitWristFrame(WristView frame, long now, bool full)
 	{
 		if (!wristGpuFailed || now >= nextWristGpuAttempt)
 		{
 			Bitmap bitmap = frame.Image;
 			try
 			{
+				full |= wristGpu == null;
 				wristGpu ??= new GpuTexture(bitmap.Width, bitmap.Height, outputAdapter, gpu);
-				if (SubmitTexture(wrist, wristGpu, bitmap, new Rectangle(0, 0, bitmap.Width, bitmap.Height)))
+				if (SubmitTexture(wrist, wristGpu, bitmap, full ? new Rectangle(0, 0, bitmap.Width, bitmap.Height) : frame.DirtyPixels))
 				{
 					wristGpuFailed = false;
 					watchScratch = null;
@@ -916,27 +940,42 @@ internal class Vr
 		if (id != "pulse") Feedback(device, 2500, now);
 	}
 
-	private void UpdateWristVisibility(bool tracked, bool facing, long now)
+	private void UpdateWristVisibility(bool tracked, bool facing, long now, bool smart)
 	{
-		if (tracked) lastTrackingTick = now;
-		bool recent = lastTrackingTick != 0 && (now - lastTrackingTick) / (double)Stopwatch.Frequency < 0.35;
-		// Brief tracking gaps should not hide and re-create the overlay.
-		bool desired = tracked ? facing : (recent && wristFacing);
-		if (desired != facingCandidate)
-		{
-			facingCandidate = desired;
-			facingChangeTick = now;
-		}
-		if (desired != wristFacing && (now - facingChangeTick) / (double)Stopwatch.Frequency >= (desired ? 0.12 : 0.22))
-			wristFacing = desired;
+		presence.Update(tracked, facing, now, smart);
 		float target = wristFacing ? 1f : 0f;
 		wristVisibility.Advance(now);
 		if (wristVisibility.Target != target)
 			wristVisibility.Retarget(target,
-				MotionPreferences.Reduced || target == 0 ? MotionTokens.WearEffectsFast : MotionTokens.WearEffectsDefault, now);
+				MotionPreferences.Reduced ? MotionTokens.WearEffectsFast :
+				target > 0 ? MotionTokens.WearEffectsDefault : smart ? MotionTokens.WearEffectsSlow : MotionTokens.WearEffectsFast, now);
 		// Visibility is an optical property and must remain within the compositor range.
 		wristAlpha = Math.Max(0f, Math.Min(1f, wristVisibility.Value));
 		if (target == 0 && !wristVisibility.IsActive) wristAlpha = 0f;
+	}
+
+	private void CheckSignals(long now, bool canVibrate)
+	{
+		if (now - lastSignalCheck < Stopwatch.Frequency / 5) return;
+		lastSignalCheck = now;
+		VrDeviceStatus[] changed = null;
+		for (int j = 0; j < Devices.Length; j++)
+		{
+			var d = Devices[j];
+			if (!d.Tracker || d.DisconnectedAt != 0 || d.Index >= DeviceCount) continue;
+			var signal = trackerSignals[d.Index];
+			if (signal == null || d.Serial != signal.Serial) continue;
+			int offset = (int)d.Index * DevicePoseBytes;
+			bool connected = Marshal.ReadByte(poseBuf, offset + 77) != 0;
+			bool valid = Marshal.ReadByte(poseBuf, offset + 76) != 0 &&
+				Marshal.ReadInt32(poseBuf, offset + 72) == TrackingRunningOk;
+			if (signal.Sample(connected, valid, now) && canVibrate && Settings.TrackingAlerts)
+				alerts.Queue(now);
+			if (d.Signal == signal.State) continue;
+			changed ??= (VrDeviceStatus[])Devices.Clone();
+			changed[j] = d.WithSignal(signal.State);
+		}
+		if (changed != null) Devices = changed;
 	}
 
 	private void UpdateDevices()
@@ -948,8 +987,9 @@ internal class Vr
 		int tracker = 0, controller = 0;
 		for (uint i = 0; i < 64; i++)
 		{
-			if (!deviceConnected(i)) continue;
+			if (!deviceConnected(i)) { trackerRuntime[i] = null; trackerSignals[i] = null; continue; }
 			int type = deviceClass(i);
+			if (type != 3) { trackerRuntime[i] = null; trackerSignals[i] = null; }
 			string name;
 			BodySlot slot = BodySlot.None;
 			if (type == 1) name = L.T("Casque", "Headset");
@@ -984,15 +1024,35 @@ internal class Vr
 				status.Tracker = true;
 				status.Serial = DeviceString(i, 1002);
 				status.Slot = TrackerSlot(i, status.Serial);
+				if (trackerSignals[i] == null || trackerSignals[i].Serial != status.Serial)
+					trackerSignals[i] = new TrackerSignal(status.Serial);
+				status.Signal = trackerSignals[i].State;
+				trackerHistory ??= new TrackerHistory(Settings.Dir);
+				status.MinutesLeft = (trackerRuntime[i] ??= new TrackerRuntime(trackerHistory)).Observe(status.Serial, battery, charging, now);
 			}
 			result.Add(status);
 		}
 		VrDeviceStatus[] old = Devices;
+		trackerHistory?.Flush();
+		// Briefly keep removed devices visible, without inheriting their charge or role on slot reuse.
+		foreach (var prev in old)
+		{
+			if (!prev.Tracker || string.IsNullOrEmpty(prev.Serial) ||
+				(prev.DisconnectedAt != 0 && now - prev.DisconnectedAt >= 30 * Stopwatch.Frequency) ||
+				result.Exists(d => d.Index == prev.Index || d.Serial == prev.Serial)) continue;
+			var gone = prev.WithSignal(TrackerState.Disconnected);
+			if (gone.DisconnectedAt == 0) gone.DisconnectedAt = now;
+			gone.MinutesLeft = gone.Battery = -1;
+			gone.Charging = false;
+			result.Add(gone);
+		}
 		bool same = old.Length == result.Count;
 		for (int i = 0; same && i < old.Length; i++)
 			same = old[i].Index == result[i].Index && old[i].Slot == result[i].Slot && old[i].Serial == result[i].Serial &&
 				old[i].Name == result[i].Name && old[i].Battery == result[i].Battery &&
-				old[i].Charging == result[i].Charging && old[i].IsHeadset == result[i].IsHeadset;
+				old[i].MinutesLeft == result[i].MinutesLeft && old[i].Charging == result[i].Charging &&
+				old[i].IsHeadset == result[i].IsHeadset && old[i].Signal == result[i].Signal &&
+				old[i].DisconnectedAt == result[i].DisconnectedAt;
 		if (!same) Devices = result.ToArray();
 	}
 
@@ -1011,8 +1071,7 @@ internal class Vr
 			if (newAnchor)
 			{
 				HideWrist();
-				wristFacing = facingCandidate = false;
-				lastTrackingTick = facingChangeTick = 0;
+				presence.Reset();
 				directPointer.Reset();
 			}
 		}
@@ -1043,8 +1102,22 @@ internal class Vr
 			alignmentSteadySince = 0;
 			return false;
 		}
-		if (alignmentSteadySince == 0) alignmentSteadySince = now;
-		if (now - alignmentSteadySince < Stopwatch.Frequency * .12) return false;
+		if (alignmentSteadySince == 0 || device != steadyDevice || now - steadySample > Stopwatch.Frequency * .15)
+		{
+			alignmentSteadySince = steadySample = now;
+			steadyDevice = device;
+			Array.Copy(controller, stableWrist, 12);
+			Array.Copy(headset, stableHead, 12);
+			return false;
+		}
+		// Average only the calibration. SteamVR still tracks the live wrist directly.
+		double dt = (now - steadySample) / (double)Stopwatch.Frequency;
+		steadySample = now;
+		Pose.SmoothGrip(stableWrist, controller, dt / 3);
+		Pose.SmoothGrip(stableHead, headset, dt / 3);
+		if (now - alignmentSteadySince < Stopwatch.Frequency * .25) return false;
+		controller = stableWrist;
+		headset = stableHead;
 		WristPlacement aligned;
 		bool fitted = wristView.RecenterRequested
 			? Pose.TryFitWrist(hand, controller, headset, placement, out aligned)
@@ -1107,6 +1180,19 @@ internal class Vr
 			v2.y = WristView.H;
 			setScale(wrist, ref v2);
 		}
+		// Desktop animations can run much faster than the sleeping watch needs.
+		// Keep device monitoring above this gate and never defer calibration.
+		if (!wristShown && !wristFacing && !wristVisibility.IsActive && !v.Adjusting && hand == wristHand)
+		{
+			if (now - lastSleepProbe < Stopwatch.Frequency * .04) return;
+			lastSleepProbe = now;
+			if (hiddenSince != 0 && now - hiddenSince > Stopwatch.Frequency * 20)
+			{
+				v.TrimIdleBuffers();
+				watchScratch = null;
+				hiddenSince = 0;
+			}
+		}
 		WristPlacement placement = v.CalibrationPlacement ?? (hand == 1 ? Settings.WristLeft : Settings.WristRight) ?? WristPlacement.Default;
 		uint device = role(hand);
 		uint otherDevice = role(hand == 1 ? 2 : 1);
@@ -1125,6 +1211,8 @@ internal class Vr
 		}
 		// Use a single pose snapshot so the headset and both controllers share the same origin.
 		poses(StandingOrigin, 0f, poseBuf, DeviceCount);
+		CheckSignals(now, device < DeviceCount);
+		v.Devices = Devices;
 		float[] head = PoseOf(HmdIndex, headsetPose);
 		float[] controller = PoseOf(device, watchPose);
 		if (!TryAlignWrist(v, hand, device, controller, head, placement, now) && controller != null)
@@ -1136,13 +1224,12 @@ internal class Vr
 		{
 			float front = Pose.Facing(controller, head, wristTransform, out float distance, watchWorld);
 			float gaze = Pose.ViewingDirection(controller, head, wristTransform);
-			// Different enter and exit thresholds avoid flicker near the edge.
-			facing = front > (wristFacing ? .33f : .48f) && gaze > (wristFacing ? 0f : .18f) &&
-				distance < (wristFacing ? 1.05f : .92f);
+			facing = presence.InView(front, gaze, distance, head[7] - watchWorld[7], Settings.SmartWrist);
 			if (v.Adjusting) facing = distance < 1.15f && gaze > -.2f;
 		}
 		bool wasFacing = wristFacing;
-		UpdateWristVisibility(tracked, facing, now);
+		v.ReadingPose(tracked && facing, now);
+		UpdateWristVisibility(tracked, facing, now, Settings.SmartWrist && !v.Adjusting);
 		if (wristFacing && tracked)
 			v.OnVisible(game, !wasFacing && !wristShown, now, MotionPreferences.Reduced);
 		bool wristInteractive = tracked && wristShown && wristFacing && facing && !v.Starting;
@@ -1234,13 +1321,21 @@ internal class Vr
 			if (!wristFacing) HideWrist();
 			return;
 		}
+		// Fade the last good texture. No layout or texture upload is needed
+		// while tracking is lost or the wrist is turning away.
+		if (!tracked || !wristFacing)
+		{
+			if (wristShown) SubmitWristAlpha(wristAlpha);
+			return;
+		}
 		// Throttle before rasterization on the raw fallback. Never throttle
 		// visibility, pose tracking, haptics or input processing.
 		bool waitForUpload = wristGpuFailed && now < nextWristGpuAttempt &&
 			now - lastWristRawUpload < Stopwatch.Frequency * (v.CursorPoint.HasValue || v.Waking ? .065 : .12);
 		if (waitForUpload && !wristShown) return;
+		bool full = wristFramePending || view != v || !wristShown;
 		if (!waitForUpload) wristFramePending |= v.RenderFrame(DateTime.Now, now, MotionPreferences.Reduced) || view != v;
-		if (!waitForUpload && wristFramePending && SubmitWristFrame(v, now))
+		if (!waitForUpload && wristFramePending && SubmitWristFrame(v, now, full))
 		{
 			view = v;
 			wristFramePending = false;
@@ -1251,6 +1346,7 @@ internal class Vr
 		if (!wristShown && submittedWristAlpha > 0f)
 		{
 			wristShown = show(wrist) == 0;
+			if (wristShown) hiddenSince = 0;
 		}
 	}
 

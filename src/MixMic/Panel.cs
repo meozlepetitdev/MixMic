@@ -118,6 +118,7 @@ internal sealed partial class Panel : IDisposable
 
 	public void Dispose()
 	{
+		ReleaseFacePreview();
 		outgoing?.Dispose();
 		fadeAttributes.Dispose();
 		landscape.Dispose();
@@ -164,6 +165,7 @@ internal sealed partial class Panel : IDisposable
 		BeginMotion(now, delayMixer: target == 0);
 		Move(ref railMotion, Group(target), MotionTokens.DesktopSpatialDefault, now);
 		page = target;
+		ReleaseFacePreview();
 		settingsPage = 0;
 		focus = hover = "";
 		invalid = true;
@@ -308,6 +310,20 @@ internal sealed partial class Panel : IDisposable
 		case 7:
 			Mix(Auto); Mix(NoiseSuppression); Mix(StartWithWindows); Mix(Settings.CloseToTray); Mix(Settings.WristAmoled);
 			Mix(Settings.CustomColor); Mix(Settings.Updates); Mix(Settings.Wrist); Mix(Settings.Lyrics); Mix(Settings.Lang);
+			if (settingsPage == 5 || settingsPage == 6)
+			{
+				Mix(Settings.Visual); Mix(Settings.Light); Mix(Settings.SmartGlance);
+				Mix(Settings.Face); Mix(Settings.Layout.Code); Mix(Settings.SmartWrist);
+				Mix(vr.Devices); Mix(DateTime.Now.Ticks / TimeSpan.TicksPerMinute);
+				var preview = media.Now;
+				Mix(preview?.Title); Mix(preview?.Artist); Mix(preview?.Playing);
+				if (Settings.Face == WatchFace.Music) Mix(media.Cover);
+				if (Settings.Layout.Lyrics) Mix(Lyrics?.Current);
+				if (Settings.Face == WatchFace.Music || Settings.Layout.Lyrics)
+					Mix((int)(preview?.Current ?? 0));
+				if (Settings.Layout.HasSession && vr.Connected)
+					Mix((Stopwatch.GetTimestamp() - vr.WatchSessionStart) / (60 * Stopwatch.Frequency));
+			}
 			if (settingsPage == 2)
 			{
 				WristPlacement preview = PreviewWristPlacement?.Invoke(placementHand);
@@ -590,7 +606,7 @@ internal sealed partial class Panel : IDisposable
 		}
 		if (key == Keys.Escape && settingsPage != 0)
 		{
-			SettingsPage(settingsPage == 4 ? 1 : 0);
+			SettingsPage(settingsPage == 6 ? 5 : settingsPage == 4 ? 1 : 0);
 			return true;
 		}
 		Target active = targets.Find(t => t.Id == focus);

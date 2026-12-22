@@ -11,6 +11,7 @@ internal sealed partial class Panel
 	private void SettingsPage(int next)
 	{
 		if (next == settingsPage) return;
+		if (next != 5 && next != 6) ReleaseFacePreview();
 		BeginMotion(Stopwatch.GetTimestamp());
 		settingsPage = next;
 		hover = focus = "";
@@ -31,24 +32,29 @@ internal sealed partial class Panel
 		case 2: DrawPlacement(); return;
 		case 3: DrawLanguage(); return;
 		case 4: DrawWallpaper(); return;
+		case 5: DrawWatchSettings(); return;
+		case 6: DrawWearEffects(); return;
 		}
 		DrawSettingsTabs();
 		Card(new RectangleF(32, 192, 596, 424), Theme.SurfaceLow, 36);
 		Card(new RectangleF(648, 192, 600, 424), Theme.SurfaceLow, 36);
 		Text(L.T("Personnalisation", "Personalization"), new RectangleF(56, 209, 548, 54), 33, Theme.Text, true);
-		SettingsListRow("appearance", new RectangleF(56, 282, 548, 70), 0, 3,
+		SettingsListRow("appearance", new RectangleF(56, 270, 548, 62), 0, 4,
 			L.T("Apparence", "Appearance"), L.T("Image de fond, palettes et animations", "Background, palettes and motion"),
 			"palette", () => SettingsPage(1), persist: false);
-		SettingsListRow("wrist-settings", new RectangleF(56, 356, 548, 70), 1, 3,
+		SettingsListRow("watch-faces", new RectangleF(56, 336, 548, 62), 1, 4,
+			L.T("Cadrans et widgets", "Faces and widgets"), L.T("Style, raccourcis et réveil intelligent", "Style, shortcuts and smart wake"),
+			"grid", () => SettingsPage(5), persist: false);
+		SettingsListRow("wrist-settings", new RectangleF(56, 402, 548, 62), 2, 4,
 			L.T("Placement de la montre", "Watch placement"), L.T("Recalage et taille du cadran", "Alignment and dial size"),
 			"watch", () => SettingsPage(2), persist: false);
-		SettingsListRow("language", new RectangleF(56, 430, 548, 70), 2, 3,
+		SettingsListRow("language", new RectangleF(56, 468, 548, 62), 3, 4,
 			L.T("Langue", "Language"), L.Name(L.Code), "lyrics", () => SettingsPage(3), persist: false);
-		Card(new RectangleF(56, 516, 548, 76), Theme.TertiaryContainer, 22);
-		Glyph(g, "vr", 86, 554, 24, Theme.OnTertiaryContainer);
-		Text(L.T("Entrée dans VRChat", "VRChat input"), new RectangleF(111, 524, 474, 25), 14, Theme.OnTertiaryContainer);
+		Card(new RectangleF(56, 541, 548, 62), Theme.TertiaryContainer, 22);
+		Glyph(g, "vr", 86, 572, 24, Theme.OnTertiaryContainer);
+		Text(L.T("Entrée dans VRChat", "VRChat input"), new RectangleF(111, 544, 474, 23), 14, Theme.OnTertiaryContainer);
 		Text(engine.UseCable ? Engine.CableOut : Engine.DefaultDevice,
-			new RectangleF(111, 550, 474, 33), 19, Theme.OnTertiaryContainer, true);
+			new RectangleF(111, 565, 474, 31), 19, Theme.OnTertiaryContainer, true);
 
 		Text(L.T("Démarrage et session", "Startup and session"), new RectangleF(672, 209, 552, 54), 33, Theme.Text, true);
 		SettingsToggleRow("system-launch", new RectangleF(672, 282, 552, 70), 0, 3,
@@ -132,7 +138,7 @@ internal sealed partial class Panel
 
 	private void DrawSettingsHeader(string label)
 	{
-		Button("settings-back", new RectangleF(32, 124, 55, 50), "", () => SettingsPage(0), glyph: "back");
+		Button("settings-back", new RectangleF(32, 124, 55, 50), "", () => SettingsPage(settingsPage == 6 ? 5 : settingsPage == 4 ? 1 : 0), glyph: "back", persist: false);
 		Text(label, new RectangleF(105, 121, 1060, 57), 35, Theme.Text, true);
 	}
 

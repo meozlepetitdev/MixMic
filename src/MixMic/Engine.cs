@@ -81,6 +81,7 @@ internal class Engine : IDisposable
 	public volatile SourceInfo[] Sources = new SourceInfo[0];
 
 	public volatile float Peak;
+	internal readonly WatchAudio WatchAudio = new WatchAudio();
 
 	public volatile float VoicePeak;
 
@@ -450,7 +451,10 @@ internal class Engine : IDisposable
 				render = new Render(target, Fill, useCable && LowLatency && fastBroken != target);
 			}
 		}
-		bool flag3 = Enabled && flag2 && SourceFound && !SourceConflict;
+		// The watch can meter an application without routing it to the microphone.
+		// Do not open a cable input just for metering.
+		bool meterOnly = !flag && PerAppCapture && WatchAudio.Requested;
+		bool flag3 = ((Enabled && flag2) || meterOnly) && SourceFound && !SourceConflict;
 		string text4 = (flag ? "@cable" : (sourceApp + "#" + pid));
 		if (capture != null && (!flag3 || capture.Failed || text4 != capturedSource))
 		{
@@ -631,6 +635,8 @@ internal class Engine : IDisposable
 
 	private void OnMusic(float[] b, int n)
 	{
+		WatchAudio.Push(b, n);
+		if (!Enabled || !MicFound) return;
 		Eq.Process(b, n);
 		ring.Write(b, n);
 	}

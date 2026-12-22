@@ -645,6 +645,8 @@ internal class MainForm : Form
 			num = Math.Min(16, num);
 		else if (vr.WristShown && wristView.IsAnimating)
 			num = Math.Min(wristView.Starting || vr.WristCompatibility ? 33 : 16, num);
+		else if (vr.WristShown && wristView.MeterActive)
+			num = Math.Min(33, num);
 		if (timer.Interval != num)
 		{
 			timer.Interval = num;
