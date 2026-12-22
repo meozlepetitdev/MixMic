@@ -11,7 +11,7 @@ Le calage utilise 250 ms de mesures stables du casque et de la manette. Les mesu
 
 **Caler au poignet** estime une position à partir de la manette et du casque. MixMic décale le centre d’une demi-largeur de cadran plus 2,3 cm vers le côté du poignet choisi, de 1,6 cm vers le bas et de 5 cm vers le casque dans le repère de lecture. Ce point de départ est propre à MixMic. La position anatomique exacte du poignet dépend de la manette et de la prise en main. **Face à moi** (sur PC, **Orienter vers moi**) conserve la position et modifie uniquement l’orientation. Les deux commandes préservent la largeur.
 
-La saisie est limitée au mode Placement. Si le suivi disparaît pendant un déplacement ou si vous ouvrez le tableau de bord, le cadran retrouve sa position d’avant la saisie. SteamVR peut également transmettre les boutons au jeu. Si votre pilote ne fournit pas le bouton grip, utilisez les commandes du cadran ou les curseurs sur PC.
+La saisie directe fonctionne aussi sur le cadran et la capsule. Visez ou approchez la manette avant de serrer le grip. Après 160 ms, la montre reprend le mouvement depuis le début de la prise, même si le pointeur a quitté le cadran. Si le suivi disparaît pendant un déplacement ou si vous ouvrez le tableau de bord, le cadran retrouve sa position d’avant la saisie. SteamVR peut également transmettre les boutons au jeu.
 
 [Voir la montre](screenshots/fr/poignet-recalage.png) · [Voir les réglages PC](screenshots/fr/placement-pc.png)
 

@@ -9,7 +9,7 @@ internal sealed partial class Panel
     private WristView facePreview;
     internal IslandServer IslandServer;
     internal Action DemoNotice;
-    private int ParentPage=>settingsPage switch { 10=>2,9=>7,8=>7,7=>6,6=>5,4=>1,_=>0 };
+    private int ParentPage=>settingsPage switch { 9=>7,8=>7,7=>6,6=>5,4=>1,_=>0 };
     private void ReleaseFacePreview()
     {
         facePreview?.Dispose();

@@ -9,7 +9,7 @@ Extract this folder somewhere permanent, then run MixMic.exe.
 4. In Player, turn Send music on.
 5. To use the wrist watch, open Lyrics > Wrist player and choose Left or Right.
 
-Use Settings > Watch placement > Guided calibration to fit each controller.
+Use Settings > Watch placement to adjust each wrist.
 In Smart Island > Preferences, adjust brightness and group Discord alerts.
 Optional Smart DND quiets routine sounds while sending music in VRChat.
 XSOverlay filters messages in Discord. MixMic cannot read server mute settings.

@@ -671,7 +671,7 @@ internal sealed partial class WristView : IDisposable
 			else DrawFitPage(g, theme, press);
 			g.ResetTransform();
 			if(!Capsule && IslandShown)DrawIsland(g,theme,time,cover,false,songProgress);
-			if(holdStep>0 && !IslandShown && !Capsule && screen==Screen.Player)
+			if(holdStep>0 && !Capsule)
 			{
 				Fill(g,new RectangleF(49,321,318,80),40,theme.Accent);
 				using var arc=new Pen(theme.OnAccent,5){StartCap=LineCap.Round,EndCap=LineCap.Round};

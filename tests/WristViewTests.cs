@@ -96,8 +96,11 @@ internal static class WristViewTests
                 gripTick+=System.Diagnostics.Stopwatch.Frequency*ms/1000);
         Check(!Direct(true,10) && !view.Adjusting,"existing grip cannot start quick placement");
         Direct(false,10);
-        Check(Direct(true,10) && Direct(true,240) && Direct(false,10) && !view.Adjusting,"brief grip ignored");
-        Check(Direct(true,10) && Direct(true,250,false) && !Direct(true,500) && !view.Adjusting,"lost aim requires re-grip");
+        Check(Direct(true,10) && Direct(true,80) && Direct(false,10) && !view.Adjusting,"brief grip ignored");
+        Check(Direct(true,10) && Direct(true,175,false) && view.Grabbing,"squeeze stays captured when aim slips");
+        Grip(false);view.FinishPlacement(1,false);
+        Direct(false,10,false);
+        Check(!Direct(true,130,false) && !Direct(true,500) && !view.Adjusting,"grip held away cannot start drag");
         Direct(false,10);
         Check(Direct(true,10) && Direct(true,430) && view.Grabbing && view.Adjusting,"direct opposite grip");
         Check(Grip(false) && !view.Grabbing && view.Adjusting,"release leaves editable preview");
@@ -107,6 +110,26 @@ internal static class WristViewTests
         view.ResetGrab(true);
         view.FinishPlacement(1,false);
         Check(savedLeft.Matches(Settings.WristLeft),"direct placement remains reversible");
+        foreach(int hand in new[]{1,2})
+        {
+            uint source=(uint)(3-hand);
+            bool Squeeze(float pressure,int ms,float x=0,bool hit=true,bool valid=true)=>
+                view.QuickGrab(hand,(uint)hand,source,baseHand,Pose.RotX(0,x,0,.2f),faceRay,hit?faceRay:null,
+                    1,0,0,valid,new WristControllerState{GripPressure=pressure,Trigger=.38f},grabHead,
+                    gripTick+=System.Diagnostics.Stopwatch.Frequency*ms/1000);
+            view.SetExpanded(false,gripTick,true);
+            Check(!Squeeze(.1f,20) && Squeeze(.72f,40,0,false) && Squeeze(.48f,170,.027f,false) &&
+                view.Grabbing && view.CalibrationHand==hand,"analog squeeze from capsule on wrist "+hand);
+            Check(Math.Abs(view.CalibrationPlacement.X-.027f)<.002f,"first movement retained on wrist "+hand);
+            bool Continue(float pressure,bool valid=true)=>view.UpdateGrab((uint)hand,source,baseHand,faceRay,null,
+                1,0,0,valid,new WristControllerState{GripPressure=pressure},grabHead,gripTick+=1000);
+            Check(Continue(.32f) && view.Grabbing && Continue(.12f) && !view.Grabbing,"analog hysteresis and release");
+            view.FinishPlacement(hand,false);
+            Squeeze(.1f,30);
+            Check(Squeeze(.8f,20) && !Squeeze(1,100,valid:false) && !Squeeze(1,210) && !view.Adjusting,
+                "tracking loss cancels pending capture");
+        }
+        view.ResetGrab();
         Hit(220,455,"words",true);
         media.Now = new NowPlaying { Title = "Other", Artist = "Test" };
         view.Render();

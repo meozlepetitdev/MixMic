@@ -333,7 +333,7 @@ internal sealed partial class Panel : IDisposable
 				if (Settings.Layout.HasSession && vr.Connected)
 					Mix((Stopwatch.GetTimestamp() - vr.WatchSessionStart) / (60 * Stopwatch.Frequency));
 			}
-			if (settingsPage == 2 || settingsPage==10)
+			if (settingsPage == 2)
 			{
 				Mix(Settings.Model(placementHand));
 				WristPlacement preview = PreviewWristPlacement?.Invoke(placementHand);

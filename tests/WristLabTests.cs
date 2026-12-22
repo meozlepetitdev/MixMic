@@ -238,7 +238,7 @@ internal static class LabTests
         app.SendAsync(new ArraySegment<byte>(bytes,5000,bytes.Length-5000),WebSocketMessageType.Text,true,timeout.Token).GetAwaiter().GetResult();
         while(w.NotificationCount==0){timeout.Token.ThrowIfCancellationRequested(); Thread.Sleep(20);}
         w.Render(WatchRuntime.Now);
-        if(w.Island)Check(w.CurrentNotice=="Message","native island Discord notification");
+        if(w.Island)Check(w.CurrentNotice=="Message","native island Discord notification, current type "+w.CurrentNotice);
         else Check(w.Fallback.Contains("Bonjour"),"older watch side panel");
         Check(w.NotificationCount==1 && w.DiscordConnected,"Equicord active");
         w.ToggleDiscord();Check(!w.Listening && w.NotificationCount==0,"receiver stops");

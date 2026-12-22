@@ -37,7 +37,6 @@ internal sealed partial class Panel
 		case 7: DrawIslandSettings(); return;
 		case 8: DrawSounds(); return;
 		case 9: DrawWatchOptions(); return;
-		case 10: DrawPlacementGuide(); return;
 		}
 		DrawSettingsTabs();
 		Card(new RectangleF(32, 192, 596, 424), Theme.SurfaceLow, 36);
@@ -254,76 +253,9 @@ internal sealed partial class Panel
 		Settings.MatchImage = false;
 	}
 
-	private void DrawPlacementGuide()
-	{
-		int hand=placementHand;
-		var draft=PreviewWristPlacement?.Invoke(hand);
-		var pose=draft??(hand==1?Settings.WristLeft:Settings.WristRight);
-		var state=WristAlignmentStatus?.Invoke(hand)??WristAlignment.None;
-		bool busy=state==WristAlignment.Waiting || state==WristAlignment.Moving || state==WristAlignment.Scaling;
-		DrawSettingsHeader(L.T("Calibrage guidé","Guided calibration"));
-		string model=Settings.Model(hand);
-		Text((hand==1?L.T("Gauche","Left"):L.T("Droite","Right"))+"  ·  "+
-			(model==""?L.T("Profil initial","Initial profile"):model),new RectangleF(676,121,550,57),21,Theme.Alternate,true);
-		Card(new RectangleF(32,192,598,425),Theme.SurfaceLow,36);
-		Card(new RectangleF(644,192,604,425),Theme.SurfaceLow,36);
-		Text(L.T("Vue de dessus","From above"),new RectangleF(59,206,270,42),22,Theme.Text,true);
-		Text(L.T("Vue de côté","Side view"),new RectangleF(349,206,249,42),22,Theme.Text,true);
-		var matrix=Pose.Placement(pose);
-		void Diagram(int cx,bool side)
-		{
-			Card(new RectangleF(cx-140,252,280,280),Theme.Container,32);
-			Card(new RectangleF(cx-19,337,38,172),Theme.SurfaceHigh,19);
-			Card(new RectangleF(cx-28,313,56,60),Theme.SurfaceHigh,26);
-			float x=WristView.WidthMeters*pose.Scale*.5f, y=WristView.HeightMeters*pose.Scale*.5f;
-			PointF Project(float a,float b)
-			{
-				int row=side?4:0;
-				return new PointF(cx+384*(matrix[row]*a+matrix[row+1]*b+matrix[row+3]),
-					392+384*(matrix[8]*a+matrix[9]*b+matrix[11]));
-			}
-			using var fill=new SolidBrush(Color.FromArgb(86,Theme.Accent));
-			using var edge=new Pen(Theme.Accent,3);
-			using var marker=new Pen(Theme.Alternate,6);
-			using var guide=new Pen(Theme.Muted,2){DashStyle=System.Drawing.Drawing2D.DashStyle.Dot};
-			g.DrawLine(guide,new PointF(cx,392),Project(0,0));
-			var outline=new[]{Project(-x,y),Project(x,y),Project(x,-y),Project(-x,-y)};
-			g.FillPolygon(fill,outline);
-			g.DrawPolygon(edge,outline);
-			g.DrawLine(marker,Project(-x*.65f,y),Project(x*.65f,y));
-		}
-		Diagram(185,false);
-		Diagram(477,true);
-		Text(L.T("Repère coloré en haut du cadran","Color mark at the top of the dial")+"  ·  "+
-			(pose.Scale*WristView.WidthMeters*100).ToString("0.#")+" cm",new RectangleF(60,544,540,53),18,Theme.Muted);
-		void Step(int i,string text,bool active)
-		{
-			int y=216+i*66;
-			Card(new RectangleF(672,y,47,47),active?Theme.Accent:Theme.Container,24);
-			Text((i+1).ToString(),new RectangleF(689,y,30,46),20,active?Theme.OnAccent:Theme.Text,true);
-			Text(text,new RectangleF(734,y,486,46),20,active?Theme.Text:Theme.Muted,active);
-		}
-		Step(0,L.T("Levez le poignet et regardez-le.","Raise your wrist and look at it."),draft==null);
-		Step(1,L.T("Lancez le calage et restez immobile.","Start fitting and hold still."),state==WristAlignment.Waiting);
-		Step(2,L.T("Ajustez avec le grip de l’autre main.","Adjust with the opposite grip."),draft!=null && state!=WristAlignment.Waiting);
-		string info=!vr.Connected?L.T("Ouvrez SteamVR pour essayer le calage.","Start SteamVR to try fitting."):
-			state==WristAlignment.Unavailable?L.T("Suivi perdu. Vérifiez la manette et le casque.","Check controller and headset tracking."):
-			state==WristAlignment.Aligned?L.T("Cadran aligné. Vérifiez la position en VR.","Aligned. Check the fit in VR."):
-			L.T("Le profil dépend du poignet et du modèle de manette.","Profiles follow wrist and controller model.");
-		Text(info,new RectangleF(674,411,548,42),18,Theme.Alternate);
-		Button("guide-fit",new RectangleF(671,465,550,60),L.T("Caler au poignet","Fit to wrist"),
-			()=>FitWrist?.Invoke(hand),filled:draft==null,enabled:!busy && vr.Connected && FitWrist!=null,persist:false);
-		Button("guide-cancel",new RectangleF(671,535,264,57),L.T("Annuler","Cancel"),
-			()=>FinishWristPlacement?.Invoke(hand,false),enabled:draft!=null,persist:false);
-		Button("guide-save",new RectangleF(943,535,278,57),L.T("Enregistrer","Save"),
-			()=>FinishWristPlacement?.Invoke(hand,true),enabled:draft!=null && !busy,filled:draft!=null,persist:false);
-	}
-
 	private void DrawPlacement()
 	{
 		DrawSettingsHeader(L.T("Placement de la montre", "Watch placement"));
-		Button("fit-guide",new RectangleF(940,122,298,54),L.T("Calibrage guidé","Guided calibration"),
-			()=>SettingsPage(10),glyph:"watch",restRadius:27,persist:false);
 		Card(new RectangleF(32, 192, 1216, 425), Theme.SurfaceLow, 36);
 		int hand = placementHand;
 		WristPlacement SavedPlacement() => hand == 1 ? Settings.WristLeft : Settings.WristRight;

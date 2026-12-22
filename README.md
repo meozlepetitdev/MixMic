@@ -13,7 +13,7 @@ The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.mat
 
 The [MixMic release](https://github.com/meozlepetitdev/MixMic/releases/latest) includes an optional **Wrist Lab** download for trying the watch on a Windows desktop. Open a trusted MixMic build to use its renderer. [Wrist Lab guide](docs/WRIST-LAB.md)
 
-**Settings › Watch placement › Guided calibration** shows top and side views. Raise the selected wrist and choose **Fit to wrist**. Aim at the watch with your other controller, hold the grip to move it and use the trigger while holding to resize. Save to keep the result for this controller model and wrist.
+Aim at the watch with your other controller, hold the grip to move it and use the trigger while holding to resize. Save to keep the result for this controller model and wrist.
 
 **Smart Island › Preferences** controls wrist brightness, Discord grouping and optional Smart DND while sending music in VRChat. The Discord client controls which messages reach XSOverlay. Server mute state is absent from the message payload. [Setup and limitations](dev/equicord/README.md)
 
@@ -138,7 +138,7 @@ Choose one of four clock styles under **Watch faces and widgets**. In **Smart Is
 
 [Battery view](docs/screenshots/en/poignet-batteries.png) · [Wrist placement](docs/screenshots/en/poignet-recalage.png) · [Appearance](docs/screenshots/en/apparence.png)
 
-With the SteamVR dashboard closed and the watch fully open, point the opposite controller at the dial or bring its tip close. Hold grip for 0.42 seconds, then move or rotate that hand. Hold the trigger as well to resize. Release grip to inspect the result, then choose **Save** or close the placement screen to discard. Tracking loss cancels the current drag.
+With the SteamVR dashboard closed, point the opposite controller at the dial or bring it close. Squeeze the grip for 0.16 seconds and move or rotate that hand. The initial movement counts even if the ray leaves the dial. Hold the trigger as well to resize. Release grip to inspect the result, then choose **Save** or close the placement screen to discard. Tracking loss cancels the current drag.
 
 ### Updates
 

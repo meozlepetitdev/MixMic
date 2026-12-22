@@ -346,6 +346,10 @@ internal class Vr
 	private delegate bool DDashboardVisible();
 
 	private DGetControllerState getControllerState;
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate int DIntProperty(uint device,int property,ref int error);
+	private DIntProperty intProperty;
+	private bool pressureGrip;
 	private DDashboardVisible dashboardVisible;
 	// IVRRenderModels_006 slot 14. The tip is the pointing pose supplied by
 	// the driver (https://github.com/ValveSoftware/openvr/wiki/Input-Profiles).
@@ -364,6 +368,9 @@ internal class Vr
 	private unsafe void ResolveTip(uint device, WristControllerState state)
 	{
 		aimDevice = device;
+		int error=0;
+		// Prop_Axis2Type_Int32 and k_eControllerAxis_Trigger.
+		pressureGrip=intProperty(device,3004,ref error)==3 && error==0;
 		aimCorrection.Reset();
 		hasTip = false;
 		if (componentState == null) return;
@@ -611,6 +618,7 @@ internal class Vr
 				controllerRole = Fn<DControllerRole>(intPtr2, 19);
 				boolProperty = Fn<DBoolProperty>(intPtr2, 22);
 				floatProperty = Fn<DFloatProperty>(intPtr2, 23);
+				intProperty = Fn<DIntProperty>(intPtr2, 24);
 				readProperty = Fn<DReadProperty>(intPtr2, 28);
 				int optionalError = 0;
 				IntPtr settings = dGeneric("FnTable:IVRSettings_002", ref optionalError);
@@ -1005,7 +1013,9 @@ internal class Vr
 		if (changed != null) Devices = changed;
 	}
 
-	private void UpdateDevices(WristView view)
+	// Wrist Lab also polls devices without an overlay or a controller role delegate.
+	private void UpdateDevices()=>UpdateDevicesForWatch(null);
+	private void UpdateDevicesForWatch(WristView view)
 	{
 		long now = Stopwatch.GetTimestamp();
 		if (lastBatteryTick != 0 && (now - lastBatteryTick) / (double)Stopwatch.Frequency < 5.0) return;
@@ -1023,7 +1033,7 @@ internal class Vr
 			else if (type == 2)
 			{
 				int r = controllerRole(i);
-				if((r==1 || r==2) && role(r)==i)
+				if(view!=null && (r==1 || r==2) && role(r)==i)
 				{
 					// OpenVR Prop_ModelNumber_String, then Prop_ControllerType_String.
 					string model=DeviceString(i,1001);
@@ -1182,7 +1192,7 @@ internal class Vr
 			return;
 		}
 		v.SessionStart = sessionStart;
-		UpdateDevices(v);
+		UpdateDevicesForWatch(v);
 		v.Devices = Devices;
 		if (hand == 0)
 		{
@@ -1300,6 +1310,7 @@ internal class Vr
 		else
 		{
 			bool valid = getControllerState(otherDevice, out WristControllerState state, 64);
+			if(!pressureGrip)state.GripPressure=0;
 			bool grabbed = v.Grabbing;
 			bool consumed=v.Adjusting
 				? v.UpdateGrab(device, otherDevice, controller, pointer, ray, wristScale,

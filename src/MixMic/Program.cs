@@ -221,10 +221,6 @@ internal static class Program
 		panel.PreviewAppearance(true);
 		do { panel.Update(); } while (panel.Busy);
 		panel.Image.Save(Path.Combine(dir, "montre-reglages.png"));
-		panel.Pointer(new Point(1050,148),true);
-		panel.Up();
-		do { panel.Update(); } while (panel.Busy);
-		panel.Image.Save(Path.Combine(dir, "calibrage.png"));
 		panel.PreviewEffects();
 		do { panel.Update(); } while (panel.Busy);
 		panel.Pointer(new Point(540,148),true);

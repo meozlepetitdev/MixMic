@@ -10,6 +10,12 @@ internal struct WristControllerState
 {
 	[FieldOffset(8)] public ulong Buttons;
 	[FieldOffset(32)] public float Trigger;
+	[FieldOffset(40)] public float GripPressure;
+
+	// Legacy OpenVR exposes squeeze on axis 2 on Touch. Vr clears this
+	// field for drivers where that axis is a stick, pad or unspecified.
+	internal bool Squeezed(bool latch) => (Buttons & 4UL)!=0 ||
+		(GripPressure <= 1.01f && GripPressure >= (latch ? .28f : .63f));
 }
 
 internal sealed class WristPointer

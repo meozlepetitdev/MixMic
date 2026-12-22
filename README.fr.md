@@ -10,7 +10,7 @@ Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3
 
 La [page de téléchargement](https://github.com/meozlepetitdev/MixMic/releases/latest) propose aussi [Wrist Lab](docs/WRIST-LAB.md). Cet émulateur facultatif charge le vrai cadran depuis une version de MixMic de confiance.
 
-Dans **Réglages › Placement de la montre › Calibrage guidé**, levez le poignet choisi puis lancez le calage. Visez le cadran avec l’autre main. Maintenez le grip pour le déplacer et ajoutez la gâchette pour le redimensionner. Enregistrez pour retrouver ce placement avec ce modèle de manette sur ce poignet.
+Visez le cadran avec l’autre main. Maintenez le grip pour le déplacer et ajoutez la gâchette pour le redimensionner. Enregistrez pour retrouver ce placement avec ce modèle de manette sur ce poignet.
 
 Dans **Smart Island › Préférences**, réglez la luminosité, le regroupement des messages Discord et le mode silencieux automatique. [Guide des notifications](docs/SMART-ISLAND.md) · [Filtrage des serveurs muets côté Discord](dev/equicord/README.md)
 

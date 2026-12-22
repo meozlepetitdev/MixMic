@@ -8,6 +8,9 @@ internal sealed partial class WristView
 {
 	private uint grabSource = uint.MaxValue, grabWrist = uint.MaxValue;
 	private bool gripReady;
+	private long lastAim=-1;
+	private readonly float[] pressOrigin=new float[12];
+	private const double ConfirmSeconds=.16;
 	private long holdStart=-1;
 	private int holdStep;
 	private void Hold(int step)
@@ -17,15 +20,15 @@ internal sealed partial class WristView
 		if(step==0)holdStart=-1;
 	}
 
-	// Deliberate off-hand hold on the dial. Releasing early or losing aim
-	// requires a fresh grip, so carrying an object in VRChat cannot start a drag.
+	// Acquire on squeeze. The controller naturally rotates away as fingers
+	// close, so keep the initial pose through the short confirmation window.
 	internal bool QuickGrab(int hand,uint wrist,uint other,float[] controller,float[] pointer,
 		float[] local,float[] ray,float scale,float slopeX,float slopeY,bool valid,
 		WristControllerState state,float[] head,long now)
 	{
 		if(Adjusting)return false;
-		if(!valid || hand<1 || hand>2 || wrist==other || screen!=Screen.Player || Capsule ||
-			Starting || Waking || IslandShown || !Pose.IsRigid(controller) || !Pose.IsRigid(pointer) ||
+		if(!valid || hand<1 || hand>2 || wrist==other || Starting ||
+			!Pose.IsRigid(controller) || !Pose.IsRigid(pointer) ||
 			!Pose.IsRigid(head) || local==null || !(scale>0))
 		{
 			ResetGrab();
@@ -36,29 +39,44 @@ internal sealed partial class WristView
 			ResetGrab();
 			grabSource=other;grabWrist=wrist;
 		}
-		bool trigger=(state.Buttons & (1UL<<33))!=0 || state.Trigger>.28f;
-		if((state.Buttons & 4UL)==0)
+		bool trigger=(state.Buttons & (1UL<<33))!=0 || state.Trigger>=.79f;
+		if(!state.Squeezed(holdStart>=0))
 		{
 			bool consumed=holdStart>=0;
-			Hold(0);gripReady=!trigger;
+			Hold(0);gripReady=!trigger && !Sliding;
+			if(gripReady && TargetsWatch(local,ray,scale,slopeX,slopeY))lastAim=now;
+			if(!gripReady)lastAim=-1;
 			return consumed;
 		}
-		if(!gripReady && holdStart<0)return false;
-		gripReady=false;
-		bool hit=!trigger && TargetsWatch(local,ray,scale,slopeX,slopeY);
-		if(!hit)
+		if(holdStart<0)
 		{
-			bool consumed=holdStart>=0;
-			Hold(0);
-			return consumed;
+			if(!gripReady)return false;
+			gripReady=false;
+			if(trigger || Sliding || (!TargetsWatch(local,ray,scale,slopeX,slopeY) &&
+				(lastAim<0 || now-lastAim>Stopwatch.Frequency*.10)))return false;
+			holdStart=now;Pressed=Hover="";
+			Pose.Mul(Pose.Inverse(controller,grabInverse),pointer,pressOrigin);
 		}
-		if(holdStart<0){holdStart=now;Pressed=Hover="";}
 		double held=(now-holdStart)/(double)Stopwatch.Frequency;
-		Hold(1+(int)(Math.Min(1,held/.42)*24));
-		if(held<.42)return true;
+		Hold(1+(int)(Math.Min(1,held/ConfirmSeconds)*24));
+		if(held<ConfirmSeconds)return true;
+		long pressedAt=holdStart;
+		FinishEntrance();
+		if(Capsule)SetExpanded(true,now,true);
 		BeginPlacement(hand);
-		grabSource=other;grabWrist=wrist;gripReady=true;
+		grabSource=other;grabWrist=wrist;
+		BeginDrag(pressOrigin,pressedAt);
 		return UpdateGrab(wrist,other,controller,pointer,ray,scale,slopeX,slopeY,valid,state,head,now,local);
+	}
+
+	private void BeginDrag(float[] origin,long now)
+	{
+		beforeGrab=grabBase=draftPlacement;
+		Pressed=Hover="";
+		Alignment=WristAlignment.Moving;
+		grabSample=now;
+		Array.Copy(origin,grabOrigin,12);
+		Array.Copy(origin,grabRelative,12);
 	}
 
 	private bool TargetsWatch(float[] local,float[] ray,float scale,float sx,float sy)
@@ -66,12 +84,19 @@ internal sealed partial class WristView
 		if(ray!=null && WristPointer.Project(ray,scale,out var point,sx,sy) &&
 			PillContains(WatchBounds,WatchRadius,point))return true;
 		if(local==null || scale<=0)return false;
-		// Same six-centimetre contact point as WristPointer, independent of the laser.
-		float depth=local[11]-.06f*local[10];
-		if(depth<-.035f || depth>.045f)return false;
-		return PillContains(WatchBounds,WatchRadius,new PointF(
-			W*(.5f+(local[3]-.06f*local[2])/(WidthMeters*scale)),
-			H*(.5f-(local[7]-.06f*local[6])/(HeightMeters*scale))));
+		// A hand can approach side-on. Test both the tip and the controller
+		// center, leaving normal pointer/touch hit boxes unchanged.
+		bool Near(float offset)
+		{
+			float depth=local[11]-offset*local[10];
+			if(depth<-.055f || depth>.065f)return false;
+			var bounds=WatchBounds;
+			bounds.Inflate(.018f*W/(WidthMeters*scale),.018f*H/(HeightMeters*scale));
+			return PillContains(bounds,WatchRadius,new PointF(
+				W*(.5f+(local[3]-offset*local[2])/(WidthMeters*scale)),
+				H*(.5f-(local[7]-offset*local[6])/(HeightMeters*scale))));
+		}
+		return Near(.06f) || Near(0);
 	}
 	private long grabSample;
 	private readonly float[] grabRaw = new float[12];
@@ -89,6 +114,7 @@ internal sealed partial class WristView
 		}
 		grabBase = beforeGrab = null;
 		gripReady = false;
+		lastAim=-1;
 		grabSource = grabWrist = uint.MaxValue;
 	}
 
@@ -111,22 +137,31 @@ internal sealed partial class WristView
 			grabSource = other;
 			grabWrist = wrist;
 		}
-		bool grip = (state.Buttons & (1UL << 2)) != 0; // OpenVR k_EButton_Grip
+		bool grip = state.Squeezed(Grabbing);
 		bool trigger = (state.Buttons & (1UL << 33)) != 0 ||
 			state.Trigger >= (Alignment == WristAlignment.Scaling ? .28f : .79f);
 		if (!grip)
 		{
-			if (!Grabbing) { gripReady = !trigger; return false; }
+			if (!Grabbing)
+			{
+				gripReady=!trigger;
+				if(!gripReady)lastAim=-1;
+				else if(TargetsWatch(local,ray,scale,slopeX,slopeY))lastAim=now;
+				return false;
+			}
 			ResetGrab();
+			grabSource=other;grabWrist=wrist;gripReady=!trigger;
 			return true;
 		}
 		if (!Grabbing)
 		{
-			bool start = gripReady && !trigger && TargetsWatch(local,ray,scale,slopeX,slopeY);
+			bool start = gripReady && !trigger && (TargetsWatch(local,ray,scale,slopeX,slopeY) ||
+				(lastAim>=0 && now-lastAim<=Stopwatch.Frequency*.10));
 			gripReady = false;
 			if (!start) return false;
-			beforeGrab = draftPlacement;
-			Pressed = Hover = "";
+			Pose.Mul(Pose.Inverse(controller,grabInverse),pointer,grabRaw);
+			BeginDrag(grabRaw,now);
+			return true;
 		}
 		Pose.Mul(Pose.Inverse(controller, grabInverse), pointer, grabRaw);
 		double dt = (now - grabSample) / (double)System.Diagnostics.Stopwatch.Frequency;

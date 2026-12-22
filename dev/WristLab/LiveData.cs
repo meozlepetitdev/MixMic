@@ -75,6 +75,9 @@ internal sealed partial class WatchRuntime
         lastCover=lastSong=null;
         Set(media,"Now",null);SetArtwork(null);
         EmptyDevices();ClearAudio(engine);
+        // Wait for the first real snapshot. An empty placeholder would cause
+        // one spurious reconnect notification per controller and tracker.
+        Set(settings,"IslandTrackers",false);
         Set(settings,"Lyrics",false);
         Set(watch,"Lyrics",null);Set(watch,"spotifySelected",true);
         Home();
@@ -92,6 +95,7 @@ internal sealed partial class WatchRuntime
         if(!Live)return;
         Release();StopLive();
         Set(feed,"MuteHardware",false);
+        Set(settings,"IslandTrackers",true);
         EmptyDevices();
         Set(settings,"Lyrics",true);Set(watch,"Lyrics",lyrics);
         Set(engine,"MicFound",true);Set(engine,"SourceFound",true);Set(engine,"Enabled",true);
@@ -230,6 +234,7 @@ internal sealed partial class WatchRuntime
             nextSensors=tick+Stopwatch.Frequency/5;
             if(steam?.Devices is Array devices && !ReferenceEquals(devices,Get(watch,"Devices")))
             {
+                if(devices.Length>0)Set(settings,"IslandTrackers",true);
                 Set(watch,"Devices",devices);Observe();
             }
             if(meter!=null)
