@@ -203,7 +203,9 @@ internal sealed partial class WristView
 			float h = 36 + 10 * volumeThumb.Value;
 			if (x > 56) MaterialPaint.Fill(g, new RectangleF(46, 402 - h / 2, x - 56, h), h / 2, 5, t.Accent);
 			if (x < 360) MaterialPaint.Fill(g, new RectangleF(x + 10, 402 - h / 2, 360 - x, h), 5, h / 2, t.SecondaryContainer);
-			Fill(g, new RectangleF(x - 4, 370, 8, 64), 4, t.Alternate);
+			if(x<336)Fill(g,new RectangleF(349,398,8,8),4,t.Alternate);
+			float thumbWidth=8-3*Unit(volumeThumb.Value);
+			Fill(g, new RectangleF(x-thumbWidth*.5f,370,thumbWidth,64),thumbWidth*.5f,t.Alternate);
 			Button(ToolLeft, "quieter", "− 5 %", t.SecondaryContainer, t.Text, 40, 10);
 			Button(ToolRight, "louder", "+ 5 %", t.SecondaryContainer, t.Text, 10, 40);
 			string detail = state.Spotify

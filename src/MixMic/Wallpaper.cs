@@ -66,7 +66,7 @@ internal sealed class Wallpaper : IDisposable
 	}
 
 	// Choose a populated hue band instead of averaging opposite colours into grey.
-	private static Color Dominant(Bitmap bitmap)
+	internal static Color Dominant(Bitmap bitmap,bool cover=false)
 	{
 		const int bins = 24;
 		var weights = new double[bins];
@@ -82,7 +82,7 @@ internal sealed class Wallpaper : IDisposable
 			grey += c.R + c.G + c.B;
 			count++;
 			double saturation = c.GetSaturation(), light = c.GetBrightness();
-			if (saturation < .13 || light < .09 || light > .92) continue;
+			if (saturation < .13 || light < (cover?.19:.09) || light > .92) continue;
 			int bin = (int)Math.Round(c.GetHue() / 15) % bins;
 			double weight = saturation * saturation * (1 - Math.Abs(light - .5) * 1.65);
 			weights[bin] += weight;

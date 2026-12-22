@@ -29,6 +29,11 @@ jobs:
           .\tools\test-wallpaper.ps1
           .\tools\test-voice.ps1
           .\tools\test-update-recovery.ps1
+          .\tools\test-island.ps1
+          .\tools\build-wrist-lab.ps1 -Tests
+          .\out\WristLabTests.exe .\out\MixMic\MixMic.exe
+          if ($LASTEXITCODE -ne 0) { throw "Wrist Lab checks failed" }
+          .\tools\package-wrist-lab.ps1
       - name: Find release notes
         id: notes
         shell: pwsh
@@ -46,5 +51,7 @@ jobs:
           files: |
             dist/MixMic-*.zip
             dist/MixMic-*.zip.sha256
+            dist/WristLab-*.zip
+            dist/WristLab-*.zip.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

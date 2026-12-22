@@ -90,6 +90,23 @@ internal static class WristViewTests
         Check(!view.Grabbing && view.CalibrationPlacement.Matches(lastDraft), "controller swap rolls back drag");
         Hit(208,585,"done"); Hit(357,70,"cancel",true);
         Check(!view.Adjusting && savedLeft.Matches(Settings.WristLeft) && !Grip(true), "cancel and lock");
+        bool Direct(bool down, int ms, bool aim=true, bool touch=false, bool valid=true) =>
+            view.QuickGrab(1,1,2,baseHand,faceRay,touch?Pose.RotX(0,0,0,.06f):faceRay,
+                aim?faceRay:null,1,0,0,valid,new WristControllerState{Buttons=down?4UL:0},grabHead,
+                gripTick+=System.Diagnostics.Stopwatch.Frequency*ms/1000);
+        Check(!Direct(true,10) && !view.Adjusting,"existing grip cannot start quick placement");
+        Direct(false,10);
+        Check(Direct(true,10) && Direct(true,240) && Direct(false,10) && !view.Adjusting,"brief grip ignored");
+        Check(Direct(true,10) && Direct(true,250,false) && !Direct(true,500) && !view.Adjusting,"lost aim requires re-grip");
+        Direct(false,10);
+        Check(Direct(true,10) && Direct(true,430) && view.Grabbing && view.Adjusting,"direct opposite grip");
+        Check(Grip(false) && !view.Grabbing && view.Adjusting,"release leaves editable preview");
+        view.FinishPlacement(1,false);
+        Direct(false,10);
+        Check(Direct(true,10,false,true) && Direct(true,430,false,true) && view.Grabbing,"direct contact without ray");
+        view.ResetGrab(true);
+        view.FinishPlacement(1,false);
+        Check(savedLeft.Matches(Settings.WristLeft),"direct placement remains reversible");
         Hit(220,455,"words",true);
         media.Now = new NowPlaying { Title = "Other", Artist = "Test" };
         view.Render();
@@ -204,6 +221,18 @@ internal static class WristViewTests
         engine.Volume = 0;
         Settings.Load(engine);
         Check(engine.Volume == .35f && MusicLevel.Percent(engine.Volume) == 77, "legacy gain unchanged");
+        var original=Settings.WristLeft.Copy();
+        Check(Settings.SelectModel(1,"Index") && Settings.WristLeft.Matches(original),"first model inherits existing settings");
+        Settings.WristLeft.X=.09f;
+        Check(Settings.SelectModel(1,"Touch") && Settings.WristLeft.Matches(WristPlacement.Default),"second controller starts fresh");
+        Settings.WristLeft.Z=.18f;
+        Settings.SmartDnd=true;Settings.WristBrightness=.62f;Settings.GroupMessages=false;
+        Settings.Save(engine);
+        Settings.Load(engine);
+        Check(Settings.Model(1)=="Touch" && Settings.WristLeft.Z==.18f && Settings.SelectModel(1,"Index") &&
+            Settings.WristLeft.X==.09f && Settings.Model(2)=="","profiles survive restart per hand");
+        Check(Settings.SmartDnd && !Settings.GroupMessages && Settings.WristBrightness==.62f,"preferences saved");
+        Settings.SmartDnd=false;Settings.GroupMessages=true;Settings.WristBrightness=1;Settings.WristLeft=original;
         view.Click(hit);
         Check(view.Sliding && engine.Volume == .1f,"drag start");
         ray[3] = .045f;
@@ -587,7 +616,7 @@ internal static class WristViewTests
             Check(Settings.Layout.Lyrics, "desktop lyrics switch");
             TapPanel(1100,150);
             Check(!Settings.Layout.Lyrics && Settings.Layout.Left == WatchWidget.Song, "reset only this face");
-            TapPanel(1190,540);
+            TapPanel(1190,580);
             Check(Settings.SmartWrist, "desktop smart wake");
             TapPanel(58,150);
             panel.Update();
@@ -625,8 +654,8 @@ internal static class WristViewTests
             Check(watch.Capsule && watch.WatchBounds.Height>84 && watch.WatchBounds.Height<638 &&
                 watch.At(new PointF(208,360))=="","no early press on moving transport");
             Draw(2900);
-            Check(!watch.Capsule && watch.At(new PointF(80,52))=="compact" && watch.At(new PointF(203,101))=="tools",
-                "open clock and tools have separate hit areas");
+            Check(!watch.Capsule && watch.At(new PointF(80,52))=="tools" && watch.At(new PointF(203,101))=="tools",
+                "open clock always leads to tools, never to capsule");
             Draw(3000);
             int transportPixel=watch.Image.GetPixel(208,362).ToArgb();
             float[] tone = new float[2048];

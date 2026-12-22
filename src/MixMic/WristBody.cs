@@ -18,7 +18,7 @@ internal sealed partial class WristView
 	private static BodySlot RoleAt(int i) => i == 10 ? BodySlot.None : (BodySlot)((int)BodySlot.Chest + i);
 	private readonly VrDeviceStatus[] locations = new VrDeviceStatus[(int)BodySlot.RightFoot + 1];
 
-	private static string SlotLabel(BodySlot slot) => slot switch
+	internal static string SlotLabel(BodySlot slot) => slot switch
 	{
 		BodySlot.Chest => L.T("Torse", "Chest"),
 		BodySlot.Waist => L.T("Taille", "Waist"),

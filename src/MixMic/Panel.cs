@@ -310,10 +310,19 @@ internal sealed partial class Panel : IDisposable
 		case 7:
 			Mix(Auto); Mix(NoiseSuppression); Mix(StartWithWindows); Mix(Settings.CloseToTray); Mix(Settings.WristAmoled);
 			Mix(Settings.CustomColor); Mix(Settings.Updates); Mix(Settings.Wrist); Mix(Settings.Lyrics); Mix(Settings.Lang);
+			if (settingsPage == 7 || settingsPage==8 || settingsPage==9)
+			{
+				Mix(Settings.WristBrightness);Mix(Settings.SmartDnd);Mix(Settings.GroupMessages);
+				Mix(Settings.Streamer); Mix(Settings.SoundDevice); Mix(Settings.SilentSounds); Mix(Settings.CustomSounds); Mix(friendResult);
+				Mix(Settings.SoundPulse); Mix(Settings.QuietNight); Mix(Settings.IslandGain); Mix(NotificationSound.Status); Mix(tone);
+				Mix(Settings.SmartIsland); Mix(Settings.IslandColors); Mix(Settings.IslandTrackers);
+				Mix(Settings.IslandSocket); Mix(IslandServer?.Running==true); Mix(IslandServer?.Failed==true);
+				Mix(Settings.IslandVrChat); Mix(Settings.IslandSound); Mix(IslandServer?.Connections>0); Mix(IslandServer?.GameAttached==true);
+			}
 			if (settingsPage == 5 || settingsPage == 6)
 			{
 				Mix(Settings.Visual); Mix(Settings.Light); Mix(Settings.SmartGlance);
-				Mix(Settings.Face); Mix(Settings.Layout.Code); Mix(Settings.SmartWrist);
+				Mix(Settings.Face); Mix(Settings.Layout.Code); Mix(Settings.SmartWrist); Mix(Settings.ClockStyle);
 				Mix(vr.Devices); Mix(DateTime.Now.Ticks / TimeSpan.TicksPerMinute);
 				var preview = media.Now;
 				Mix(preview?.Title); Mix(preview?.Artist); Mix(preview?.Playing);
@@ -324,8 +333,9 @@ internal sealed partial class Panel : IDisposable
 				if (Settings.Layout.HasSession && vr.Connected)
 					Mix((Stopwatch.GetTimestamp() - vr.WatchSessionStart) / (60 * Stopwatch.Frequency));
 			}
-			if (settingsPage == 2)
+			if (settingsPage == 2 || settingsPage==10)
 			{
+				Mix(Settings.Model(placementHand));
 				WristPlacement preview = PreviewWristPlacement?.Invoke(placementHand);
 				WristPlacement placement = preview ?? (placementHand == 1 ? Settings.WristLeft : Settings.WristRight);
 				Mix(placementHand); Mix(preview != null); Mix(WristAlignmentStatus?.Invoke(placementHand));
@@ -606,7 +616,7 @@ internal sealed partial class Panel : IDisposable
 		}
 		if (key == Keys.Escape && settingsPage != 0)
 		{
-			SettingsPage(settingsPage == 6 ? 5 : settingsPage == 4 ? 1 : 0);
+			SettingsPage(ParentPage);
 			return true;
 		}
 		Target active = targets.Find(t => t.Id == focus);

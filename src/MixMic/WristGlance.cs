@@ -17,11 +17,26 @@ internal sealed partial class WristView
     private readonly MotionSpring[] sections = new MotionSpring[5];
     private bool Folding => shellWidth.IsActive || shellHeight.IsActive || sections[4].IsActive || sections[0].IsActive;
     internal bool Capsule => shellHeight.Value<1 || shellHeight.Target==0 || Folding;
+    private float WatchRadius => 42+31*Unit(shellHeight.Value)+(IslandShown && Capsule?24*Unit(islandHeight.Value):0);
+
+    // Reject the transparent corners without building a GraphicsPath per pointer sample.
+    private static bool PillContains(RectangleF r,float radius,PointF p)
+    {
+        if(!r.Contains(p))return false;
+        float dx=Math.Max(0,Math.Max(r.Left+radius-p.X,p.X-r.Right+radius));
+        float dy=Math.Max(0,Math.Max(r.Top+radius-p.Y,p.Y-r.Bottom+radius));
+        return dx*dx+dy*dy<=radius*radius;
+    }
     internal RectangleF WatchBounds
     {
         get
         {
             float w=272+142*Unit(shellWidth.Value),h=84+554*Unit(shellHeight.Value);
+            if(Capsule && IslandShown)
+            {
+                w+=124*Math.Min(1.05f,Math.Max(0,islandWidth.Value));
+                h+=(notice.Kind==IslandKind.Message?80:56)*Math.Max(0,islandHeight.Value);
+            }
             return new RectangleF((W-w)*.5f,(H-h)*.5f,w,h);
         }
     }
@@ -81,7 +96,7 @@ internal sealed partial class WristView
         // behind the bezel, especially if a slow compositor skips a frame.
         int opacity=music ? 255 : (int)(255*(1-Smooth(Unit(RevealTile(Dial)))));
         if(opacity==0)return;
-        float scale=.6f+p*(Settings.Visual==WatchVisual.Orbit?.22f:.4f);
+        float scale=.6f+p*(Settings.Visual==WatchVisual.Orbit?.18125f:.4f);
         if(!music)scale*=1-Smooth(Unit((p-.42f)/.30f));
         int side=(int)Math.Round(96*scale);
         if(side>2)
@@ -92,18 +107,9 @@ internal sealed partial class WristView
             DrawCover(g,t,art,cover,1+(morphMotion.Value-1)*p);
         }
         WristNumerals.Draw(g,local.ToString("HH':'mm",CultureInfo.InvariantCulture),
-            208-(music?85:49)*drift,320-(music?264:179)*p,48+20*drift,.25f+.72f*p,
-            Color.FromArgb(opacity,t.Text),Color.FromArgb(opacity,t.Accent));
-        if(p<.25f)
-        {
-            using var pen=new Pen(Color.FromArgb((int)(255*(1-Smooth(p*4))),t.Alternate),5.4f)
-                {StartCap=LineCap.Round,EndCap=LineCap.Round};
-            for(int i=0;i<5;i++)
-            {
-                float height=Settings.Visual==WatchVisual.Off ? 2 : 2+(.22f+levels[7*i])*(i==2?12:i%2==1?8:4);
-                g.DrawLine(pen,287+i*8,320-height,287+i*8,320+height);
-            }
-        }
+            208-(music?79:49)*drift,320-(music?265:179)*p,48+(music?22:20)*drift,.25f+.74f*p,
+            Color.FromArgb(opacity,ExpressiveTheme.Blend(t.Text,t.Accent,drift)),Color.FromArgb(opacity,t.Alternate));
+        if(p<.25f)DrawMiniBars(g,t,1-Smooth(p*4));
     }
 
     private void DrawCover(Graphics g,ExpressiveTheme t,Rectangle art,Bitmap cover,float amount)

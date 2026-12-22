@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MixMic · Smart Island AMOLED</title>
+<!-- @OFL@ -->
+<style>
+@font-face{font-family:Flex;src:url(data:font/woff2;base64,@FONT@) format('woff2');font-weight:100 1000}
+:root{color-scheme:dark;--a:#c4acff;--wash:#2a2147;--floor:#0d0e15;--card:#1c1c27}
+*{box-sizing:border-box}
+body{margin:0;background:var(--floor);color:#f5f2ff;font:16px Flex,system-ui,sans-serif}
+button,input{font:inherit;cursor:pointer;color:inherit;touch-action:manipulation}
+button{border:0;background:none;display:inline-flex;align-items:center;justify-content:center;transition:background .3s,color .3s,transform .28s cubic-bezier(.2,1.5,.4,1),border-radius .4s}
+button:hover{background:#ffffff12}button:active{transform:scale(.94)}button:focus-visible,input:focus-visible{outline:3px solid var(--a);outline-offset:4px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+main{width:min(1120px,94%);margin:0 auto;padding:clamp(16px,4vh,54px) 0}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:23px;font-weight:780;letter-spacing:-.7px;display:flex;align-items:center;gap:11px}
+.brand svg{height:39px;width:39px;background:var(--a);color:var(--floor);border-radius:16px;padding:7px;transition:background .65s}
+header small{font-size:14px;color:#c5c4d6;display:flex;gap:8px;align-items:center}
+.stage{isolation:isolate;position:relative;overflow:hidden;border-radius:44px;background:var(--wash);transition:background .7s;display:grid;grid-template-rows:auto 1fr auto;min-height:clamp(396px,56vh,720px);margin:23px 0 25px;padding:clamp(24px,3vw,40px)}
+.stage:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent,#090a12ba);z-index:-1}
+.orbits{position:absolute;inset:0;width:100%;height:100%;color:var(--a);transition:color .6s;z-index:-1;stroke-width:1}
+h1{font-size:clamp(32px,4.2vw,55px);font-weight:730;font-variation-settings:'wdth' 108,'opsz' 60;letter-spacing:-.04em;margin:0}h1 span{color:var(--a);transition:color .55s}
+.speed{height:42px;padding:0 17px;border-radius:32px;background:#11111977;gap:7px;font-size:15px;font-weight:580}
+.speed[aria-pressed=true]{color:var(--floor);background:var(--a);border-radius:13px}
+#display{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:11px;padding:16px 0 26px}
+#island{width:min(100%,555px);height:auto;filter:drop-shadow(0 13px 15px #0005);user-select:none;display:block}
+#caption{margin:0;font-size:clamp(15px,1.6vw,19px);color:#efedf8;text-align:center;line-height:1.45;min-height:1.5em}
+.controls{display:flex;align-items:center;gap:16px}
+#play{width:52px;height:52px;background:var(--a);color:#18141d;border-radius:18px;flex-shrink:0}
+#play.paused{border-radius:50%}#play svg{fill:currentColor;stroke:none}
+#again{padding:9px;border-radius:30px}
+#time{font-size:15px;font-weight:550;white-space:nowrap;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;min-width:40px;height:10px;border-radius:10px;background:linear-gradient(to right,var(--a) var(--progress,0%),#ffffff30 var(--progress,0%));flex:1}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:28px;border-radius:6px;background:#fff;box-shadow:0 0 0 4px var(--wash)}
+input[type=range]::-moz-range-thumb{width:6px;height:28px;border:0;border-radius:6px;background:white}
+h2{font-size:19px;letter-spacing:-.02em;font-weight:640;margin:0 0 14px 5px}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+nav button{flex-direction:column;gap:13px;min-height:111px;padding:16px 4px;border-radius:16px;background:var(--card);font-weight:540;font-size:15px;color:#d4d2e3}
+nav button:first-child{border-radius:33px 16px 16px 33px}nav button:last-child{border-radius:16px 33px 33px 16px}
+nav button[aria-pressed=true]{color:var(--a);border-radius:34px;background:color-mix(in srgb,var(--wash) 85%,var(--a));font-weight:730}
+nav svg,nav img{width:38px;height:38px;border-radius:14px;transition:transform .35s cubic-bezier(.25,1.75,.45,1)}
+nav svg{padding:6px;stroke-width:1.8}
+nav button[aria-pressed=true] :is(svg,img){transform:scale(1.13) rotate(-6deg)}
+footer{padding:22px 4px;color:#aaa9bf;font-size:13px}
+@media(max-width:780px){nav{grid-template-columns:repeat(3,1fr)}nav button,nav button:first-child,nav button:last-child{border-radius:20px;min-height:89px;gap:8px;font-size:14px}.stage{padding:22px 14px;border-radius:32px;min-height:350px}.controls{gap:9px}#play{width:44px;height:44px}#time{font-size:12px}.speed{font-size:13px;padding:0 11px}.speed svg{display:none}header small{font-size:12px}#again{padding:4px}footer{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-16v12m5-8v4" stroke-width="2.6"/></svg>MixMic</div><small><svg viewBox="0 0 24 24"><path d="M5 6h14a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2h-4l-3-3h-2l-3 3H4a2 2 0 0 1-2-2V9a3 3 0 0 1 3-3Z"/><path d="M7 11h1m8 0h1"/></svg>Aperçu SteamVR</small></header>
+<section class="stage">
+<svg class="orbits" viewBox="0 0 1100 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="rotate(-16 550 270)" opacity=".16"><ellipse cx="550" cy="270" rx="506" ry="181"/><ellipse cx="550" cy="270" rx="595" ry="218"/><ellipse cx="550" cy="270" rx="708" ry="261"/><ellipse cx="550" cy="270" rx="851" ry="308"/></g><g stroke="none" fill="currentColor"><circle cx="133" cy="312" r="3" /><circle cx="827" cy="105" r="2"/><circle cx="778" cy="424" r="3"/><path d="M941 175q0 12 13 13-13 0-13 13 0-13-13-13 13 0 13-13M195 370q0 9 10 10-10 0-10 10 0-10-10-10 10 0 10-10"/></g></svg>
+<div class="row"><h1>Smart <span>Island</span></h1><button class="speed" id="speed" aria-pressed="false" title="Ralentir les mouvements"><svg viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0M12 14l4-6"/><circle cx="12" cy="14" r="1.5"/></svg><span>Ralenti ×0,5</span></button></div>
+<div id="display"><img id="island" width="416" height="168" alt="Capsule Smart Island" draggable="false"><p id="caption" aria-live="polite"></p></div>
+<div class="controls"><button id="play" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="playIcon" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+<button id="again" aria-label="Rejouer depuis le début" title="Rejouer"><svg viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg></button>
+<input type="range" min="0" max="1007" value="0" id="seek" aria-label="Parcourir l’animation"><span id="time">0:00 / 0:28</span></div>
+</section>
+<h2>Rejouer un événement</h2>
+<nav aria-label="Événements">
+<button><img src="data:image/png;base64,@ART1@" alt="">Soleil rouge</button>
+<button><img src="data:image/png;base64,@ART2@" alt="">Après la pluie</button>
+<button><svg viewBox="0 0 24 24"><rect x="2" y="6" width="18" height="12" rx="3"/><path d="M23 10v4M6 10v4"/></svg>Batterie faible</button>
+<button><svg viewBox="0 0 24 24"><path d="M4 4l16 16M2 9a15 15 0 0 1 3-2m4-2a15 15 0 0 1 13 4M5 13a11 11 0 0 1 6-3m4 0a10 10 0 0 1 4 3M8 16a6 6 0 0 1 7-1"/><circle cx="12" cy="19" r="1"/></svg>Suivi perdu</button>
+<button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg>Suivi rétabli</button>
+<button><svg viewBox="0 0 24 24"><path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5zM10 21h4"/></svg>Appli locale</button>
+</nav>
+<footer><span>Images du moteur de la montre · Données simulées</span><span>Espace pour lire ou mettre en pause</span></footer>
+</main>
+<script>
+const frames=@FRAMES@,steps=@STEPS@
+const el=id=>document.getElementById(id),play=el('play'),seek=el('seek'),speed=el('speed'),screenImage=el('island'),tabs=[...document.querySelectorAll('nav button')]
+const scenes=[
+ [0,'#c7abff','#302449','Au repos, l’heure et le rythme sur fond noir AMOLED.'],
+ [1,'#ffb39e','#4a2828','L’anneau autour de la pochette indique la progression du morceau.'],
+ [5,'#8de6ca','#133835','Les accents suivent la pochette. Le fond reste noir.'],
+ [9,'#ffd184','#433220','La batterie du pied gauche passe sous le seuil de 15 %.'],
+ [15,'#ffaaa2','#48262e','Le tracker à la taille a perdu le suivi.'],
+ [20,'#84eccf','#153a37','La montre confirme le retour du suivi.'],
+ [23,'#a2dcec','#1b3341','Une application locale envoie une notification au poignet.']
+]
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,rate=1,position=paused?74:0,stamp=0,raf=0,prev=-1,scene=-1
+function draw(){
+ const i=Math.floor(position),idx=steps[i]
+ if(prev!==idx){screenImage.src=frames[idx];prev=idx}
+ const current=scenes.filter(s=>i>=s[0]*36).length-1
+ if(current!==scene){
+   scene=current
+   const [,accent,bg,description]=scenes[current]
+   document.documentElement.style.setProperty('--a',accent)
+   document.documentElement.style.setProperty('--wash',bg)
+   el('caption').textContent=description
+   tabs.forEach((b,j)=>b.setAttribute('aria-pressed',j===scene-1))
+ }
+ seek.value=i
+ seek.style.setProperty('--progress',i*100/(steps.length-1)+'%')
+ el('time').textContent='0:'+String(Math.floor(i/36)).padStart(2,'0')+' / 0:28'
+}
+function tick(t){
+ if(stamp)position=(position+Math.min(150,t-stamp)*.036*rate)%steps.length
+ stamp=t;draw();raf=requestAnimationFrame(tick)
+}
+function update(){
+ cancelAnimationFrame(raf);stamp=0
+ play.classList.toggle('paused',paused)
+ play.setAttribute('aria-label',paused?'Lecture':'Pause')
+ el('playIcon').setAttribute('d',paused?'M6 3l15 9-15 9z':'M5 4h5v16H5zM14 4h5v16h-5z')
+ draw()
+ if(!paused&&!document.hidden)raf=requestAnimationFrame(tick)
+}
+play.onclick=()=>{paused=!paused;update()}
+el('again').onclick=()=>{position=0;paused=false;update()}
+seek.oninput=()=>{position=+seek.value;paused=true;update()}
+speed.onclick=()=>{rate=rate===1?.5:1;speed.setAttribute('aria-pressed',rate!==1)}
+tabs.forEach((b,j)=>b.onclick=()=>{position=scenes[j+1][0]*36-(paused?-32:11);update()})
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();play.click()}})
+document.addEventListener('visibilitychange',update)
+update()
+</script>
+</html>

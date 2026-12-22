@@ -11,6 +11,12 @@ The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.mat
 
 ## Watch faces and widgets
 
+The [MixMic release](https://github.com/meozlepetitdev/MixMic/releases/latest) includes an optional **Wrist Lab** download for trying the watch on a Windows desktop. Open a trusted MixMic build to use its renderer. [Wrist Lab guide](docs/WRIST-LAB.md)
+
+**Settings › Watch placement › Guided calibration** shows top and side views. Raise the selected wrist and choose **Fit to wrist**. Aim at the watch with your other controller, hold the grip to move it and use the trigger while holding to resize. Save to keep the result for this controller model and wrist.
+
+**Smart Island › Preferences** controls wrist brightness, Discord grouping and optional Smart DND while sending music in VRChat. The Discord client controls which messages reach XSOverlay. Server mute state is absent from the message payload. [Setup and limitations](dev/equicord/README.md)
+
 Under **Settings › Faces and widgets**, choose Music (default), Analog, Digital or Minimal. Each face remembers either lyrics or a pair of widgets. Choose from VR session, Trackers, Controllers and Track. Picking a widget already in use swaps their positions. [Preview all four faces](docs/screenshots/fr/cadrans.png)
 
 Tap **Trackers** to see remaining time and estimated local end time. Initial learning requires ten minutes, two drops and three percentage points of loss. MixMic stores a mean discharge rate per serial in `%APPDATA%\MixMic\tracker-rates.txt` and combines it with later sessions. Charging suspends estimates. Devices without a battery reading or serial number have no runtime estimate. To reset learning, close MixMic and remove this file.
@@ -21,7 +27,7 @@ Tap the tracking warning to locate the affected tracker. Disconnected devices re
 
 ## Watch startup
 
-The first VRChat wake plays a **10-second** intro. On later wakes **Smart Glance** starts as a centered capsule. Face it for **0.7 seconds** or tap to expand. Tap the Music clock to collapse it. The four dots open Tools.
+The first VRChat wake plays a **10-second** intro. On later wakes **Smart Glance** starts as a centered capsule. Face it for **0.7 seconds** or tap to expand. The clock opens Tools. The capsule only returns on wake.
 
 Under **Settings › Faces and widgets › Display and visualizer**, choose a wrist, set night mode and select [Wave, Spectrum or Orbit](docs/screenshots/fr/smart-glance.png). Auto uses a warm palette from 10 PM to 7 AM local PC time. Day and Night override the schedule.
 
@@ -128,7 +134,11 @@ Select a physical microphone or, for the Steam Link mic, enable VB-Cable output 
 - **VR batteries**: select the battery ring to see connected headsets, controllers, and trackers. A dash means SteamVR did not report a level.
 - Open **Wrist placement** from the top-right button on the watch or *Settings › Watch placement*. Select *Fit to wrist* and raise your hand as if checking the time. With the SteamVR dashboard closed, aim at the dial and hold the opposite grip to move it. Also hold the trigger to resize it. Release and save. [SteamVR placement guide](docs/WRIST-PLACEMENT.md)
 
+Choose one of four clock styles under **Watch faces and widgets**. In **Smart Island › Sounds and vibration**, select an output, preview the 15 built-in Céleste sounds across five families or replace individual cues with short PCM WAV files. Streamer mode partially hides usernames and mentions and hides avatars. Message text remains visible. [Smart Island and VRChat setup (French)](docs/SMART-ISLAND.md)
+
 [Battery view](docs/screenshots/en/poignet-batteries.png) · [Wrist placement](docs/screenshots/en/poignet-recalage.png) · [Appearance](docs/screenshots/en/apparence.png)
+
+With the SteamVR dashboard closed and the watch fully open, point the opposite controller at the dial or bring its tip close. Hold grip for 0.42 seconds, then move or rotate that hand. Hold the trigger as well to resize. Release grip to inspect the result, then choose **Save** or close the placement screen to discard. Tracking loss cancels the current drag.
 
 ### Updates
 

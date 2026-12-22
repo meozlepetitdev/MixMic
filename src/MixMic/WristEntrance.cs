@@ -161,6 +161,7 @@ internal sealed partial class WristView
 	// overlay recreation does not start the long sequence again.
 	internal void OnVisible(int game, bool rising, long tick, bool reduced)
 	{
+		if (rising && notice != null && Inbox.ShouldClose(tick)) ClearNotice();
 		if (game == 0) gameSeen = 0;
 		if (rising && Settings.SmartGlance && screen == Screen.Player &&
 			(reduced || game <= 0 || game == gameSeen) && !Starting)
@@ -377,9 +378,12 @@ internal sealed partial class WristView
 		g.SmoothingMode = SmoothingMode.AntiAlias;
 		g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 		g.Clear(Color.Transparent);
-		using GraphicsPath bezel = Panel.RoundPath(WatchBounds, 42+31*Unit(shellHeight.Value));
-		using (var bg = new SolidBrush(theme.Background)) g.FillPath(bg, bezel);
-		using (var edge = new Pen(theme.OutlineVariant, 2)) g.DrawPath(edge, bezel);
+		// The island owns its surface, including every frame of the wrist morph.
+		// An ARGB black fill is opaque in SteamVR. Only pixels outside it are clear.
+		using GraphicsPath bezel = Panel.RoundPath(WatchBounds, WatchRadius);
+		using (var bg = new SolidBrush(Capsule ? Color.Black : theme.Background)) g.FillPath(bg, bezel);
+		if (!Capsule)
+			using (var edge = new Pen(theme.OutlineVariant, 2)) g.DrawPath(edge, bezel);
 		g.SetClip(bezel);
 		return g;
 	}

@@ -76,8 +76,8 @@ internal sealed partial class WristView
             {
                 float u=i/(float)(curve.Length-1),v=1-u;
                 double sound=Math.Sqrt((low*v*v+2*mid*v*u+high*u*u)/14);
-                double phase=Math.PI*2*(5.25*u-wavePhase)+.33*Math.Sin(Math.PI*2*(u-wavePhase));
-                double radius=(4*Unit(energy*5)+12*sound)*gain*Smooth(Unit(7*u))*Smooth(Unit(7*v));
+                double phase=Math.PI*2*(6.25*u-wavePhase)+.16*Math.Sin(Math.PI*2*(u-wavePhase));
+                double radius=(4*Unit(energy*5)+9*sound)*gain*Smooth(Unit(10*u))*Smooth(Unit(10*(progress-u)));
                 curve[i]=new PointF(45+326*u,257-(float)(radius*Math.Sin(phase)));
             }
             float head=45+326*progress;
@@ -87,12 +87,13 @@ internal sealed partial class WristView
             pen.Width=7;
             g.DrawCurve(pen,curve);
             g.Restore(saved);
-            saved=g.Save();
-            g.SetClip(new RectangleF(head+9,236,Math.Max(0,371-head),42),CombineMode.Intersect);
-            pen.Width=5;
-            pen.Color=ExpressiveTheme.Blend(t.SurfaceLow,t.Accent,.56f);
-            g.DrawCurve(pen,curve);
-            g.Restore(saved);
+            if(head<359)
+            {
+                pen.Width=7;
+                pen.Color=ExpressiveTheme.Blend(t.SurfaceLow,t.Accent,.48f);
+                g.DrawLine(pen,head+12,257,371,257);
+                Fill(g,new RectangleF(367,254.5f,5,5),2.5f,t.Alternate);
+            }
             Fill(g,new RectangleF(head-3,241,6,32),3,t.Text);
         }
         else

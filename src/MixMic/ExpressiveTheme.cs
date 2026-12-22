@@ -31,6 +31,8 @@ internal sealed class ExpressiveTheme
 	public Color Accent { get; }
 	public Color OnAccent { get; }
 	public Color Alternate { get; }
+	internal Color ControlAccent { get; }
+	internal Color ControlContainer { get; }
 	public Color Warning { get; }
 	public Color SurfaceLow { get; }
 	public Color SurfaceHigh { get; }
@@ -58,11 +60,34 @@ internal sealed class ExpressiveTheme
 	{
 		get => AtWrist(DateTime.Now);
 	}
-	private static ExpressiveTheme ForWrist(ExpressiveTheme t)
+	internal static ExpressiveTheme Transition(ExpressiveTheme a,ExpressiveTheme b,float t) =>
+		new ExpressiveTheme(Blend(a.Background,b.Background,t),Blend(a.Surface,b.Surface,t),
+			Blend(a.Container,b.Container,t),Blend(a.Hover,b.Hover,t),Blend(a.Outline,b.Outline,t),
+			Blend(a.Text,b.Text,t),Blend(a.Muted,b.Muted,t),Blend(a.Accent,b.Accent,t),Blend(a.Alternate,b.Alternate,t),
+			Blend(a.ControlAccent,b.ControlAccent,t));
+
+	internal static ExpressiveTheme FromCover(Color seed)
+	{
+		if (seed.GetSaturation()<.11f) return null;
+		Color bg=Blend(Rgb(0x080910),seed,.115f);
+		Color surface=Blend(Rgb(0x16161E),seed,.17f);
+		Color tile=Blend(Rgb(0x282833),seed,.27f);
+		Color accent=Blend(seed,Color.White,.45f);
+		accent=Readable(bg,accent,Blend(seed,Color.White,.70f));
+		// The clock and waveform have a companion hue. Controls keep their album tint.
+		float hue=seed.GetHue();
+		Color companion=hue>=205 && hue<315 ? Rgb(0xFFD8B8) :
+			hue<60 || hue>=315 ? Rgb(0xA5F2D8) : Rgb(0xE2CCFF);
+		return new ExpressiveTheme(bg,surface,tile,Blend(tile,accent,.19f),Blend(tile,accent,.36f),
+			Blend(Color.White,seed,.065f),Blend(Color.White,seed,.27f),accent,Blend(companion,accent,.09f),
+			Blend(seed,Color.White,.70f));
+	}
+
+	internal static ExpressiveTheme ForWrist(ExpressiveTheme t)
 	{
 			if (!Settings.WristAmoled) return t;
 			return t.black ??= new ExpressiveTheme(Color.Black, Blend(Color.Black, t.Surface, .4f),
-				Blend(Color.Black, t.Container, .58f), t.Hover, t.Outline, t.Text, t.Muted, t.Accent, t.Alternate);
+				Blend(Color.Black, t.Container, .58f), t.Hover, t.Outline, t.Text, t.Muted, t.Accent, t.Alternate,t.ControlAccent);
 	}
 	public static ExpressiveTheme Current
 	{
@@ -100,7 +125,7 @@ internal sealed class ExpressiveTheme
 			Rgb(muted), Rgb(accent), Rgb(alternate)) { }
 
 	private ExpressiveTheme(Color background, Color surface, Color container, Color hover, Color outline,
-		Color text, Color muted, Color accent, Color alternate)
+		Color text, Color muted, Color accent, Color alternate, Color? controlAccent=null)
 	{
 		Background = background;
 		Surface = surface;
@@ -112,6 +137,8 @@ internal sealed class ExpressiveTheme
 		Accent = accent;
 		OnAccent = Readable(accent, Blend(background, accent, .14f), Color.Black);
 		Alternate = alternate;
+		ControlAccent = controlAccent ?? alternate;
+		ControlContainer = Blend(background, ControlAccent, .24f);
 		Warning = Rgb(0xFFB5AE);
 		SurfaceLow = Blend(background, surface, .66f);
 		SurfaceHigh = Blend(surface, container, .78f);

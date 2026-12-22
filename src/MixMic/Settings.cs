@@ -28,6 +28,16 @@ internal static class Settings
 	public static bool WristAmoled;
 	public static bool SmartWrist = true;
 	public static bool SmartGlance = true;
+	public static bool SmartIsland = true, IslandColors = true, IslandTrackers = true, IslandSocket = true;
+	public static bool IslandVrChat, IslandSound = true;
+	public static volatile bool SmartDnd, GroupMessages=true;
+	public static float WristBrightness=1f;
+	public static volatile bool Streamer, QuietNight=true, SoundPulse;
+	public static volatile float IslandGain=.6f;
+	public static volatile int SilentSounds, CustomSounds, ClockStyle;
+	public static volatile string SoundDevice="";
+	internal static int Option(Dictionary<string,string> data,string key,int max)
+		=>data.TryGetValue(key,out var s) && int.TryParse(s,out int value) && value>=0 && value<=max ? value:0;
 	public static WatchVisual Visual = WatchVisual.Wave;
 	public static WatchLight Light = WatchLight.Auto;
 	public static bool NightAt(DateTime time) => Light == WatchLight.Night ||
@@ -45,6 +55,38 @@ internal static class Settings
 	public static WristPlacement WristLeft = WristPlacement.Default;
 
 	public static WristPlacement WristRight = WristPlacement.Default;
+
+	private static readonly Dictionary<string,WristPlacement> profiles=new Dictionary<string,WristPlacement>();
+	private static readonly string[] models={"","",""};
+	internal static string Model(int hand)=>models[hand];
+	private static string ProfileKey(int hand,string model)=> "profile"+hand+"."+BitConverter.ToString(
+		System.Text.Encoding.UTF8.GetBytes(model)).Replace("-","");
+
+	internal static bool SelectModel(int hand,string model)
+	{
+		if((hand!=1 && hand!=2) || string.IsNullOrWhiteSpace(model))return false;
+		model=model.Trim().Replace("\r"," ").Replace("\n"," ");
+		if(model.Length>72)model=model.Substring(0,72);
+		if(models[hand]==model)return false;
+		var current=hand==1?WristLeft:WristRight;
+		if(models[hand]!="")profiles[ProfileKey(hand,models[hand])]=current.Copy();
+		if(!profiles.TryGetValue(ProfileKey(hand,model),out var saved))
+			saved=models[hand]==""?current:WristPlacement.Default;
+		if(hand==1)WristLeft=saved.Copy();else WristRight=saved.Copy();
+		models[hand]=model;
+		return true;
+	}
+
+	private static void LoadProfiles(Dictionary<string,string> data)
+	{
+		profiles.Clear();
+		for(int hand=1;hand<=2;hand++)
+			models[hand]=data.TryGetValue("controller"+hand,out var model) && model.Length<=72?model:"";
+		foreach(string key in data.Keys)
+			if(profiles.Count<64 && key.Length<=450 &&
+				System.Text.RegularExpressions.Regex.IsMatch(key,@"^profile[12]\.[A-F0-9]+$"))
+				profiles[key]=Placement(data,key);
+	}
 
 	public static string Lang = "";
 
@@ -215,6 +257,27 @@ internal static class Settings
 		WristAmoled = B(dictionary, "wristAmoled", false);
 		SmartWrist = B(dictionary, "smartWrist", true);
 		SmartGlance = B(dictionary, "smartGlance", true);
+		SmartIsland = B(dictionary,"smartIsland",true);
+		IslandColors = B(dictionary,"islandColors",true);
+		IslandTrackers = B(dictionary,"islandTrackers",true);
+		IslandSocket = B(dictionary,"islandSocket",true);
+		IslandVrChat = B(dictionary,"islandVrChat",false);
+		IslandSound = B(dictionary,"islandSound",true);
+		SmartDnd=B(dictionary,"smartDnd",false);
+		GroupMessages=B(dictionary,"groupMessages",true);
+		float brightness=F(dictionary,"wristBrightness",1);
+		WristBrightness=float.IsNaN(brightness)?1:Math.Max(.2f,Math.Min(1,brightness));
+		LoadProfiles(dictionary);
+		Streamer=B(dictionary,"streamer",false);
+		QuietNight=B(dictionary,"quietNight",true);
+		SoundPulse=B(dictionary,"soundPulse",false);
+		IslandGain=F(dictionary,"islandGain",.6f);
+		if(float.IsNaN(IslandGain))IslandGain=.6f;
+		IslandGain=Math.Max(0,Math.Min(1,IslandGain));
+		SilentSounds=Option(dictionary,"silentSounds",32767);
+		CustomSounds=Option(dictionary,"customSounds",32767);
+		ClockStyle=Option(dictionary,"clockStyle",3);
+		SoundDevice=dictionary.TryGetValue("soundDevice",out var deviceName)?deviceName:"";
 		Visual = dictionary.TryGetValue("watchVisual", out var vis) && int.TryParse(vis,out int v) && v >= 0 && v <= 3 ? (WatchVisual)v : WatchVisual.Wave;
 		Light = dictionary.TryGetValue("watchLight", out var light) && int.TryParse(light,out int l) && l >= 0 && l <= 2 ? (WatchLight)l : WatchLight.Auto;
 		Face = dictionary.TryGetValue("watchFace", out var face) && int.TryParse(face, out int index) &&
@@ -269,7 +332,7 @@ internal static class Settings
 		try
 		{
 			Directory.CreateDirectory(Dir);
-			File.WriteAllLines(FilePath, new string[]
+			var lines=new List<string>
 			{
 				"volume=" + e.Volume.ToString(invariantCulture),
 				"voice=" + e.VoiceVolume.ToString(invariantCulture),
@@ -295,6 +358,23 @@ internal static class Settings
 				"wristAmoled=" + (WristAmoled ? 1 : 0),
 				"smartWrist=" + (SmartWrist ? 1 : 0),
 				"smartGlance=" + (SmartGlance ? 1 : 0),
+				"smartIsland=" + (SmartIsland ? 1 : 0),
+				"islandColors=" + (IslandColors ? 1 : 0),
+				"islandTrackers=" + (IslandTrackers ? 1 : 0),
+				"islandSocket=" + (IslandSocket ? 1 : 0),
+				"islandVrChat=" + (IslandVrChat ? 1 : 0),
+				"islandSound=" + (IslandSound ? 1 : 0),
+				"smartDnd="+(SmartDnd?1:0),
+				"groupMessages="+(GroupMessages?1:0),
+				"wristBrightness="+WristBrightness.ToString(invariantCulture),
+				"streamer="+(Streamer?1:0),
+				"quietNight="+(QuietNight?1:0),
+				"soundPulse="+(SoundPulse?1:0),
+				"islandGain="+IslandGain.ToString(invariantCulture),
+				"silentSounds="+SilentSounds,
+				"customSounds="+CustomSounds,
+				"soundDevice="+SoundDevice,
+				"clockStyle="+ClockStyle,
 				"watchVisual=" + (int)Visual,
 				"watchLight=" + (int)Light,
 				"watchFace=" + (int)Face,
@@ -319,7 +399,15 @@ internal static class Settings
 				"eqGains=" + Gains(e.Eq),
 				"source=" + e.SourceApp,
 				"mic=" + e.MicId
-			});
+			};
+			for(int hand=1;hand<=2;hand++)
+			{
+				if(models[hand]=="")continue;
+				lines.Add("controller"+hand+"="+models[hand]);
+				profiles[ProfileKey(hand,models[hand])]=(hand==1?WristLeft:WristRight).Copy();
+			}
+			foreach(var profile in profiles)lines.Add(profile.Key+"="+Placement(profile.Value));
+			File.WriteAllLines(FilePath,lines);
 		}
 		catch (IOException)
 		{

@@ -3,3 +3,4 @@
 /build-tools/
 *.user
 *.suo
+__pycache__/

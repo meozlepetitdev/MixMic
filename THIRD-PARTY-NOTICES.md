@@ -2,6 +2,10 @@
 
 ## Included in MixMic
 
+### Google Sans Flex (watch)
+
+The watch uses digit outlines derived from [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex), including its roundness axis. Copyright 2025 The Google Sans Flex Project Authors. The SIL Open Font License 1.1 is included in assets/fonts/GoogleSansFlex-OFL.txt and embedded as Material.GoogleSansFlex-OFL.txt.
+
 ### Roboto Flex (typography)
 
 MixMic Flex Text and MixMic Flex Display are static subsets of [Roboto Flex](https://github.com/google/fonts/tree/main/ofl/robotoflex).

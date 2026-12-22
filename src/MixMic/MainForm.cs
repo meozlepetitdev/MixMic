@@ -27,6 +27,7 @@ internal class MainForm : Form
 	private readonly Lyrics lyrics;
 
 	private readonly WristView wristView;
+	private readonly IslandServer islandServer;
 
 	private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
 
@@ -92,6 +93,12 @@ internal class MainForm : Form
 			}
 		}
 		wristView = new WristView(engine, media);
+		wristView.Inbox=new IslandFeed();
+		islandServer=new IslandServer(wristView.Inbox);
+		panel.IslandServer=islandServer;
+		panel.DemoNotice=()=>wristView.Inbox.Post(new IslandNotice {
+			Kind=IslandKind.Message,Key="demo",Source="MixMic",Title=L.T("Montre connectée","Watch connected"),
+			Body=L.T("Les notifications sont actives","Notifications are on"),Seconds=5 }, Stopwatch.GetTimestamp());
 		wristView.Lyrics = lyrics;
 		panel.CalibrateWrist = wristView.BeginPlacement;
 		panel.AlignWrist = wristView.RequestHeadAlignment;
@@ -531,6 +538,7 @@ internal class MainForm : Form
 		tray.Dispose();
 		Settings.Save(engine);
 		vr.Close();
+		islandServer.Dispose();
 		lyrics.Dispose();
 		media.Dispose();
 		perf.Dispose();
@@ -602,6 +610,11 @@ internal class MainForm : Form
 		media.App = engine.SourceIsCable ? "" : engine.SourceApp;
 		vr.Pump();
 		UpdateVrPriority(vr.Connected);
+		NotificationSound.MixTarget=engine.Device;
+		NotificationSound.CableTarget=engine.CableInName;
+		wristView.Inbox.BusyInVr=vr.Connected && perf.VrChatPid>0 && engine.Enabled;
+		islandServer.UpdateSources();
+		wristView.Inbox.Expire(Stopwatch.GetTimestamp());
 		int wristHand = wristView.Adjusting ? wristView.CalibrationHand : Settings.Wrist;
 		perf.WatchVrChat = vr.Connected && wristHand != 0;
 		vr.UpdateWrist(wristHand, wristView, perf.VrChatPid);

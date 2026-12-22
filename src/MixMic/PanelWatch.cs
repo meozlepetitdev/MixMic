@@ -7,6 +7,9 @@ namespace MixMic;
 internal sealed partial class Panel
 {
     private WristView facePreview;
+    internal IslandServer IslandServer;
+    internal Action DemoNotice;
+    private int ParentPage=>settingsPage switch { 10=>2,9=>7,8=>7,7=>6,6=>5,4=>1,_=>0 };
     private void ReleaseFacePreview()
     {
         facePreview?.Dispose();
@@ -52,7 +55,9 @@ internal sealed partial class Panel
 
     private void DrawWearEffects()
     {
-        DrawSettingsHeader(L.T("Affichage de la montre","Watch display"));
+        DrawSettingsHeader(L.T("Affichage","Watch display"));
+        Button("island-settings",new RectangleF(467,125,179,48),"Smart Island",()=>SettingsPage(7),
+            filled:true,restRadius:24,persist:false);
         string[] hands={L.T("Arrêt","Off"),L.T("Gauche","Left"),L.T("Droite","Right")};
         Text(L.T("Poignet","Wrist"),new RectangleF(657,125,124,48),19,Theme.Muted,true);
         for(int i=0;i<3;i++)
@@ -64,8 +69,8 @@ internal sealed partial class Panel
         DrawFacePreview();
         Card(new RectangleF(367,192,881,425), Theme.SurfaceLow, 36);
         SettingsToggleRow("glance",new RectangleF(390,210,835,90),0,1,"Smart Glance",
-            L.T("Une capsule s’ouvre après 0,7 s. Touchez l’heure du lecteur pour la replier.",
-                "A compact clock opens after 0.7 s. Tap the music clock to fold it back."),
+            L.T("Au réveil, la capsule s’ouvre après 0,7 s de regard ou au toucher.",
+                "On wake, the capsule expands after 0.7 s of gaze or a tap."),
             Settings.SmartGlance,()=> Settings.SmartGlance=!Settings.SmartGlance);
         Text(L.T("Mode nuit","Night mode"),new RectangleF(402,312,258,41),24,Theme.Text,true);
         Text(L.T("Auto de 22 h à 7 h · Heure du PC","Auto from 10 PM to 7 AM · PC time"),new RectangleF(402,349,315,29),15,Theme.Muted);
@@ -94,6 +99,73 @@ internal sealed partial class Panel
         Text(note,new RectangleF(402,522,820,38),16,Theme.Muted);
         Text(L.T("L’analyse s’arrête en veille. Avec VB-Cable, activez l’envoi au micro.",
             "Analysis pauses during sleep. For VB-Cable, turn on mic send."),new RectangleF(402,555,820,32),16,Theme.Muted);
+    }
+
+    private void DrawWatchOptions()
+    {
+        DrawSettingsHeader(L.T("Préférences de la montre","Watch preferences"));
+        Card(new RectangleF(44,190,1192,100),Theme.SurfaceLow,32);
+        Slider("wrist-light",new RectangleF(66,206,1146,68),L.T("Luminosité au poignet","Wrist brightness"),
+            (Settings.WristBrightness-.2f)/.8f,v=>Settings.WristBrightness=.2f+v*.8f,
+            display:Math.Round(Settings.WristBrightness*100)+" %",step:1f/80);
+        SettingsToggleRow("smart-dnd",new RectangleF(44,302,1192,96),0,2,
+            L.T("Ne pas déranger en VRChat","Smart DND in VRChat"),
+            L.T("Pendant l’envoi de musique en VR, seuls les appels, les erreurs, les batteries faibles et les pertes de suivi restent audibles.",
+            "While sending music in VR, only calls, errors, low battery and tracking losses can sound."),
+            Settings.SmartDnd,()=>Settings.SmartDnd=!Settings.SmartDnd);
+        SettingsToggleRow("group-messages",new RectangleF(44,402,1192,96),1,2,
+            L.T("Regrouper les messages Discord","Group Discord messages"),
+            L.T("Même expéditeur et même salon pendant six secondes. Une seule sonnerie, le compteur et le dernier message.",
+            "Same sender and channel within six seconds. One sound, a count and the latest message."),
+            Settings.GroupMessages,()=>Settings.GroupMessages=!Settings.GroupMessages);
+        Card(new RectangleF(44,512,1192,96),Theme.SurfaceLow,32);
+        Text(L.T("Amis VRChat","VRChat friends"),new RectangleF(68,522,700,34),23,Theme.Text,true);
+        Text(friendResult??L.T("Utiliser une liste locale pour les arrivées et les départs.","Use a local list for arrivals and departures."),
+            new RectangleF(68,556,780,35),17,Theme.Muted);
+        Button("friends",new RectangleF(912,532,296,56),L.T("Importer mes amis","Import friends"),()=>SelectFile(true),persist:false,restRadius:28);
+    }
+
+    private void DrawIslandSettings()
+    {
+        DrawSettingsHeader("Smart Island");
+        Button("watch-options",new RectangleF(416,123,238,52),L.T("Préférences","Preferences"),()=>SettingsPage(9),persist:false,restRadius:26);
+        Button("chimes",new RectangleF(662,123,229,52),L.T("Sons et vibrations","Sounds and vibration"),OpenSounds,persist:false,restRadius:26);
+        Button("island-test",new RectangleF(899,123,340,52),L.T("Tester au poignet","Send to watch"),
+            DemoNotice,filled:true,glyph:"watch",enabled:DemoNotice!=null && Settings.SmartIsland && Settings.Wrist!=0 && vr.Connected,
+            persist:false);
+        SettingsToggleRow("island-on",new RectangleF(44,186,1192,70),0,6,
+            L.T("Notifications au poignet","Wrist notifications"),
+            L.T("La capsule annonce le morceau. Sur le cadran ouvert, les alertes occupent le haut de la montre.",
+            "The capsule announces tracks. On the open watch, notifications appear at the top."),
+            Settings.SmartIsland,()=>Settings.SmartIsland=!Settings.SmartIsland);
+        SettingsToggleRow("island-colors",new RectangleF(44,260,1192,70),1,6,
+            L.T("Couleurs de la pochette","Album colors"),
+            L.T("La pochette colore les accents. Smart Island garde son fond noir AMOLED, même en mode nuit.",
+            "Artwork sets the accents. Smart Island stays AMOLED black, even in night mode."),
+            Settings.IslandColors,()=>Settings.IslandColors=!Settings.IslandColors);
+        SettingsToggleRow("island-trackers",new RectangleF(44,334,1192,70),2,6,
+            L.T("Alertes des appareils VR","VR device notifications"),
+            L.T("Connexion, suivi, charge et batterie faible du casque, des manettes et des trackers.",
+            "Connection, tracking, charging and low battery for your headset, controllers and trackers."),
+            Settings.IslandTrackers,()=>Settings.IslandTrackers=!Settings.IslandTrackers,Settings.SmartIsland);
+        string status=IslandServer?.Failed==true ? L.T("Port occupé · nouvelle tentative automatique","Port busy · retrying automatically") :
+            IslandServer?.Connections>0 ? L.T("Client connecté · port 42071","Client connected · port 42071") :
+            IslandServer?.Running==true ? L.T("En écoute · port 42071","Listening · port 42071") :
+            L.T("Dans Equicord, règle XSOverlay sur le port 42071 et désactive Prefer UDP.",
+                "In Equicord, set XSOverlay to port 42071 and turn off Prefer UDP.");
+        SettingsToggleRow("island-ws",new RectangleF(44,408,1192,70),3,6,
+            L.T("Discord via XSOverlay","Discord via XSOverlay"),status,Settings.IslandSocket && Settings.SmartIsland,
+            ()=>Settings.IslandSocket=!Settings.IslandSocket,Settings.SmartIsland);
+        string gameStatus=Settings.IslandVrChat && Settings.SmartIsland?
+            (IslandServer?.GameAttached==true?L.T(" · Journal connecté"," · Log connected"):L.T(" · En attente du journal"," · Waiting for game log")):"";
+        SettingsToggleRow("island-vrc",new RectangleF(44,482,1192,70),4,6,
+            "VRChat"+gameStatus,friendResult??L.T("Boops, invitations, mondes et connexion. Amis via TXT, un pseudo ou ID par ligne.",
+            "Boops, invitations, worlds and connection. Friends via TXT, one name or ID per line."),
+            Settings.IslandVrChat,()=>Settings.IslandVrChat=!Settings.IslandVrChat,Settings.SmartIsland);
+        SettingsToggleRow("island-streamer",new RectangleF(44,556,1192,70),5,6,
+            L.T("Mode streamer","Streamer mode"),L.T("Masque une partie des pseudos et des mentions, et cache les avatars. Le texte des messages reste visible.",
+            "Partially hides usernames and mentions, and hides avatars. Message text stays visible."),
+            Settings.Streamer,()=>Settings.Streamer=!Settings.Streamer);
     }
 
     private void DrawFaceControls()
@@ -144,10 +216,20 @@ internal sealed partial class Panel
                 }
             }
         }
-        SettingsToggleRow("smart-wrist", new RectangleF(390,491,835,100),0,1,
+        Text(L.T("Horloge","Clock"),new RectangleF(397,481,146,53),21,Theme.Text,true);
+        for(int i=0;i<4;i++)
+        {
+            int style=i;
+            var box=new RectangleF(509+180*i,478,175,66);
+            Button("clock-"+i,box,"",()=>Settings.ClockStyle=style,selected:Settings.ClockStyle==style,
+                joinLeft:i>0,joinRight:i<3,restRadius:31);
+            Color ink=style==Settings.ClockStyle?Theme.OnAccent:Theme.OnSecondaryContainer;
+            WristNumerals.Draw(g,"12:48",box.X+87,box.Y+21,33,.88f,ink,ink,style);
+            Text(WristNumerals.Names[i],new RectangleF(box.X+24,box.Y+39,144,21),14,ink,true);
+        }
+        SettingsToggleRow("smart-wrist", new RectangleF(390,551,835,56),0,1,
             L.T("Réveil et veille intelligents", "Smart wake and sleep"),
-            L.T("Levez le poignet et regardez le cadran. Détournez la tête pour le masquer.",
-                "Raise your wrist and face the watch. Turn your head away to hide it."),
+            "",
             Settings.SmartWrist, () => Settings.SmartWrist = !Settings.SmartWrist);
     }
 }

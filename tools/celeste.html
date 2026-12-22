@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Céleste · MixMic</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:36px 5vw 54px;max-width:1220px;background:#12121a;color:#f3eef8;font:16px/1.35 "Segoe UI",system-ui,sans-serif}
+header,section>div,.control,.brand,.transport,button,label{display:flex;align-items:center}
+header,section>div,.control{justify-content:space-between;gap:14px}
+.brand{font-size:20px;letter-spacing:-.7px;font-weight:700;gap:10px}
+.logo{width:37px;height:37px;background:#c5b5ff;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:2px}
+.logo i{background:#382566;width:3px;height:11px;border-radius:6px}
+.logo i:nth-child(even){height:18px}.logo i:nth-child(3){height:24px}
+label{color:#d2cddd;font-size:14px;gap:12px}input{width:130px;cursor:pointer;accent-color:#c5b5ff}
+h1,h2,p{margin:0}h1{font-size:clamp(54px,8vw,92px);line-height:1.04;font-weight:680;letter-spacing:-.065em}
+h2{font-size:21px;letter-spacing:-.5px;font-weight:630}p{color:#cdc6db;margin-top:11px}
+.control{margin:38px 0 30px;flex-wrap:wrap}
+.transport{gap:12px}button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;gap:10px;justify-content:center}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+#all{background:#c9b9ff;color:#2c1a58;padding:19px 24px;border-radius:60px;font-weight:650;min-width:184px}
+svg{width:21px;height:21px;fill:currentColor;flex:none}
+section{margin-top:24px;--c:#c8b9ff;--ink:#302057}
+section:nth-child(2){--c:#a6e7c7;--ink:#133b2d}section:nth-child(3){--c:#ffe09f;--ink:#472f08}
+section:nth-child(4){--c:#ffbbcb;--ink:#4e192c}section:nth-child(5){--c:#abd5ff;--ink:#133353}
+section>div{margin-bottom:10px;padding-left:4px}
+.compare{color:var(--c);padding:9px 14px;font-weight:600;font-size:14px;border-radius:25px;gap:6px}
+.compare:hover,.compare[aria-pressed=true]{background:#302d3c}
+article{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px}
+.sound{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto 21px;column-gap:13px;row-gap:7px;min-height:96px;text-align:left;background:#24242f;border-radius:10px;padding:17px 18px;font-size:16px;font-weight:600;transition:background .18s,border-radius .35s cubic-bezier(.2,1.6,.4,1)}
+.sound:first-child{border-radius:29px 10px 10px 29px}.sound:last-child{border-radius:10px 29px 29px 10px}
+.sound:hover{background:#302f3e}
+.sound b{grid-row:span 2;width:44px;height:44px;background:var(--c);color:var(--ink);display:grid;place-items:center;border-radius:50%;transition:border-radius .25s}
+.sound[aria-pressed=true]{background:var(--c);color:var(--ink);border-radius:34px}
+.sound[aria-pressed=true] b{color:var(--c);background:var(--ink);border-radius:14px}
+.wave{display:flex;align-items:center;gap:10px;font-size:12px;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap;opacity:.8}
+.track{display:flex;align-items:center;gap:1.5px;height:22px;flex:1}
+.track i{border-radius:6px;background:currentColor;flex:1;opacity:.45}
+.track i.done{opacity:1}
+footer{margin-top:40px;color:#aca7bf;font-size:13px}
+@media(max-width:1050px){article[style*="4"]{grid-template-columns:repeat(2,1fr)}article[style*="4"] .sound{border-radius:20px}}
+@media(max-width:820px){body{padding:24px 18px}article,article[style*="4"]{grid-template-columns:1fr}.sound,.sound:first-child,.sound:last-child{border-radius:20px;min-height:80px;padding:14px 18px}h2{font-size:18px}.compare{padding:8px}input{width:92px}.control{margin:30px 0 18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header><div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>MixMic</div>
+<label>Volume<input type="range" min="0" max="100" value="60"></label></header>
+<div class="control"><div><h1>Céleste</h1><p>15 sons pour la montre · 5 familles à comparer</p></div>
+<button id="all"></button></div>
+<main></main>
+<footer>Créations originales MixMic · Lecture locale sur la sortie audio du navigateur</footer>
+<script>
+const groups=/*SOUNDS*/;
+const player=new Audio(),volume=document.querySelector('input'),all=document.querySelector('#all');
+const icon=on=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+(on?'M5 5h14v14H5z':'M6 3l15 9-15 9z')+'"/></svg>';
+const items=[],controls=[];
+let queue=[],active=null,controller=null,timer,frame,version=0;
+function resetItem(){
+  if(!active)return;
+  active.button.setAttribute('aria-pressed',false);
+  active.button.firstChild.innerHTML=icon(false);
+  active.bars.forEach(b=>b.classList.remove('done'));
+  active=null;
+}
+function label(button,on){
+  button.setAttribute('aria-pressed',on);
+  button.innerHTML=icon(on)+(on?'Arrêter':button===all?'Tout écouter':'Comparer');
+}
+function stop(){
+  ++version;
+  clearTimeout(timer);
+  cancelAnimationFrame(frame);
+  player.pause();
+  resetItem();
+  if(controller)label(controller,false);
+  queue=[];controller=null;
+}
+function animate(){
+  if(!active)return;
+  const bars=active.bars;
+  const p=player.duration?player.currentTime/player.duration:0;
+  bars.forEach((b,i)=>b.classList.toggle('done',i<p*bars.length));
+  if(!player.ended)frame=requestAnimationFrame(animate);
+}
+function advance(){
+  if(!queue.length){stop();return}
+  active=queue.shift();
+  active.button.setAttribute('aria-pressed',true);
+  active.button.firstChild.innerHTML=icon(true);
+  const token=version;
+  player.src='data:audio/wav;base64,'+active.wav;
+  player.play().then(()=>{if(token===version)animate()}).catch(()=>{if(token===version)stop()});
+}
+function start(button,list){
+  const same=button===controller||button===active?.button;
+  stop();
+  if(same)return;
+  if(controls.includes(button)){controller=button;label(button,true)}
+  queue=[...list];
+  advance();
+}
+function playlist(button,list){
+  controls.push(button);
+  label(button,false);
+  button.onclick=()=>start(button,list);
+}
+for(const [title,entries] of groups){
+  const section=document.createElement('section'),family=[];
+  section.innerHTML='<div><h2>'+title+'</h2><button class="compare"></button></div><article style="--n:'+entries.length+'"></article>';
+  document.querySelector('main').append(section);
+  const compare=section.querySelector('button');
+  compare.setAttribute('aria-label','Comparer les sons de la famille '+title);
+  playlist(compare,family);
+  for(const [name,duration,values,wav] of entries){
+    const button=document.createElement('button');
+    button.className='sound';
+    button.setAttribute('aria-pressed',false);
+    button.innerHTML='<b>'+icon(false)+'</b><span>'+name+'</span><span class="wave"><span class="track" aria-hidden="true">'+values.map(v=>'<i style="height:'+Math.max(2,Math.round(22*Math.sqrt(v/60)))+'px"></i>').join('')+'</span>'+duration.toFixed(2).replace('.',',')+' s</span>';
+    const item={button,wav,bars:button.querySelectorAll('i')};
+    items.push(item);family.push(item);
+    button.onclick=()=>start(button,[item]);
+    section.querySelector('article').append(button);
+  }
+}
+playlist(all,items);
+player.onended=()=>{
+  if(!player.ended)return;
+  cancelAnimationFrame(frame);
+  resetItem();
+  if(queue.length)timer=setTimeout(advance,270);
+  else stop();
+};
+volume.oninput=()=>player.volume=volume.value/100;volume.oninput();
+document.onkeydown=e=>{if(e.key==='Escape')stop()};
+</script>
+</html>

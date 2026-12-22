@@ -19,6 +19,7 @@ internal class Media : IDisposable
 	private readonly object coverLock = new object();
 
 	public Bitmap Cover { get; private set; }
+	internal volatile ExpressiveTheme CoverPalette;
 
 	public volatile string Error = "";
 
@@ -105,12 +106,15 @@ internal class Media : IDisposable
 		}
 	}
 
-	private void SetCover(Bitmap value)
+	internal void SetCover(Bitmap value)
 	{
+		// Once per cover on the metadata thread, never per frame on the wrist.
+		var palette=value==null?null:ExpressiveTheme.FromCover(Wallpaper.Dominant(value,true));
 		lock (coverLock)
 		{
 			Bitmap previous = Cover;
 			Cover = value;
+			CoverPalette=palette;
 			previous?.Dispose();
 		}
 	}
@@ -302,13 +306,15 @@ internal class Media : IDisposable
 			nowPlaying.Artist = p.Artist ?? "";
 			nowPlaying.Album = p.AlbumTitle ?? "";
 			nowPlaying.AppId = session.SourceAppUserModelId ?? "";
-			string key = nowPlaying.Title + "\n" + nowPlaying.Artist + "\n" + nowPlaying.Album;
+			string key = nowPlaying.AppId + "\n" + nowPlaying.Title + "\n" + nowPlaying.Artist + "\n" + nowPlaying.Album;
 			if (key != coverKey || Cover == null)
 			{
-				if (key != coverKey) SetCover(null);
-				coverKey = key;
-				try { LoadCover(p); }
+				// Keep the last frame intact while Windows reads the next thumbnail.
+				Bitmap next=null;
+				try { next=LoadCover(p); }
 				catch (Exception) { /* Artwork is optional. */ }
+				SetCover(next);
+				coverKey = key;
 			}
 		}
 		GlobalSystemMediaTransportControlsSessionPlaybackInfo playbackInfo = session.GetPlaybackInfo();
@@ -330,11 +336,11 @@ internal class Media : IDisposable
 		}
 	}
 
-	private void LoadCover(GlobalSystemMediaTransportControlsSessionMediaProperties p)
+	private static Bitmap LoadCover(GlobalSystemMediaTransportControlsSessionMediaProperties p)
 	{
 		if (p.Thumbnail == null)
 		{
-			return;
+			return null;
 		}
 		byte[] array;
 		using (IRandomAccessStreamWithContentType randomAccessStreamWithContentType = Get(p.Thumbnail.OpenReadAsync()))
@@ -342,7 +348,7 @@ internal class Media : IDisposable
 			using DataReader dataReader = new DataReader(randomAccessStreamWithContentType.GetInputStreamAt(0uL));
 			if (randomAccessStreamWithContentType.Size == 0 || randomAccessStreamWithContentType.Size > 8000000)
 			{
-				return;
+				return null;
 			}
 			DataReaderLoadOperation dataReaderLoadOperation = dataReader.LoadAsync((uint)randomAccessStreamWithContentType.Size);
 			Wait(dataReaderLoadOperation);
@@ -355,7 +361,7 @@ internal class Media : IDisposable
 		{
 			cover = Rounded(img);
 		}
-		SetCover(cover);
+		return cover;
 	}
 
 	public static Bitmap Rounded(Image img)

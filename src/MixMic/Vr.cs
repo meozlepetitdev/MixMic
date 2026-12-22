@@ -198,6 +198,9 @@ internal class Vr
 	private delegate int DAlpha(ulong h, float a);
 
 	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate int DOverlayColor(ulong h, float red, float green, float blue);
+
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
 	private delegate int DRelative(ulong h, uint device, float[] m);
 
 	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
@@ -269,6 +272,7 @@ internal class Vr
 	private DCreateOverlay createOverlay;
 
 	private DAlpha alpha;
+	private DOverlayColor overlayColor;
 
 	private DWidth setWidth;
 
@@ -312,6 +316,8 @@ internal class Vr
 
 	private float wristAlpha;
 	private float submittedWristAlpha;
+	private float submittedWristBrightness = 1f;
+	private bool submittedIsland;
 
 	private MotionSpring wristVisibility = new MotionSpring(0);
 
@@ -587,6 +593,8 @@ internal class Vr
 				setAuto = Fn<DSetAuto>(intPtr3, 17);
 				getAuto = Fn<DGetAuto>(intPtr3, 18);
 				createOverlay = Fn<DCreateOverlay>(intPtr, 1);
+				// Valve openvr_capi.h v1.2.10, VR_IVROverlay_FnTable (019).
+				overlayColor = Fn<DOverlayColor>(intPtr, 14);
 				alpha = Fn<DAlpha>(intPtr, 16);
 				setWidth = Fn<DWidth>(intPtr, 22);
 				relative = Fn<DRelative>(intPtr, 35);
@@ -871,6 +879,8 @@ internal class Vr
 		wristShown = false;
 		presence.Reset();
 		wristAlpha = submittedWristAlpha = 0f;
+		submittedWristBrightness = 1f;
+		submittedIsland = false;
 		lastContactTick = lastWristRawUpload = 0;
 		laserHover = "";
 		directPointer.Reset();
@@ -882,6 +892,23 @@ internal class Vr
 		if (value == submittedWristAlpha) return;
 		if (value > 0f && value < 1f && Math.Abs(value - submittedWristAlpha) < 1f / 255f) return;
 		if (alpha(wrist, value) == 0) submittedWristAlpha = value;
+	}
+
+	// Lowering overlay alpha would show the scene through the black pixels.
+	// Modulate RGB instead until the island is actually hidden. Track the mode
+	// of the last successful upload, including during tracking loss and retries.
+	internal static (float Opacity, float Brightness) WristFade(float value, bool island)
+		=> island ? (value > 0 ? 1f : 0f, value) : (value, 1f);
+
+	private void SubmitWristVisibility()
+	{
+		var fade = WristFade(wristAlpha, submittedIsland);
+		float b = fade.Brightness*Settings.WristBrightness;
+		if (b != submittedWristBrightness && (b == 1 || b == 0 || Math.Abs(b - submittedWristBrightness) >= 1f / 255f))
+		{
+			if (overlayColor(wrist, b, b, b) == 0) submittedWristBrightness = b;
+		}
+		SubmitWristAlpha(fade.Opacity);
 	}
 
 	private void HideWrist()
@@ -978,7 +1005,7 @@ internal class Vr
 		if (changed != null) Devices = changed;
 	}
 
-	private void UpdateDevices()
+	private void UpdateDevices(WristView view)
 	{
 		long now = Stopwatch.GetTimestamp();
 		if (lastBatteryTick != 0 && (now - lastBatteryTick) / (double)Stopwatch.Frequency < 5.0) return;
@@ -996,6 +1023,15 @@ internal class Vr
 			else if (type == 2)
 			{
 				int r = controllerRole(i);
+				if((r==1 || r==2) && role(r)==i)
+				{
+					// OpenVR Prop_ModelNumber_String, then Prop_ControllerType_String.
+					string model=DeviceString(i,1001);
+					if(string.IsNullOrWhiteSpace(model))model=DeviceString(i,7000);
+					bool previouslyBound=Settings.Model(r)!="";
+					if(Settings.SelectModel(r,model) && previouslyBound && view.CalibrationHand==r)
+						view.FinishPlacement(r,false);
+				}
 				slot = r == 1 ? BodySlot.LeftHand : r == 2 ? BodySlot.RightHand : BodySlot.None;
 				controller++;
 				name = r == 1 ? L.T("Manette gauche", "Left controller") :
@@ -1137,6 +1173,7 @@ internal class Vr
 	public void UpdateWrist(int hand, WristView v, int game = 0)
 	{
 		long now = Stopwatch.GetTimestamp();
+		if(!Connected || hand==0 || !Settings.SmartIsland)v.ResetIsland();
 		if (!Connected)
 		{
 			v.EndSlide();
@@ -1145,7 +1182,7 @@ internal class Vr
 			return;
 		}
 		v.SessionStart = sessionStart;
-		UpdateDevices();
+		UpdateDevices(v);
 		v.Devices = Devices;
 		if (hand == 0)
 		{
@@ -1206,7 +1243,8 @@ internal class Vr
 				alertHand = hand;
 				alerts.Observe(Devices, limit, now);
 			}
-			if (v.TestVibration) { v.TestVibration = false; alerts.Queue(now); }
+		if(v.Inbox!=null && System.Threading.Interlocked.Exchange(ref v.Inbox.Pulse,0)!=0 && Settings.SoundPulse)alerts.Queue(now);
+		if (v.TestVibration) { v.TestVibration = false; alerts.Queue(now); }
 			if (alerts.Pulse(now, lastHapticTick)) Feedback(device, 3800, now);
 		}
 		// Use a single pose snapshot so the headset and both controllers share the same origin.
@@ -1232,6 +1270,8 @@ internal class Vr
 		UpdateWristVisibility(tracked, facing, now, Settings.SmartWrist && !v.Adjusting);
 		if (wristFacing && tracked)
 			v.OnVisible(game, !wasFacing && !wristShown, now, MotionPreferences.Reduced);
+		v.WristHidden=!wristShown && !wristFacing;
+		if(Settings.SmartIsland)v.ObserveIsland(now);
 		bool wristInteractive = tracked && wristShown && wristFacing && facing && !v.Starting;
 		bool dashboard = wristInteractive && dashboardVisible();
 		if (dashboardSlide && !dashboard) { v.EndSlide(); dashboardSlide = false; }
@@ -1253,7 +1293,7 @@ internal class Vr
 		}
 		if (pointer == null || dashboard)
 		{
-			if (v.Adjusting) v.ResetGrab(true);
+			v.ResetGrab(true);
 			directPointer.Reset();
 			if (!dashboardSlide) v.EndSlide();
 		}
@@ -1261,12 +1301,16 @@ internal class Vr
 		{
 			bool valid = getControllerState(otherDevice, out WristControllerState state, 64);
 			bool grabbed = v.Grabbing;
-			if (v.Adjusting && v.UpdateGrab(device, otherDevice, controller, pointer, ray, wristScale,
-				aimCorrection.X, aimCorrection.Y, valid, state, head, now))
+			bool consumed=v.Adjusting
+				? v.UpdateGrab(device, otherDevice, controller, pointer, ray, wristScale,
+					aimCorrection.X, aimCorrection.Y, valid, state, head, now,pointerLocal)
+				: v.QuickGrab(hand,device,otherDevice,controller,pointer,pointerLocal,ray,wristScale,
+					aimCorrection.X,aimCorrection.Y,valid,state,head,now);
+			if (consumed)
 			{
 				directPointer.Reset();
 				if (grabbed != v.Grabbing) Feedback(otherDevice, 1450, now);
-				ApplyWristPlacement(hand, device, v.CalibrationPlacement);
+				if(v.Adjusting)ApplyWristPlacement(hand, device, v.CalibrationPlacement);
 			}
 			else
 			{
@@ -1325,7 +1369,7 @@ internal class Vr
 		// while tracking is lost or the wrist is turning away.
 		if (!tracked || !wristFacing)
 		{
-			if (wristShown) SubmitWristAlpha(wristAlpha);
+			if (wristShown) SubmitWristVisibility();
 			return;
 		}
 		// Throttle before rasterization on the raw fallback. Never throttle
@@ -1338,11 +1382,12 @@ internal class Vr
 		if (!waitForUpload && wristFramePending && SubmitWristFrame(v, now, full))
 		{
 			view = v;
+			submittedIsland = v.HasIslandSurface;
 			wristFramePending = false;
 		}
 		// Present only after a frame succeeds, and retain the last frame on failure.
 		if (view == null || (!wristShown && wristFramePending)) return;
-		SubmitWristAlpha(wristAlpha);
+		SubmitWristVisibility();
 		if (!wristShown && submittedWristAlpha > 0f)
 		{
 			wristShown = show(wrist) == 0;

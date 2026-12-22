@@ -75,6 +75,8 @@ $compilerArgs = @(
     ('/reference:' + (Join-Path $winMetadata 'Windows.Storage.winmd')),
     ('/reference:' + (Join-Path $facades 'System.Runtime.dll')),
     ('/reference:' + (Join-Path $facades 'System.Runtime.InteropServices.WindowsRuntime.dll')),
+    ('/reference:' + (Join-Path $framework 'PresentationCore.dll')),
+    ('/reference:' + (Join-Path $framework 'WindowsBase.dll')),
     '/reference:System.Windows.Forms.dll',
     '/reference:System.Drawing.dll',
     '/reference:System.Web.Extensions.dll',
@@ -82,6 +84,9 @@ $compilerArgs = @(
     '/reference:System.IO.Compression.FileSystem.dll'
 )
 
+foreach ($sound in Get-ChildItem (Join-Path $root 'assets\chimes') -Filter '*.wav' -File) {
+    $compilerArgs += '/resource:' + $sound.FullName + ',Chime.' + $sound.Name
+}
 foreach ($resource in Get-ChildItem (Join-Path $root 'lang') -Filter 'lang.*.po' -File) {
     $compilerArgs += '/resource:' + $resource.FullName + ',' + $resource.Name
 }
@@ -90,6 +95,7 @@ foreach ($font in Get-ChildItem (Join-Path $root 'assets\fonts') -Filter '*.ttf'
 }
 $compilerArgs += '/resource:' + (Join-Path $root 'assets\fonts\OFL.txt') + ',Material.OFL.txt'
 $compilerArgs += '/resource:' + (Join-Path $root 'assets\fonts\Clock.bin') + ',Material.Clock.bin'
+$compilerArgs += '/resource:' + (Join-Path $root 'assets\fonts\GoogleSansFlex-OFL.txt') + ',Material.GoogleSansFlex-OFL.txt'
 $compilerArgs += Get-ChildItem $source -Filter '*.cs' -Recurse -File | ForEach-Object FullName
 
 & $compiler @compilerArgs
