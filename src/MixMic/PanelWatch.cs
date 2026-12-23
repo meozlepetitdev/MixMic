@@ -9,7 +9,7 @@ internal sealed partial class Panel
     private WristView facePreview;
     internal IslandServer IslandServer;
     internal Action DemoNotice;
-    private int ParentPage=>settingsPage switch { 9=>7,8=>7,7=>6,6=>5,4=>1,_=>0 };
+    private int ParentPage=>settingsPage switch { 10=>9,9=>7,8=>7,7=>6,6=>5,4=>1,_=>0 };
     private void ReleaseFacePreview()
     {
         facePreview?.Dispose();
@@ -101,9 +101,30 @@ internal sealed partial class Panel
             "Analysis pauses during sleep. For VB-Cable, turn on mic send."),new RectangleF(402,555,820,32),16,Theme.Muted);
     }
 
+    private void DrawIslandOptions()
+    {
+        DrawSettingsHeader("Smart Island 2.0");
+        Card(new RectangleF(44,190,1192,100),Theme.SurfaceLow,32);
+        Slider("island-scale",new RectangleF(66,206,1146,68),L.T("Taille de la capsule","Island size"),
+            (Settings.IslandSize-1)/.45f,v=>Settings.IslandSize=1+v*.45f,
+            display:Math.Round(Settings.IslandSize*100)+" %",step:1f/45);
+        SettingsToggleRow("glance-on",new RectangleF(44,302,1192,96),0,3,"Smart Glance",
+            L.T("Lève le poignet pour voir la capsule. Maintiens le regard pour ouvrir la montre.",
+            "Raise your wrist for the island. Keep looking to open the watch."),Settings.SmartGlance,()=>Settings.SmartGlance=!Settings.SmartGlance);
+        SettingsToggleRow("live-glance",new RectangleF(44,402,1192,96),1,3,L.T("Activité en direct","Live activity"),
+            L.T("Au réveil, affiche le chrono ou la musique. Touche le titre pour ouvrir la montre.",
+            "On wake, show the running timer or music. Tap the title to open the watch."),
+            Settings.LiveGlance,()=>Settings.LiveGlance=!Settings.LiveGlance,Settings.SmartGlance && Settings.SmartIsland);
+        SettingsToggleRow("sleep-mode",new RectangleF(44,502,1192,96),2,3,L.T("Mode sommeil","Sleep mode"),
+            L.T("Casque incliné pendant 45 s, la montre passe en veille. Touche-la pour la réveiller.",
+            "After 45 seconds with the headset tilted, the watch sleeps. Tap to wake."),
+            Settings.SleepMode,()=>Settings.SleepMode=!Settings.SleepMode);
+    }
+
     private void DrawWatchOptions()
     {
         DrawSettingsHeader(L.T("Préférences de la montre","Watch preferences"));
+        Button("island2",new RectangleF(909,123,329,52),"Smart Island 2.0",()=>SettingsPage(10),persist:false,restRadius:26);
         Card(new RectangleF(44,190,1192,100),Theme.SurfaceLow,32);
         Slider("wrist-light",new RectangleF(66,206,1146,68),L.T("Luminosité au poignet","Wrist brightness"),
             (Settings.WristBrightness-.2f)/.8f,v=>Settings.WristBrightness=.2f+v*.8f,

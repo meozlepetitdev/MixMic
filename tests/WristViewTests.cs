@@ -22,7 +22,27 @@ internal static class WristViewTests
 
     static int Main()
     {
+        int checks = 0;
         Settings.Dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MixMicTests-" + Guid.NewGuid().ToString("N"));
+        {
+            long frequency = System.Diagnostics.Stopwatch.Frequency;
+            var detector = new WristSleepDetector();
+            float[] resting = { 1,0,0,0, 0,0,-1,0, 0,1,0,0 };
+            float[] upright = { 1,0,0,0, 0,1,0,0, 0,0,1,0 };
+            detector.Step(resting,0,true);
+            for (int i=50;i<95;i++)
+                Check(!detector.Step(resting,i*frequency,true),"sleep needs continuous tilt");
+            Check(detector.Step(resting,95*frequency,true),"sleep after 45 seconds");
+            Check(detector.Step(null,96*frequency,true),"invalid pose does not wake");
+            Check(detector.Step(upright,97*frequency,true),"brief motion does not wake");
+            Check(!detector.Step(upright,98*frequency,true),"upright wakes");
+            for (int i=99;i<=144;i++) detector.Step(resting,i*frequency,true);
+            Check(detector.Active,"sleep rearmed");
+            detector.Dismiss();
+            for (int i=145;i<=200;i++)
+                Check(!detector.Step(resting,i*frequency,true),"manual wake persists while resting");
+            Check(!detector.Step(resting,201*frequency,false),"disabled sleep");
+        }
         L.Set("fr");
         Settings.ReduceMotion = true;
         Settings.Lyrics = true;
@@ -43,7 +63,6 @@ internal static class WristViewTests
         for (int i = 0; i < devices.Length; i++)
             devices[i] = new VrDeviceStatus("Device " + i, 80 - 14 * i, isHeadset: i == 0);
         view.Devices = devices;
-        int checks = 0;
         void Hit(int x, int y, string expected, bool click = false)
         {
             string id = view.At(new PointF(x, y));
@@ -148,6 +167,22 @@ internal static class WristViewTests
         {
             if (!ok) throw new Exception(description);
             checks++;
+        }
+        {
+            Settings.SleepMode = true;
+            using var sleeper = new WristView(engine,media) { Inbox = new IslandFeed() };
+            long second = System.Diagnostics.Stopwatch.Frequency;
+            var reclined = Pose.RotX(80,0,0,0);
+            for(int i=0;i<=45;i++) sleeper.UpdateSleep(reclined,i*second);
+            Check(sleeper.Sleeping && sleeper.Inbox.Quiet(new IslandNotice{Kind=IslandKind.Message}) &&
+                !sleeper.Inbox.Quiet(new IslandNotice{Kind=IslandKind.Battery}), "sleep keeps battery alerts");
+            var localTime = new DateTime(2026,1,1,1,2,3);
+            Check(sleeper.RenderFrame(localTime,45*second,true) &&
+                !sleeper.RenderFrame(localTime.AddSeconds(1),46*second,true),"sleep reuses unchanged image");
+            Check(sleeper.At(new PointF(208,320))=="wake" && sleeper.At(new PointF(208,100))=="","sleep tap bounds");
+            sleeper.Click("wake");
+            Check(!sleeper.Sleeping && !sleeper.Inbox.Sleeping,"tap wakes and restores notifications");
+            Settings.SleepMode = false;
         }
         var ray = Pose.RotX(0, 0, -.01f, .32f);
         string Aim(float pressure, uint hand = 2, bool valid = true, ulong buttons = 0)
@@ -650,6 +685,21 @@ internal static class WristViewTests
         Settings.ReduceMotion=false;
         Settings.Light=WatchLight.Auto;
         Settings.SmartGlance=true;
+        using(var angleWatch=new WristView(engine,media))
+        {
+            bool originalSmartWrist=Settings.SmartWrist;
+            Settings.SmartWrist=true;
+            angleWatch.OnVisible(0,true,0,true);
+            angleWatch.ReadingAngle(.41f,.68f);
+            angleWatch.ReadingPose(true,tick);
+            angleWatch.RenderFrame(now,tick,true,0);
+            Check(angleWatch.Capsule,"peripheral glance stays compact");
+            angleWatch.ReadingAngle(.81f,.94f);
+            angleWatch.ReadingPose(true,tick*2);
+            angleWatch.RenderFrame(now,tick*2,true,0);
+            Check(!angleWatch.Capsule,"centered glance unfolds");
+            Settings.SmartWrist=originalSmartWrist;
+        }
         Settings.Face=WatchFace.Music;
         Settings.Visual=WatchVisual.Wave;
         Settings.Layout.Lyrics=false;

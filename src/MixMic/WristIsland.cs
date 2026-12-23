@@ -22,11 +22,11 @@ internal sealed partial class WristView
         {LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.LineLimit,Trimming=StringTrimming.None};
     private bool titleWasCompact;
     private ExpressiveTheme previousTint, targetTint, paintedTint;
-    private bool IslandMoving=>islandWidth.IsActive || islandHeight.IsActive || islandText.IsActive || islandDetail.IsActive || tint.IsActive;
+    private bool IslandMoving=>islandWidth.IsActive || islandHeight.IsActive || islandText.IsActive || islandDetail.IsActive || tint.IsActive || albumMorph.IsActive;
     private static readonly RectangleF Banner=new RectangleF(10,8,396,120);
     private const float BannerRadius=58;
     private bool IslandShown=>notice!=null && screen!=Screen.Placement && !Starting && !Waking && !Folding;
-    internal bool HasIslandSurface=>Capsule || IslandShown;
+    internal bool HasIslandSurface=>Capsule || IslandShown || Sleeping;
     private bool controlsReady,wasMuted,wasSending,wasRunning;
     internal bool WristHidden;
     private bool AnnounceControls => Settings.SmartGlance && (WristHidden || shellHeight.Target==0);
@@ -90,6 +90,7 @@ internal sealed partial class WristView
         var item=notice;
         if(item.Kind>=IslandKind.Power)
         {
+            if(Sleeping)Click("wake");
             ClearNotice();
             if(screen!=Screen.Player)ChangeScreen(Screen.Player);
             Click("trackers");
@@ -126,6 +127,7 @@ internal sealed partial class WristView
 
     private ExpressiveTheme IslandTheme(DateTime time,long now,bool reduced)
     {
+        StepAlbum(now,reduced || Starting || Adjusting);
         var next=ExpressiveTheme.AtWrist(time);
         if(Settings.IslandColors && !night && media.CoverPalette is ExpressiveTheme palette)
             next=ExpressiveTheme.ForWrist(palette);
@@ -149,6 +151,11 @@ internal sealed partial class WristView
             masked=Settings.Streamer;messagePages=null;messagePage=0;hasImage=false;
         }
         if(!AnnounceControls && Inbox.ControlsPending)Inbox.DropControls();
+        if(notice?.Key=="timer" && timerSecond!=(long)timer.Elapsed.TotalSeconds)
+        {
+            timerSecond=(long)timer.Elapsed.TotalSeconds;
+            hasImage=false;
+        }
         if(!Settings.SmartIsland || screen==Screen.Placement || Starting || Waking || Folding)
         {
             if(notice!=null)ClearNotice();
@@ -158,7 +165,7 @@ internal sealed partial class WristView
         {
             notice=update;
             messagePages=null;messagePage=0;islandTitleSize=0;hasImage=false;
-            if(!reduced)
+            if(!reduced && update.Kind!=IslandKind.Song)
             {
                 islandDetail.Snap(.55f);
                 islandDetail.Retarget(1,MotionTokens.WearEffectsDefault,now);
@@ -289,6 +296,11 @@ internal sealed partial class WristView
         float gate=Smooth(Unit((w-.52f)*2.1f));
         float payloadOpacity=Unit(n.Opacity);
         float alpha=Unit(islandText.Value)*gate*payloadOpacity,detail=Unit(islandDetail.Value)*gate*payloadOpacity;
+        if(compact && !LiveActivity)
+        {
+            alpha*=Smooth(Unit((h-.45f)*2.8f));
+            detail*=Smooth(Unit((h-.68f)*4));
+        }
         bool song=n.Kind==IslandKind.Song, tracker=n.Kind>=IslandKind.Power;
         bool message=n.Kind==IslandKind.Message && !string.IsNullOrWhiteSpace(n.Body);
         Color accent=night ? theme.Accent : n.Kind==IslandKind.Battery ? Color.FromArgb(255,200,112) :
@@ -297,6 +309,12 @@ internal sealed partial class WristView
             n.Source=="VRChat" ? Color.FromArgb(126,232,240) :
             n.Kind==IslandKind.Restored || (n.Kind==IslandKind.Power && n.Glyph!="battery") ? Color.FromArgb(113,233,193) : theme.Accent;
         var s=g.Save();
+        if(compact && LiveActivity)
+        {
+            DrawLiveActivity(g,theme,local,cover,progress,w,h,alpha,detail);
+            g.Restore(s);
+            return;
+        }
         // BeginWatch already painted the compact capsule. A banner on the full
         // watch must also occlude the wallpaper and dial, even during a slide.
         if(!compact)
@@ -324,8 +342,9 @@ internal sealed partial class WristView
             float u=compact?Smooth(Unit((shift-.42f)/.58f)):1;
             if(u>.1f)
             {
-                float r=radius*u;
                 float reveal=Unit(islandDetail.Value);
+                // Settle the icon just ahead of the second line, including on the full dial.
+                float r=radius*u*(.83f+.17f*alpha+.065f*Pulse(alpha));
                 if(tracker)
                 {
                     if(n.Glyph=="charge")
@@ -388,14 +407,14 @@ internal sealed partial class WristView
         if(compact && w<.28f)DrawMiniBars(g,theme,1-Smooth(w/.28f));
         float dy=message?(compact?48:36):compact?33:28;
         WristNumerals.Draw(g,local.ToString("HH':'mm",CultureInfo.InvariantCulture),208+124*shift,
-            cy-dy*shift,48-26*shift,.25f+.42f*shift,theme.Text,accent);
+            cy-dy*shift,48-26*shift,.25f+.42f*shift+.26f*Pulse(shift),theme.Text,accent);
 
         if(alpha>.001f)
         {
             Color Ink(Color c)=>Color.FromArgb((int)(255*alpha),c);
             Color Detail(Color c)=>Color.FromArgb((int)(255*detail),c);
             float left=compact?139:129;
-            float y=cy+9*(1-alpha);
+            float y=cy+14*(1-alpha)-2.5f*Pulse(alpha);
             string source=n.Source??(tracker?"TRACKER":"MIXMIC");
             if(n.Count>1)source+=" ×"+(n.Count>99?"99+":n.Count.ToString());
             if(message)
@@ -408,7 +427,7 @@ internal sealed partial class WristView
                 Label(g,source,16,2,Ink(accent),new RectangleF(left,y-dy-12,294-left,24),Left);
                 Label(g,title,compact?25:22,2,Ink(theme.Text),new RectangleF(left,y-(compact?36:26),width+10,30),Left);
                 Label(g,messagePages[messagePage],size,1,Detail(theme.Text),
-                    new RectangleF(left,y+(compact?-3:2)+6*(1-detail),width,height),MessageFormat);
+                    new RectangleF(left+9*(1-detail),y+(compact?-3:2)+8*(1-detail),width,height),MessageFormat);
                 g.Restore(s);
                 return;
             }
@@ -435,12 +454,12 @@ internal sealed partial class WristView
                     new SizeF(8192,40),Left).Width>textWidth-2)islandTitleSize--;
             }
             Label(g,title,islandTitleSize,2,Ink(theme.Text),new RectangleF(left,titleY-19,textWidth,38),Left);
-            float bottom=cy+dy+10*(1-detail);
+            float bottom=cy+dy+13*(1-detail)-2*Pulse(detail);
             if(n.Kind==IslandKind.Power)
-                Label(g,n.Battery+" %  ·  "+n.Body,19,2,Detail(accent),new RectangleF(left,bottom-16,textWidth,32),Left);
+                Label(g,n.Battery+" %  ·  "+(n.Glyph=="charge" && n.Minutes>0 ? L.T("Pleine vers ","Full by ")+EndLabel(local,n.Minutes):n.Body),18,2,Detail(accent),new RectangleF(left,bottom-16,textWidth,32),Left);
             else if(n.Kind==IslandKind.Battery)
             {
-                string runtime=n.Minutes>0 ? "≈ "+n.Minutes+" min" : L.T("Batterie faible","Low battery");
+                string runtime=n.Minutes>0 ? "≈ "+n.Minutes+" min"+(n.Predictive?L.T(" restantes"," left"):"") : L.T("Batterie faible","Low battery");
                 Label(g,n.Battery+" %",22,2,Detail(accent),new RectangleF(left,bottom-16,68,32),Left);
                 Label(g,"·  "+runtime,19,1,Detail(theme.Muted),new RectangleF(left+64,bottom-15,textWidth-64,30),Left);
             }

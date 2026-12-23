@@ -147,6 +147,78 @@ internal static class IslandTests
         }
     }
 
+    static void CheckPower()
+    {
+        long tick=Stopwatch.Frequency;
+        string folder=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        try
+        {
+            var history=new TrackerHistory(folder);
+            var meter=new TrackerRuntime(history);
+            var device=new VrDeviceStatus("Tracker",40,true){Serial="test-ankle",Tracker=true};
+            void Read(int minute,int level)
+            {
+                device.Battery=level;
+                TrackerHistory.Observe(meter,device,minute*60*tick);
+            }
+            for(int i=0;i<10;i++)
+            {
+                Read(i,40+i/2);
+                Check(device.MinutesToFull<0,"charge needs a reliable window");
+            }
+            Read(10,45);
+            Check(device.MinutesToFull==110 && device.MinutesLeft<0,"learn charge slope");
+            history.Flush();
+            meter=new TrackerRuntime(new TrackerHistory(folder));
+            Read(11,50);
+            Check(device.MinutesToFull==100,"charging history survives restart");
+            device.Charging=false;
+            Read(12,50);
+            Check(device.MinutesToFull<0 && device.MinutesLeft<0,"charge and discharge isolated");
+            device.Charging=true;
+            Read(13,100);
+            Check(device.MinutesToFull<0,"no countdown after full charge");
+            device.Serial="";
+            Read(14,50);
+            Check(device.MinutesToFull<0,"anonymous device never inherits charge history");
+        }
+        finally
+        {
+            if(Directory.Exists(folder))
+            {
+                File.Delete(Path.Combine(folder,"tracker-rates.txt"));
+                Directory.Delete(folder);
+            }
+        }
+        var feed=new IslandFeed();
+        void Sample(int sec,int battery,int minutes,bool charging=false)=>feed.Observe(null,new[]{
+            new VrDeviceStatus("Tracker",battery,charging){Tracker=true,Serial="ankle",Slot=BodySlot.LeftFoot,
+                MinutesLeft=charging?-1:minutes,MinutesToFull=charging?minutes:-1}},sec*tick);
+        Sample(1,23,25);
+        Check(feed.Waiting==0,"no premature warning");
+        Sample(2,20,20);
+        Check(feed.Take(2*tick)?.Predictive==true,"predictive alert before percentage threshold");
+        Sample(3,19,15);
+        Check(feed.Current.Minutes==15 && feed.Waiting==0,"refresh without repeated ETA");
+        Sample(4,19,90,true);
+        Check(feed.ShouldClose(4*tick),"charging cancels prediction");
+        feed.Dismiss();
+        Check(feed.Take(5*tick)?.Minutes==90,"show estimated charge time");
+        feed.Clear();
+        Sample(6,15,40);
+        Check(feed.Take(6*tick)?.Predictive==false,"ordinary threshold preserved");
+        feed.Dismiss();
+        Sample(606,8,20);
+        Check(feed.Take(606*tick)?.Predictive==true,"slow device later reaches time threshold");
+        feed.Clear();
+        Sample(607,10,20);
+        Check(feed.Waiting==1,"one alert for simultaneous thresholds");
+        Settings.BatteryAlertsEnabled=false;
+        Sample(608,10,15);
+        Check(feed.Waiting==0,"disable both alerts");
+        Settings.BatteryAlertsEnabled=true;
+    }
+
     static void CheckEvents()
     {
         var received=new System.Collections.Generic.List<string>();
@@ -244,6 +316,7 @@ internal static class IslandTests
         if(Array.IndexOf(args,"--local-replay")>=0){ReplayLogs();return;}
         L.Set("fr");
         Settings.IslandSound=false;
+        CheckPower();
         CheckEvents();
         foreach(string name in NotificationSound.Keys)
         {
@@ -283,10 +356,13 @@ internal static class IslandTests
         feed.Dismiss();
         Check(feed.Take(T(3))?.Battery==15,"low battery");
         feed.Observe(two,Tracker(14),T(4));
-        Check(feed.Waiting==0,"no repeated warning");
+        Check(feed.Waiting==1,"only the interrupted song remains");
         Check(feed.Current.Battery==14,"refresh active battery");
         feed.Observe(two,Tracker(13,charging:true),T(4.5));
         Check(feed.ShouldClose(T(4.5)),"charging");
+        feed.Dismiss();
+        var resumed=feed.Take(T(4.5));
+        Check(resumed?.Title=="Two" && resumed.Seconds==2.5 && resumed.Volume==0,"resume unread song without replaying sound");
         feed.Dismiss();
         feed.Observe(two,Tracker(32,TrackerState.Lost),T(5));
         feed.Observe(two,Tracker(32),T(7));
@@ -366,6 +442,53 @@ internal static class IslandTests
         Draw(4.1,true);
         Check(w.At(new PointF(125,140))=="body","tracker deep link from tools");
         CheckBlackSurfaces(e,m);
+        using(var live=new WristView(e,m){Inbox=new IslandFeed()})
+        {
+            Settings.SmartGlance=Settings.SmartIsland=Settings.LiveGlance=true;
+            m.Now=new NowPlaying{Title="Live",Playing=true,CanToggle=true,Duration=120,At=DateTime.UtcNow};
+            live.OnVisible(0,true,T(10),true);
+            live.RenderFrame(time,T(10),true,30);
+            Check(live.IslandScale==Settings.IslandSize && live.WatchBounds.Height==206,"live activity geometry");
+            Check(live.At(new PointF(337,365))=="island-play" && live.At(new PointF(145,290))=="notice","live play target");
+            live.ObserveIsland(T(10));
+            var before=live.WatchBounds;
+            Settings.GroupMessages=false;
+            foreach(string title in new[]{"Second","Third"})
+            {
+                var next=m.Now.Copy();
+                next.Title=title;
+                next.Artist="Singer";
+                m.Now=next;
+                live.ObserveIsland(T(10.08));
+            }
+            live.RenderFrame(time,T(10.1),false,0);
+            Check(live.Inbox.Current?.Title=="Third" && live.Inbox.Waiting==0,"rapid changes coalesce in place");
+            Check(live.IsAnimating && live.WatchBounds==before && live.At(new PointF(337,365))=="island-play","stable music touch area");
+            live.RenderFrame(time,T(10.18),false,1);
+            Check(live.WatchBounds==before && live.Image.GetPixel(208,222).ToArgb()==Color.Black.ToArgb(),"AMOLED stays open during transition");
+            live.RenderFrame(time,T(10.25),true,1);
+            live.RenderFrame(time,T(10.26),true,1);
+            Check(!live.IsAnimating && live.WatchBounds==before,"reduce motion settles mid-song transition");
+            var stopped=m.Now.Copy();
+            stopped.Playing=false;
+            m.Now=stopped;
+            live.ObserveIsland(T(10.3));
+            live.RenderFrame(time,T(10.3),true,1);
+            Check(live.Inbox.Waiting==0 && live.At(new PointF(337,365))=="island-play" &&
+                live.Inbox.Until>T(11),"paused activity keeps resume button, no duplicate banner");
+            Settings.GroupMessages=true;
+            live.Click("notice");
+            live.RenderFrame(time,T(11),true,31);
+            Check(live.IslandScale==1 && !live.Capsule,"title opens normal sized watch");
+            live.Click("session"); live.Click("run"); live.Click("back");
+            live.OnVisible(0,true,T(12),true);
+            live.RenderFrame(time,T(12),true,32);
+            Check(live.At(new PointF(337,365))=="island-timer","timer takes precedence");
+            live.Click("island-timer");
+            var elapsed=live.TimerElapsed;
+            System.Threading.Thread.Sleep(10);
+            Check(elapsed==live.TimerElapsed,"timer pauses from island");
+        }
         if(Array.IndexOf(args,"--socket")>=0)SocketTest().GetAwaiter().GetResult();
         Console.WriteLine(checks+" Smart Island checks passed.");
     }

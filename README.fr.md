@@ -20,7 +20,7 @@ Dans **Réglages › Cadrans et widgets**, choisissez **Musical** (par défaut),
 
 Le widget **Trackers** affiche le tracker actif le moins chargé. Touchez-le pour voir la durée et l’heure de fin estimées de chaque batterie. La mention **+1 j** indique le lendemain. Lors du premier apprentissage, MixMic attend au moins dix minutes de mesures, deux baisses et trois points de perte. Une recharge suspend la prédiction. Lors des sessions suivantes, MixMic combine la moyenne mémorisée et les nouvelles mesures. Les estimations restent indicatives et nécessitent un pourcentage et un identifiant exploitables.
 
-MixMic conserve uniquement l’identifiant du tracker et son rythme moyen de décharge dans `%APPDATA%\MixMic\tracker-rates.txt`. Pour réinitialiser cet apprentissage, fermez MixMic et supprimez ce fichier.
+MixMic mémorise localement les rythmes moyens de charge et de décharge par identifiant d’appareil dans `%APPDATA%\MixMic\tracker-rates.txt`. Supprimez ce fichier après fermeture de MixMic pour réinitialiser l’apprentissage. Une alerte peut se déclencher à environ 20 minutes d’autonomie si les alertes batterie sont activées. En charge, l’heure estimée de fin de recharge remplace l’autonomie dès que les données le permettent.
 
 L’indicateur **! Suivi** ouvre la liste sur le premier tracker en difficulté. **Suivi perdu** correspond à une pose invalide ou dégradée pendant deux secondes. Un tracker déconnecté reste brièvement dans la liste. Activez les vibrations dans **Outils › Alertes › Perte de suivi**. Le retour haptique nécessite un suivi stable avant la perte.
 
@@ -28,7 +28,9 @@ Le **réveil et la veille intelligents** utilisent la position du poignet et l�
 
 ## Démarrage de la montre
 
-Au premier affichage dans VRChat, le logo se transforme en cadran puis laisse place aux commandes en **10 secondes**. Aux réveils suivants, **Smart Glance** affiche une capsule centrée. Gardez la montre face à vous pendant **0,7 s** ou touchez la capsule pour ouvrir le cadran. Sur le cadran musical, touchez l’heure pour le replier. Les quatre points ouvrent les outils.
+Au premier affichage dans VRChat, le logo se transforme en cadran puis laisse place aux commandes en **10 secondes**. Aux réveils suivants, **Smart Glance** affiche une capsule centrée. Touchez le titre ou laissez la capsule au repos face à vous pendant **0,7 s** pour ouvrir le cadran. Sur le cadran musical, touchez l’heure pour ouvrir les outils.
+
+Dans **Smart Island › Préférences › Smart Island 2.0**, ajustez la taille de la capsule de 100 à 145 %, choisissez si le chrono ou la musique s’affichent au réveil et activez le mode sommeil si vous le souhaitez.
 
 ![Smart Glance et les trois visualiseurs](docs/screenshots/fr/smart-glance.png)
 

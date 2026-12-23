@@ -8,8 +8,9 @@ namespace MixMic;
 
 internal sealed partial class WristView
 {
-    // Geometry is always in the original 416 x 640 texture. No change of OpenVR
-    // transform, pixel scale or overlay handle is required when the capsule opens.
+    // Keep the 416 x 640 texture and the same anchor. Both ray paths use the
+    // physical width submitted by ApplyWristPlacement.
+    internal float IslandScale=>Capsule && !Adjusting ? 1+(Settings.IslandSize-1)*(1-Smooth(Unit(shellHeight.Value))) : 1;
     private MotionSpring shellWidth=new MotionSpring(1), shellHeight=new MotionSpring(1);
     private MotionSpring numeralWeight=new MotionSpring(0);
     private long expandAt=-1;
@@ -35,7 +36,7 @@ internal sealed partial class WristView
             if(Capsule && IslandShown)
             {
                 w+=124*Math.Min(1.05f,Math.Max(0,islandWidth.Value));
-                h+=(notice.Kind==IslandKind.Message?80:56)*Math.Max(0,islandHeight.Value);
+                h+=(LiveActivity?122:notice.Kind==IslandKind.Message?92:56)*Math.Max(0,islandHeight.Value);
             }
             return new RectangleF((W-w)*.5f,(H-h)*.5f,w,h);
         }
@@ -61,12 +62,21 @@ internal sealed partial class WristView
     {
         FinishEntrance();
         SetExpanded(false,now,true);
+        QueueActivity(now);
         expandAt=now+(long)(.7*Stopwatch.Frequency);
+    }
+
+    // Head direction is only a proxy. Peripheral glances stay compact, and
+    // a small deadband keeps a shaky wrist from restarting the dwell timer.
+    private bool centered=true;
+    internal void ReadingAngle(float front,float gaze)
+    {
+        centered=!Settings.SmartWrist || (front>(centered?.46f:.56f) && gaze>(centered?.73f:.81f));
     }
 
     internal void ReadingPose(bool facing,long now)
     {
-        if(!facing && expandAt>=0)expandAt=now+(long)(.7*Stopwatch.Frequency);
+        if((!facing || !centered) && expandAt>=0)expandAt=now+(long)(.7*Stopwatch.Frequency);
     }
 
     private void StepGlance(long now,bool reduced)
@@ -107,17 +117,83 @@ internal sealed partial class WristView
             DrawCover(g,t,art,cover,1+(morphMotion.Value-1)*p);
         }
         WristNumerals.Draw(g,local.ToString("HH':'mm",CultureInfo.InvariantCulture),
-            208-(music?79:49)*drift,320-(music?265:179)*p,48+(music?22:20)*drift,.25f+.74f*p,
+            208-(music?79:49)*drift,320-(music?265:179)*p,48+(music?22:20)*drift,.25f+.74f*p+.14f*Pulse(p),
             Color.FromArgb(opacity,ExpressiveTheme.Blend(t.Text,t.Accent,drift)),Color.FromArgb(opacity,t.Alternate));
         if(p<.25f)DrawMiniBars(g,t,1-Smooth(p*4));
     }
 
+    private static float Pulse(float x)=>4*x*(1-x);
+    private MotionSpring albumMorph=new MotionSpring(1);
+    private Bitmap albumKey,albumCurrent,albumPrevious;
+
+    private void ReleaseAlbum()
+    {
+        albumCurrent?.Dispose();
+        albumPrevious?.Dispose();
+        albumKey=albumCurrent=albumPrevious=null;
+        albumMorph.Snap(1);
+    }
+
+    private void StepAlbum(long now,bool instant)
+    {
+        // Media owns the original and may dispose it on another thread. Only use
+        // its reference as a key and copy under the media lock once per change.
+        var source=MusicPage ? media.Cover : null;
+        if(source==null)
+        {
+            albumKey=null;
+            albumMorph.Snap(1);
+            return;
+        }
+        if(source!=albumKey)
+        {
+            const int size=Media.CoverSize;
+            albumPrevious??=new Bitmap(size,size,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using(var canvas=Graphics.FromImage(albumPrevious))
+            {
+                canvas.CompositingMode=CompositingMode.SourceCopy;
+                if(!media.DrawCover(canvas,new Rectangle(0,0,size,size),source))return;
+            }
+            (albumPrevious,albumCurrent)=(albumCurrent,albumPrevious);
+            if(albumKey!=null && !instant)
+            {
+                albumMorph.Snap(0);
+                albumMorph.Retarget(1,MotionTokens.WearSpatialSlow,now);
+            }
+            albumKey=source;
+            hasImage=false;
+        }
+        if(instant)albumMorph.Snap(1);
+        albumMorph.Advance(now);
+    }
+
     private void DrawCover(Graphics g,ExpressiveTheme t,Rectangle art,Bitmap cover,float amount)
     {
-        using var mask=MaterialPaint.Rosette(art,amount,introCurve);
+        float progress=Unit(albumMorph.Value);
+        using var mask=MaterialPaint.Rosette(art,amount*(1-.82f*Pulse(progress)),introCurve);
         var saved=g.Save();
         g.SetClip(mask,CombineMode.Intersect);
-        if(cover==null || !media.DrawCover(g,art,cover)) landscape.Draw(g,art,t);
-        g.Restore(saved);
+        try
+        {
+            if(cover==null || cover!=albumKey)
+            {
+                if(cover==null || !media.DrawCover(g,art,cover)) landscape.Draw(g,art,t);
+                return;
+            }
+            if(progress<1 && albumPrevious!=null)
+            {
+                g.DrawImage(albumPrevious,art);
+                if(progress<.01f)return;
+                // A flower-shaped iris opens over the previous cover without a black frame.
+                float span=art.Width*1.22f*progress;
+                float inset=(art.Width-span)*.5f;
+                using var iris=MaterialPaint.Rosette(new RectangleF(art.X+inset,art.Y+inset,span,span),1,introCurve);
+                g.SetClip(iris,CombineMode.Intersect);
+                int zoom=(int)Math.Round(art.Width*.11f*(1-progress));
+                art.Inflate(zoom,zoom);
+            }
+            g.DrawImage(albumCurrent,art);
+        }
+        finally { g.Restore(saved); }
     }
 }

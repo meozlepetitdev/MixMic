@@ -33,6 +33,8 @@ internal static class Settings
 	public static volatile bool SmartDnd, GroupMessages=true;
 	public static float WristBrightness=1f;
 	public static volatile bool Streamer, QuietNight=true, SoundPulse;
+	public static bool SleepMode, LiveGlance=true;
+	public static float IslandSize=1.18f;
 	public static volatile float IslandGain=.6f;
 	public static volatile int SilentSounds, CustomSounds, ClockStyle;
 	public static volatile string SoundDevice="";
@@ -271,6 +273,10 @@ internal static class Settings
 		Streamer=B(dictionary,"streamer",false);
 		QuietNight=B(dictionary,"quietNight",true);
 		SoundPulse=B(dictionary,"soundPulse",false);
+		SleepMode=B(dictionary,"sleepMode",false);
+		LiveGlance=B(dictionary,"liveGlance",true);
+		IslandSize=F(dictionary,"islandSize",1.18f);
+		if(!(IslandSize>=1 && IslandSize<=1.45f))IslandSize=1.18f;
 		IslandGain=F(dictionary,"islandGain",.6f);
 		if(float.IsNaN(IslandGain))IslandGain=.6f;
 		IslandGain=Math.Max(0,Math.Min(1,IslandGain));
@@ -370,6 +376,9 @@ internal static class Settings
 				"streamer="+(Streamer?1:0),
 				"quietNight="+(QuietNight?1:0),
 				"soundPulse="+(SoundPulse?1:0),
+				"sleepMode="+(SleepMode?1:0),
+				"liveGlance="+(LiveGlance?1:0),
+				"islandSize="+IslandSize.ToString(invariantCulture),
 				"islandGain="+IslandGain.ToString(invariantCulture),
 				"silentSounds="+SilentSounds,
 				"customSounds="+CustomSounds,

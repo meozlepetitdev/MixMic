@@ -15,6 +15,7 @@ internal static class IslandPreview
     {
         L.Set("fr");
         Settings.Wrist=1;
+        Settings.IslandSound=false;
         Settings.Theme="orchid";
         Settings.WristAmoled=false;
         Settings.SmartGlance=Settings.SmartIsland=Settings.IslandTrackers=Settings.IslandColors=true;
@@ -53,7 +54,7 @@ internal static class IslandPreview
         Devices(19,TrackerState.Normal);
         view.SetExpanded(false,At(0),true);
         using var html=new StreamWriter(Path.Combine(dir,"frames.txt"));
-        using var crop=new Bitmap(416,168);
+        using var crop=new Bitmap(416,224);
         using var canvas=Graphics.FromImage(crop);
         canvas.CompositingMode=CompositingMode.SourceCopy;
         var samples=new float[2048];
@@ -65,6 +66,7 @@ internal static class IslandPreview
             double sec=i/(double)fps;
             long now=At(sec);
             if(i==fps)Play(1);
+            if(i==fps*3)feed.Extend(now);
             if(i==fps*5)Play(2);
             if(i==fps*9)Devices(12,TrackerState.Normal);
             if(i==fps*15)Devices(12,TrackerState.Lost);
@@ -92,7 +94,7 @@ internal static class IslandPreview
             if(drew)
             {
                 renders++;
-                canvas.DrawImageUnscaled(view.Image,0,-236);
+                canvas.DrawImageUnscaled(view.Image,0,-208);
                 using var bytes=new MemoryStream();
                 crop.Save(bytes,ImageFormat.Png);
                 html.WriteLine(Convert.ToBase64String(bytes.GetBuffer(),0,(int)bytes.Length));
@@ -107,7 +109,7 @@ internal static class IslandPreview
         view.ObserveIsland(At(29));
         view.RenderFrame(date,At(29),true,86);
         view.Image.Save(Path.Combine(dir,"open.png"),ImageFormat.Png);
-        using(var sheet=new Bitmap(920,618))
+        using(var sheet=new Bitmap(920,786))
         using(var g=Graphics.FromImage(sheet))
         using(var label=new SolidBrush(Color.FromArgb(195,194,214)))
         {
@@ -116,10 +118,10 @@ internal static class IslandPreview
             string[] captions={"Au repos","Nouveau titre","Autre pochette","Batterie faible","Suivi perdu","Suivi rétabli"};
             for(int i=0;i<6;i++)
             {
-                int x=18+450*(i%2),y=10+202*(i/2);
+                int x=18+450*(i%2),y=10+258*(i/2);
                 using var card=new Bitmap(Path.Combine(dir,"state"+i+".png"));
                 g.DrawImageUnscaled(card,x+9,y-7);
-                g.DrawString(captions[i],Panel.GetFont(17,2),label,new RectangleF(x,160+y,434,25),
+                g.DrawString(captions[i],Panel.GetFont(17,2),label,new RectangleF(x,216+y,434,25),
                     new StringFormat{Alignment=StringAlignment.Center});
             }
             sheet.Save(Path.Combine(dir,"..","Smart-Island-apercu.png"),ImageFormat.Png);

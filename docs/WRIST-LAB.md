@@ -29,7 +29,7 @@ Lance `WristLab.exe --preview` pour ouvrir directement le lecteur avec son anima
 
 ## Essayer Smart Island en démo
 
-Choisis la compilation dont l’en-tête indique **Smart Island**. La 1.11.0 publiée et la compilation de travail peuvent porter le même numéro. Leurs fonctions affichées diffèrent. Si nécessaire, sélectionne `MixMic-source\out\MixMic\MixMic.exe`.
+Choisis MixMic 1.13.0 ou une version ultérieure pour essayer Smart Island 2.0. En mode démo, lance un morceau puis clique sur **Réveil**. Appuie plusieurs fois sur **N** pour voir les transitions sans refermer la capsule.
 
 - Appuie sur **C**, puis **N**. La capsule annonce le morceau. Clique dessus pour ouvrir le lecteur.
 - Appuie sur **B** pour passer le tracker du pied gauche à 12 %. Clique sur l’alerte pour voir quel tracker est concerné. Utilise **R** ou **Brancher** pour passer successivement par le début de la charge, la batterie pleine et le débranchement.

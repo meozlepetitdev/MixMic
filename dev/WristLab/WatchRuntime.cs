@@ -282,6 +282,11 @@ internal sealed partial class WatchRuntime : IDisposable
             case "capsule": Home();Call(watch,"SetExpanded",false,Now,false); break;
             case "wake": case "intro":
                 Home();
+                if(id=="wake" && Has(settings,"LiveGlance"))
+                {
+                    Call(watch,"OnVisible",0,true,Now,Reduced);
+                    break;
+                }
                 Set(settings,"SmartGlance",false);
                 try {Call(watch,"OnVisible",id=="intro"?++gameId:0,true,Now,Reduced);}
                 finally { Set(settings,"SmartGlance",true); }
@@ -328,6 +333,7 @@ internal sealed partial class WatchRuntime : IDisposable
         string id=Hover;
         if(id=="")return;
         Set(watch,"Pressed",id);
+        if(id=="island-play"){Action("play");return;}
         if(id=="next" || id=="prev" || id=="play"){Action(id);return;}
         if(Live && (id=="gain" || id=="quieter" || id=="louder" || id=="send-choice" ||
             id=="volume-up" || id=="volume-down" || id=="mic" || id=="send"))

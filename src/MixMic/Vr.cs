@@ -22,6 +22,7 @@ internal sealed class VrDeviceStatus
 	public bool Charging;
 	public bool IsHeadset;
 	public int MinutesLeft = -1;
+	public int MinutesToFull = -1;
 	public TrackerState Signal;
 	public long DisconnectedAt;
 	internal VrDeviceStatus WithSignal(TrackerState state)
@@ -1026,7 +1027,7 @@ internal class Vr
 		{
 			if (!deviceConnected(i)) { trackerRuntime[i] = null; trackerSignals[i] = null; continue; }
 			int type = deviceClass(i);
-			if (type != 3) { trackerRuntime[i] = null; trackerSignals[i] = null; }
+			if (type != 3) trackerSignals[i] = null;
 			string name;
 			BodySlot slot = BodySlot.None;
 			if (type == 1) name = L.T("Casque", "Headset");
@@ -1048,7 +1049,7 @@ internal class Vr
 					r == 2 ? L.T("Manette droite", "Right controller") : L.T("Manette ", "Controller ") + controller;
 			}
 			else if (type == 3) name = L.T("Tracker ", "Tracker ") + (++tracker);
-			else continue;
+			else { trackerRuntime[i] = null; continue; }
 			int error = 0, battery = -1;
 			bool charging = false;
 			// Drivers may omit battery support or return an error for individual properties.
@@ -1064,18 +1065,22 @@ internal class Vr
 				charging = error == 0 && isCharging;
 			}
 			var status = new VrDeviceStatus(name, battery, charging, type == 1) { Index = i };
+			status.Serial = DeviceString(i, 1002);
 			if (type == 2) status.Slot = slot;
 			if (type == 3)
 			{
 				status.Tracker = true;
-				status.Serial = DeviceString(i, 1002);
 				status.Slot = TrackerSlot(i, status.Serial);
 				if (trackerSignals[i] == null || trackerSignals[i].Serial != status.Serial)
 					trackerSignals[i] = new TrackerSignal(status.Serial);
 				status.Signal = trackerSignals[i].State;
-				trackerHistory ??= new TrackerHistory(Settings.Dir);
-				status.MinutesLeft = (trackerRuntime[i] ??= new TrackerRuntime(trackerHistory)).Observe(status.Serial, battery, charging, now);
 			}
+			if (battery >= 0 && !string.IsNullOrWhiteSpace(status.Serial))
+			{
+				trackerHistory ??= new TrackerHistory(Settings.Dir);
+				TrackerHistory.Observe(trackerRuntime[i] ??= new TrackerRuntime(trackerHistory), status, now);
+			}
+			else trackerRuntime[i] = null;
 			result.Add(status);
 		}
 		VrDeviceStatus[] old = Devices;
@@ -1088,7 +1093,7 @@ internal class Vr
 				result.Exists(d => d.Index == prev.Index || d.Serial == prev.Serial)) continue;
 			var gone = prev.WithSignal(TrackerState.Disconnected);
 			if (gone.DisconnectedAt == 0) gone.DisconnectedAt = now;
-			gone.MinutesLeft = gone.Battery = -1;
+			gone.MinutesToFull = gone.MinutesLeft = gone.Battery = -1;
 			gone.Charging = false;
 			result.Add(gone);
 		}
@@ -1096,13 +1101,14 @@ internal class Vr
 		for (int i = 0; same && i < old.Length; i++)
 			same = old[i].Index == result[i].Index && old[i].Slot == result[i].Slot && old[i].Serial == result[i].Serial &&
 				old[i].Name == result[i].Name && old[i].Battery == result[i].Battery &&
-				old[i].MinutesLeft == result[i].MinutesLeft && old[i].Charging == result[i].Charging &&
+				old[i].MinutesLeft == result[i].MinutesLeft && old[i].MinutesToFull == result[i].MinutesToFull &&
+				old[i].Charging == result[i].Charging &&
 				old[i].IsHeadset == result[i].IsHeadset && old[i].Signal == result[i].Signal &&
 				old[i].DisconnectedAt == result[i].DisconnectedAt;
 		if (!same) Devices = result.ToArray();
 	}
 
-	private bool ApplyWristPlacement(int hand, uint device, WristPlacement placement)
+	private bool ApplyWristPlacement(int hand, uint device, WristPlacement placement,float factor=1)
 	{
 		bool newAnchor = device != wristDevice || hand != wristHand;
 		if (newAnchor || appliedPlacement == null || !appliedPlacement.SameTransform(placement))
@@ -1121,7 +1127,7 @@ internal class Vr
 				directPointer.Reset();
 			}
 		}
-		float scale = Pose.EffectiveScale(placement);
+		float scale = Pose.EffectiveScale(placement)*factor;
 		if (scale != wristScale && setWidth(wrist, WristView.WidthMeters * scale) == 0) wristScale = scale;
 		return true;
 	}
@@ -1183,6 +1189,7 @@ internal class Vr
 	public void UpdateWrist(int hand, WristView v, int game = 0)
 	{
 		long now = Stopwatch.GetTimestamp();
+		if(!Connected || hand==0)v.UpdateSleep(null,now,false);
 		if(!Connected || hand==0 || !Settings.SmartIsland)v.ResetIsland();
 		if (!Connected)
 		{
@@ -1262,9 +1269,10 @@ internal class Vr
 		CheckSignals(now, device < DeviceCount);
 		v.Devices = Devices;
 		float[] head = PoseOf(HmdIndex, headsetPose);
+		v.UpdateSleep(head,now);
 		float[] controller = PoseOf(device, watchPose);
 		if (!TryAlignWrist(v, hand, device, controller, head, placement, now) && controller != null)
-			ApplyWristPlacement(hand, device, placement);
+			ApplyWristPlacement(hand, device, placement,v.IslandScale);
 		bool tracked = head != null && controller != null && wristDevice == device && wristHand == hand &&
 			!float.IsNaN(wristScale);
 		bool facing = false;
@@ -1272,13 +1280,14 @@ internal class Vr
 		{
 			float front = Pose.Facing(controller, head, wristTransform, out float distance, watchWorld);
 			float gaze = Pose.ViewingDirection(controller, head, wristTransform);
+			v.ReadingAngle(front,gaze);
 			facing = presence.InView(front, gaze, distance, head[7] - watchWorld[7], Settings.SmartWrist);
 			if (v.Adjusting) facing = distance < 1.15f && gaze > -.2f;
 		}
 		bool wasFacing = wristFacing;
 		v.ReadingPose(tracked && facing, now);
 		UpdateWristVisibility(tracked, facing, now, Settings.SmartWrist && !v.Adjusting);
-		if (wristFacing && tracked)
+		if (wristFacing && tracked && !v.Sleeping)
 			v.OnVisible(game, !wasFacing && !wristShown, now, MotionPreferences.Reduced);
 		v.WristHidden=!wristShown && !wristFacing;
 		if(Settings.SmartIsland)v.ObserveIsland(now);

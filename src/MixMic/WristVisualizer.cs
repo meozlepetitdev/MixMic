@@ -64,7 +64,7 @@ internal sealed partial class WristView
 
     private void PaintMusicLevel(Graphics g, ExpressiveTheme t, double position, double duration)
     {
-        float progress=duration>0?Unit((float)(position/duration)):0;
+        float progress=duration>0?Unit((float)(position/duration))*Unit(albumEntry.Value):0;
         float gain=night?.66f:1;
         using var pen=new Pen(t.Alternate,5.6f){StartCap=LineCap.Round,EndCap=LineCap.Round};
         bool orbit=Settings.Visual==WatchVisual.Orbit;

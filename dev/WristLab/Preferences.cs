@@ -40,6 +40,9 @@ internal sealed partial class WatchRuntime
                 string value=line.Substring(split+1);
                 switch(line.Substring(0,split))
                 {
+                    case "liveGlance":
+                        Set(settings,"LiveGlance",value=="1");
+                        break;
                     case "streamer":
                         privatePreview=value=="1";
                         Set(settings,"Streamer",privatePreview);

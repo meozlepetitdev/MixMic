@@ -27,7 +27,7 @@ internal sealed class IslandNotice
         Source=="Discord" && Tone==1 && !Call && other?.Source==Source && other.Tone==1 &&
         !other.Call && !string.IsNullOrEmpty(Title) && other.Title==Title &&
         now>=other.Posted && now-other.Posted<6*Stopwatch.Frequency;
-    internal bool Warning, Call;
+    internal bool Warning, Call, Predictive;
     internal int Tone=-1;
     internal string MaskedTitle,MaskedBody;
     internal bool Social=>Kind==IslandKind.Message && (Source=="Discord" || Source=="VRChat");
@@ -54,6 +54,16 @@ internal sealed class IslandNotice
     internal int Battery, Minutes;
     internal double Seconds;
     internal long Expires;
+
+    internal IslandNotice Resume(double remaining)
+    {
+        var copy=(IslandNotice)MemberwiseClone();
+        copy.Seconds=remaining;
+        copy.Volume=0;
+        // The closing animation still owns its bitmap until ClearNotice.
+        copy.Avatar=Avatar==null?null:(Bitmap)Avatar.Clone();
+        return copy;
+    }
 
     internal void DisposeAvatar()
     {
@@ -199,6 +209,7 @@ internal sealed class IslandFeed
 {
     private readonly List<IslandNotice> queue=new List<IslandNotice>(8);
     private readonly HashSet<string> low=new HashSet<string>();
+    private readonly HashSet<string> predicted=new HashSet<string>();
     private VrDeviceStatus[] previous;
     private NowPlaying song, observedTrack;
     private int limit=-1;
@@ -276,6 +287,7 @@ internal sealed class IslandFeed
         item.Expires=now+Stopwatch.Frequency*(item.Kind==IslandKind.Status ? 6 : item.Kind==IslandKind.Song ? 9 : item.Kind==IslandKind.Message ? 20 : 60);
         lock(queue)
         {
+            if(Sleeping && Quiet(item)){item.DisposeAvatar();return;}
             if(item.Kind==IslandKind.Message)
             {
                 if(recent.TryGetValue(item.Key,out long since) && now-since<Stopwatch.Frequency*(item.Call?8:1))
@@ -295,7 +307,6 @@ internal sealed class IslandFeed
                 {previous.DisposeAvatar();queue.RemoveAt(i);}
             }
             int index=0;
-            int Priority(IslandNotice n)=>n.Tone==11?7:n.Call ? (int)IslandKind.Battery : n.Tone==3?4:(int)n.Kind;
             while(index<queue.Count && Priority(queue[index])>=Priority(item))index++;
             if(index>=8){item.DisposeAvatar();return;}
             if(queue.Count==8){queue[7].DisposeAvatar();queue.RemoveAt(7);}
@@ -308,14 +319,17 @@ internal sealed class IslandFeed
     // Swap only on the rendering thread. Workers never touch the displayed bitmap.
     internal IslandNotice RefreshGroup(long now)
     {
-        if(Current?.Tone!=1 || !Settings.GroupMessages)return null;
+        bool music=Current?.Kind==IslandKind.Song;
+        if(!music && (Current?.Tone!=1 || !Settings.GroupMessages))return null;
         lock(queue)
         {
             if(Until<=now)return null;
             for(int i=0;i<queue.Count;i++)
             {
                 var next=queue[i];
-                if(next.Count<=Current.Count || next.Title!=Current.Title || next.Expires<=now)continue;
+                if(next.Expires<=now || next.NotBefore>now)continue;
+                if(music ? next.Kind!=IslandKind.Song :
+                    next.Count<=Current.Count || next.Title!=Current.Title || next.Tone!=1)continue;
                 queue.RemoveAt(i);
                 Current.DisposeAvatar();
                 Current=next;
@@ -326,7 +340,8 @@ internal sealed class IslandFeed
         }
     }
 
-    internal bool Quiet(IslandNotice item)=>Settings.SmartDnd && BusyInVr &&
+    internal volatile bool Sleeping;
+    internal bool Quiet(IslandNotice item)=>(Sleeping || Settings.SmartDnd && BusyInVr) &&
         item.Kind<IslandKind.Battery && !item.Warning && !item.Call && item.Tone!=11;
 
     void Sound(IslandNotice item)
@@ -335,7 +350,9 @@ internal sealed class IslandFeed
         if(item.Tone>=0 && item.Volume>0 && !(MuteHardware && item.Kind>=IslandKind.Power) && NotificationSound.Enabled(item.Tone))
         {
             NotificationSound.Play(item.Tone,item.Volume);
-            if(Settings.SoundPulse && item.Kind!=IslandKind.Battery)System.Threading.Interlocked.Exchange(ref Pulse,1);
+            // Percentage alerts already have a separate SteamVR haptic path.
+            if(Settings.SoundPulse && (item.Kind!=IslandKind.Battery || item.Predictive))
+                System.Threading.Interlocked.Exchange(ref Pulse,1);
         }
     }
 
@@ -362,7 +379,7 @@ internal sealed class IslandFeed
             Current=null; Until=0;
         }
         System.Threading.Interlocked.Exchange(ref Pulse,0);
-        previous=null; song=observedTrack=null; low.Clear();
+        previous=null; song=observedTrack=null; low.Clear(); predicted.Clear();
     }
 
     internal void ClearMessages()=>ClearSource(false);
@@ -387,13 +404,22 @@ internal sealed class IslandFeed
             var old=observedTrack;
             observedTrack=track;
             bool changed=song!=null && track!=null && (song.Title!=track.Title || song.Artist!=track.Artist || song.Album!=track.Album);
-            if(track==null || !track.Playing)Cancel("music");
+            bool visibleSong=announce && !changed && track!=null && Current?.Kind==IslandKind.Song &&
+                Current.Title==track.Title && Until>now;
+            if(track==null || (!track.Playing && !visibleSong))Cancel("music");
             if(track==null || changed)Cancel("transport");
             if(announce && track!=null && track.Playing && changed && !string.IsNullOrWhiteSpace(track.Title))
             {
-                Cancel("music");
+                // Post replaces queued tracks. Keep a visible player open so
+                // the renderer can exchange metadata without folding the bezel.
                 Post(new IslandNotice {Kind=IslandKind.Song,Key="music",Title=track.Title,Body=track.Artist,
                     Source=WristView.SourceCaption(track),Seconds=3},now);
+            }
+            else if(visibleSong && old!=null && old.Playing!=track.Playing)
+            {
+                // Leave the same touch target available for immediate resume.
+                Until=Math.Max(Until,now+2*Stopwatch.Frequency);
+                Cancel("transport");
             }
             else if(announce && old!=null && track!=null && !changed && old.Playing!=track.Playing)
                 Status("transport",WristView.SourceCaption(track),track.Playing?L.T("Lecture reprise","Resumed"):L.T("En pause","Paused"),
@@ -410,7 +436,7 @@ internal sealed class IslandFeed
         usedTrackers=Settings.IslandTrackers;
         if(!usedTrackers)
         {
-            low.Clear();
+            low.Clear(); predicted.Clear();
             lock(queue)
                 for(int i=queue.Count-1;i>=0;i--)
                     if(queue[i].Kind>=IslandKind.Power){queue[i].DisposeAvatar();queue.RemoveAt(i);}
@@ -438,7 +464,7 @@ internal sealed class IslandFeed
                 notice.Body=L.T("Connecté","Connected");
                 Post(notice,now);
             }
-            if(d.Signal!=TrackerState.Normal)Cancel("power:"+id);
+            if(d.Signal!=TrackerState.Normal || d.Battery<0)Cancel("power:"+id);
             else if(prior!=null && prior.Signal==TrackerState.Normal && d.Battery>=0 && prior.Battery>=0)
             {
                 bool full=prior.Battery<100 && d.Battery==100 && (d.Charging || prior.Charging);
@@ -453,19 +479,44 @@ internal sealed class IslandFeed
                     Post(item,now);
                 }
             }
+            bool justLow=false;
             if(limit==0 || d.Charging || d.Battery<0 || d.Battery>limit+2 || d.Signal!=TrackerState.Normal)
             {
                 Cancel("low:"+id);
                 if(d.Charging || d.Battery>limit+2 || limit==0)low.Remove(id);
             }
-            else if(d.Battery<=limit && low.Add(id))Post(DeviceEvent(d,slot,IslandKind.Battery,"low:"),now);
-            if(prior!=null && (prior.Battery!=d.Battery || prior.MinutesLeft!=d.MinutesLeft))
+            else if(d.Battery<=limit && low.Add(id))
+            {
+                justLow=true;
+                Post(DeviceEvent(d,slot,IslandKind.Battery,"low:"),now);
+            }
+            // A long-running device can cross 20 min well after the percentage
+            // alert. Merge simultaneous crossings and keep the hard threshold.
+            if(limit==0 || d.Charging || d.Signal!=TrackerState.Normal || d.Battery<=0 ||
+                d.MinutesLeft<=0 || d.MinutesLeft>20)
+            {
+                Cancel("eta:"+id);
+                if(limit==0 || d.Charging || d.MinutesLeft>=30)predicted.Remove(id);
+            }
+            else if(justLow)
+            {
+                Cancel("eta:"+id);
+                predicted.Add(id);
+            }
+            else if(predicted.Add(id))
+            {
+                var item=DeviceEvent(d,slot,IslandKind.Battery,"eta:");
+                item.Predictive=true;
+                Post(item,now);
+            }
+            if(prior!=null && (prior.Battery!=d.Battery || prior.MinutesLeft!=d.MinutesLeft ||
+                prior.MinutesToFull!=d.MinutesToFull))
             {
                 void Update(IslandNotice n)
                 {
                     if(n==null || (n.Kind!=IslandKind.Battery && n.Kind!=IslandKind.Power) || n.DeviceId!=id)return;
                     n.Battery=d.Battery;
-                    n.Minutes=d.MinutesLeft;
+                    n.Minutes=d.Charging?d.MinutesToFull:d.MinutesLeft;
                 }
                 Update(Current);
                 lock(queue)foreach(var n in queue)Update(n);
@@ -476,7 +527,7 @@ internal sealed class IslandFeed
                 if(!Array.Exists(devices,x=>Id(x)==Id(d)))
                 {
                     string id=Id(d);
-                    low.Remove(id);Cancel("signal:"+id);Cancel("low:"+id);Cancel("power:"+id);
+                    low.Remove(id);predicted.Remove(id);Cancel("eta:"+id);Cancel("signal:"+id);Cancel("low:"+id);Cancel("power:"+id);
                     if(d.Signal!=TrackerState.Disconnected)
                     {
                         var gone=DeviceEvent(d,d.Tracker?TrackerMap.Resolve(d):d.Slot,IslandKind.Lost,"signal:");
@@ -513,7 +564,7 @@ internal sealed class IslandFeed
             Title=!d.Tracker?d.Name:slot switch {
                 BodySlot.None=>d.Name, BodySlot.LeftFoot=>L.T("Pied gauche","Left foot"),
                 BodySlot.RightFoot=>L.T("Pied droit","Right foot"), _=>WristView.SlotLabel(slot) },
-            DeviceId=id,Battery=d.Battery,Minutes=d.MinutesLeft,
+            DeviceId=id,Battery=d.Battery,Minutes=d.Charging?d.MinutesToFull:d.MinutesLeft,
             Glyph=d.Tracker?null:d.IsHeadset?"vr":"battery",
             Seconds=kind==IslandKind.Restored?2:kind==IslandKind.Power?3:4};
     }
@@ -528,14 +579,30 @@ internal sealed class IslandFeed
     internal static string Id(VrDeviceStatus d)=>!string.IsNullOrEmpty(d.Serial)?d.Serial:
         d.IsHeadset?"headset":d.Tracker?"tracker#"+d.Index:"controller#"+d.Index;
 
+    private static int Priority(IslandNotice n)=>n.Tone==11?7:n.Call ? (int)IslandKind.Battery : n.Tone==3?4:(int)n.Kind;
+
     internal bool ShouldClose(long now)
     {
         if(Current==null || now>=Until)return true;
         lock(queue)
         {
             Prune(now);
-            return queue.Count>0 && (queue[0].Kind>=IslandKind.Battery && queue[0].Kind>Current.Kind ||
-                queue[0].Call && !Current.Call && Current.Kind<IslandKind.Battery);
+            if(queue.Count==0 || Priority(queue[0])<(int)IslandKind.Battery ||
+                Priority(queue[0])<=Priority(Current) || queue[0].NotBefore>now)return false;
+            // Return the unread part to the same bounded queue before the
+            // renderer releases the current image. Never extend its lifetime.
+            if(queue.Count<8 && Until-now>=Stopwatch.Frequency && Current.Expires>now &&
+                (Current.Kind==IslandKind.Song || Current.Key=="timer" ||
+                 Current.Kind==IslandKind.Message && !Current.Call) &&
+                !queue.Exists(n=>n.Key==Current.Key || n.GroupsWith(Current,now)))
+            {
+                var resume=Current.Resume((Until-now)/(double)Stopwatch.Frequency);
+                int index=0;
+                while(index<queue.Count && Priority(queue[index])>Priority(resume))index++;
+                queue.Insert(index,resume);
+            }
+            Until=0;
+            return true;
         }
     }
 
@@ -550,6 +617,8 @@ internal sealed class IslandFeed
         lock(queue)
         {
             Prune(now);
+            if(Sleeping)for(int j=queue.Count-1;j>=0;j--)
+                if(Quiet(queue[j])){queue[j].DisposeAvatar();queue.RemoveAt(j);}
             int i=0;
             while(i<queue.Count && queue[i].NotBefore>now)i++;
             if(i==queue.Count)return null;

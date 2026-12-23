@@ -5,7 +5,7 @@ for(const data of fs.readFileSync('out/island/frames.txt','utf8').trim().split(/
   if(data!=='-'){
     const b=Buffer.from(data,'base64'),blocks=[]
     assert.equal(b.readUInt32BE(16),416)
-    assert.equal(b.readUInt32BE(20),168)
+    assert.equal(b.readUInt32BE(20),224)
     for(let i=8;i<b.length;){
       const size=b.readUInt32BE(i)
       assert.equal(z.crc32(b.subarray(i+4,i+8+size)),b.readUInt32BE(i+8+size))
@@ -32,7 +32,7 @@ for(let i=0;i<sequence.length;){
  while(j<sequence.length && sequence[i]===sequence[j])j++
  const timing=Buffer.alloc(6)
  timing.writeUInt16BE(j-i);timing.writeUInt16BE(36,2)
- apng.push(chunk('fcTL',Buffer.concat([integer(seq++),integer(416),integer(168),integer(0),integer(0),timing])))
+ apng.push(chunk('fcTL',Buffer.concat([integer(seq++),integer(416),integer(224),integer(0),integer(0),timing])))
  apng.push(chunk('fdAT',Buffer.concat([integer(seq++),frames[sequence[i]]])))
  i=j
 }

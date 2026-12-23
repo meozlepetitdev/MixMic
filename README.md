@@ -19,7 +19,9 @@ Aim at the watch with your other controller, hold the grip to move it and use th
 
 Under **Settings › Faces and widgets**, choose Music (default), Analog, Digital or Minimal. Each face remembers either lyrics or a pair of widgets. Choose from VR session, Trackers, Controllers and Track. Picking a widget already in use swaps their positions. [Preview all four faces](docs/screenshots/fr/cadrans.png)
 
-Tap **Trackers** to see remaining time and estimated local end time. Initial learning requires ten minutes, two drops and three percentage points of loss. MixMic stores a mean discharge rate per serial in `%APPDATA%\MixMic\tracker-rates.txt` and combines it with later sessions. Charging suspends estimates. Devices without a battery reading or serial number have no runtime estimate. To reset learning, close MixMic and remove this file.
+Tap **Trackers** to see remaining time and estimated local end time. Initial learning requires ten minutes, two drops and three percentage points of loss. MixMic stores separate charge and discharge rates per device serial in `%APPDATA%\MixMic\tracker-rates.txt`. Battery alerts can warn at about 20 minutes remaining. During charging, the watch estimates time to full when data is available. To reset learning, close MixMic and remove this file.
+
+Open **Smart Island › Preferences › Smart Island 2.0** to scale the island from 100 to 145%, show the running timer or music on wake, and enable the optional sleep clock after 45 seconds of sustained headset tilt. Tap the clock or sit upright to wake.
 
 Tap the tracking warning to locate the affected tracker. Disconnected devices remain visible briefly. Enable **Tools › Alerts › Tracking loss** for a vibration when tracking drops for two seconds after a stable signal.
 

@@ -37,6 +37,7 @@ internal sealed partial class Panel
 		case 7: DrawIslandSettings(); return;
 		case 8: DrawSounds(); return;
 		case 9: DrawWatchOptions(); return;
+		case 10: DrawIslandOptions(); return;
 		}
 		DrawSettingsTabs();
 		Card(new RectangleF(32, 192, 596, 424), Theme.SurfaceLow, 36);

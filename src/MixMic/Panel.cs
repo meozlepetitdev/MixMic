@@ -310,8 +310,9 @@ internal sealed partial class Panel : IDisposable
 		case 7:
 			Mix(Auto); Mix(NoiseSuppression); Mix(StartWithWindows); Mix(Settings.CloseToTray); Mix(Settings.WristAmoled);
 			Mix(Settings.CustomColor); Mix(Settings.Updates); Mix(Settings.Wrist); Mix(Settings.Lyrics); Mix(Settings.Lang);
-			if (settingsPage == 7 || settingsPage==8 || settingsPage==9)
+			if (settingsPage >= 7 && settingsPage<=10)
 			{
+				Mix(Settings.IslandSize); Mix(Settings.SleepMode); Mix(Settings.LiveGlance); Mix(Settings.SmartGlance);
 				Mix(Settings.WristBrightness);Mix(Settings.SmartDnd);Mix(Settings.GroupMessages);
 				Mix(Settings.Streamer); Mix(Settings.SoundDevice); Mix(Settings.SilentSounds); Mix(Settings.CustomSounds); Mix(friendResult);
 				Mix(Settings.SoundPulse); Mix(Settings.QuietNight); Mix(Settings.IslandGain); Mix(NotificationSound.Status); Mix(tone);

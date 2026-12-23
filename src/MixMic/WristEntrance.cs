@@ -233,12 +233,11 @@ internal sealed partial class WristView
 			tick, instant || screen != Screen.Volume);
 		moving |= Animate(ref volumeThumb, sliding || Hover == "gain" ? 1 : 0, MotionTokens.WearSpatialFast,
 			tick, instant || screen != Screen.Volume);
-		if (instant || screen != Screen.Player || Settings.Face != WatchFace.Music) albumEntry.Snap(1);
-		else if (track?.Title != last.Title) Entry(ref albumEntry, tick, MotionTokens.WearSpatialDefault);
-		albumEntry.Advance(tick);
+		AdvanceSong(tick,reduced || screen!=Screen.Player || Starting || Waking || Folding ||
+			(Capsule ? !IslandShown || notice.Kind!=IslandKind.Song : Settings.Face!=WatchFace.Music),track);
 		if (Hover != "" && hoverId != Hover) { hoverId = Hover; hoverMotion.Snap(0); }
 		moving |= Animate(ref hoverMotion, Hover == "" ? 0 : 1, MotionTokens.WearEffectsFast, tick, instant);
-		return moving || albumEntry.IsActive;
+		return moving || albumEntry.IsActive || songFade.IsActive;
 	}
 
 	// One persistent texture throughout. The intro uses vector geometry and

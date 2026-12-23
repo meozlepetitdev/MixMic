@@ -1,4 +1,8 @@
-# Smart Island
+# Smart Island 2.0
+
+Ouvre **Smart Island › Préférences › Smart Island 2.0** pour régler la taille au poignet de 100 à 145 % (118 % par défaut). **Activité en direct** montre en priorité le chronomètre en cours, puis la musique au réveil. Touche le bouton pour mettre en pause ou reprendre, ou le titre pour ouvrir le cadran.
+
+Le **mode sommeil**, désactivé par défaut, attend 45 secondes de forte inclinaison du casque avant de passer à une horloge noire. Les notifications ordinaires sont ignorées. Redresse la tête une seconde ou touche l’horloge pour quitter la veille.
 
 ## Préférences
 
@@ -14,9 +18,9 @@ Ouvrir `out/Smart-Island.html` dans un navigateur pour revoir les scènes. Les p
 
 Dans **Réglages › Cadrans et widgets › Affichage et visualiseur**, choisir un poignet. Activer **Smart Glance** pour démarrer en capsule. Le bouton **Smart Island** ouvre les options de notifications, de couleurs et de trackers. Lorsque SteamVR est connecté, **Tester au poignet** envoie un exemple local.
 
-- La capsule passe de 272 × 84 à environ 396 × 140 dans la texture habituelle de 416 × 640. Sur un cadran déjà déployé, l’alerte occupe le haut de la montre. Les commandes de lecture restent accessibles. Aucun affichage flottant supplémentaire devant les yeux.
+- La capsule passe de 272 × 84 au repos à 396 × 206 pour la musique et le chrono dans la texture de 416 × 640. Sur un cadran déjà déployé, l’alerte occupe le haut de la montre. Les commandes de lecture restent accessibles.
 - Le fond de Smart Island reste toujours noir opaque `#000000`, au repos, en transition et dans les notifications du cadran ouvert. Le fond d’écran, la palette et le réglage AMOLED du cadran complet ne modifient jamais ce noir. Les angles extérieurs restent transparents.
-- Toucher un nouveau morceau ouvre le lecteur. L’anneau autour de la pochette indique la progression quand la durée est connue. Toucher une alerte ouvre la liste des batteries sur la page du tracker concerné et le met en évidence. Un message long affiche un numéro de page. Toucher la notification avance d’une page et ajoute cinq secondes de lecture. Le dernier toucher la ferme.
+- La vague sous le titre indique la progression quand la durée est connue. Toucher une alerte ouvre la liste des batteries sur la page du tracker concerné et le met en évidence. Un message long affiche un numéro de page. Toucher la notification avance d’une page et ajoute cinq secondes de lecture. Le dernier toucher la ferme.
 - La couleur des accents est calculée au chargement de la pochette. Sans pochette exploitable, la montre reprend sa palette. La nuit garde la priorité sur la couleur des accents. La réduction des animations supprime les transitions.
 - La batterie utilise le seuil choisi dans **Outils › Alertes**. Les alertes des appareils VR couvrent le casque, les manettes et les trackers. Elles indiquent le branchement, la charge complète, le débranchement, la batterie faible, la connexion et les pertes ou retours de suivi selon les informations du pilote. La charge doit rester stable une demi-seconde avant affichage.
 - Seule la capsule annonce la musique, les changements de lecture, le micro et l’envoi audio. Le réglage du volume reste silencieux. Le chronomètre et les mises à jour gardent leurs alertes.

@@ -41,6 +41,24 @@ internal sealed class TrackerHistory
 
     internal double Rate(string id) => seconds.TryGetValue(id,out int rate) ? rate / 60.0 : 0;
 
+    // Both models count down to zero. A leading NUL cannot occur in an
+    // OpenVR serial, so changing direction also resets the sampling window.
+    internal static void Observe(TrackerRuntime runtime, VrDeviceStatus device, long now)
+    {
+        int level = device.Battery;
+        string id = device.Serial;
+        device.MinutesLeft = device.MinutesToFull = -1;
+        if (level < 0 || level > 100 || string.IsNullOrWhiteSpace(id))
+        {
+            runtime.Observe(null, -1, false, now);
+            return;
+        }
+        if (device.Charging)
+            device.MinutesToFull = runtime.Observe("\0charge:" + id, 100 - level, false, now);
+        else
+            device.MinutesLeft = runtime.Observe(id, level, false, now);
+    }
+
     internal void Learn(string id, double minutesPerPoint)
     {
         double secondsPerPoint = minutesPerPoint * 60;
