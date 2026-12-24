@@ -10,6 +10,12 @@ Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3
 
 La montre SteamVR est intégrée à [MixMic](https://github.com/meozlepetitdev/MixMic/releases/latest). Wrist Lab est réservé au développement local.
 
+**Liaison facultative à un avatar VRChat PC.** Activez OSC dans VRChat et **Montre sur l’avatar · OSC** dans **Smart Island › Préférences › Smart Island 2.0**. MixMic détecte les avatars déjà équipés d’un profil Auto compatible (4 ou 10 bits) par OSCQuery local. Le cadran suit le poignet estimé à partir du casque et de la manette. L’alignement peut varier avec la prise et la position du coude. Un avatar sans profil Auto conserve le placement manuel. Le téléchargement contient uniquement l’application Windows et ses fichiers de fonctionnement.
+
+Avec un profil Auto v3, le boîtier et le cadran partagent une seule image SteamVR. L’avatar conserve sa montre 3D pour les autres joueurs et les miroirs. Les profils v2 conservent le boîtier séparé. Pour ajuster la montre en mode Auto, visez-la et maintenez le grip de l’autre main. Déplacez ou tournez la main, ajoutez la gâchette pour la taille, puis relâchez et enregistrez. La correction reste locale au profil et au modèle de manette.
+
+Les autres joueurs peuvent voir le réveil, le micro coupé, un indicateur de message et la charge. La variante 10 bits partage aussi la teinte et le niveau du visualiseur. Le texte des messages, les images et le son ne transitent pas par ces paramètres. L’option est désactivée par défaut.
+
 Visez le cadran avec l’autre main. Maintenez le grip pour le déplacer et ajoutez la gâchette pour le redimensionner. Enregistrez pour retrouver ce placement avec ce modèle de manette sur ce poignet.
 
 Dans **Smart Island › Préférences**, réglez la luminosité, le regroupement des messages Discord et le mode silencieux automatique. [Guide des notifications](docs/SMART-ISLAND.md) · [Filtrage des serveurs muets côté Discord](dev/equicord/README.md)

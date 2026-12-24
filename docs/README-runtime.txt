@@ -10,6 +10,13 @@ Extract this folder somewhere permanent, then run MixMic.exe.
 5. To use the wrist watch, open Lyrics > Wrist player and choose Left or Right.
 
 Use Settings > Watch placement to adjust each wrist.
+For an avatar already equipped with a compatible Auto profile, enable OSC
+in VRChat and Avatar watch (OSC) in Smart Island > Preferences > Smart Island 2.0.
+MixMic estimates wrist placement using SteamVR and the local OSCQuery profile.
+Auto v3 draws the case and dial together. Auto v2 keeps its separate case.
+Aim and hold the opposite grip to adjust the watch, then release and save.
+Other players may see wake, mute, a message indicator and charging. The 10-bit
+version also shares accent color and music level. Profiles are optional.
 In Smart Island > Preferences, adjust brightness and group Discord alerts.
 Optional Smart DND quiets routine sounds while sending music in VRChat.
 XSOverlay filters messages in Discord. MixMic cannot read server mute settings.

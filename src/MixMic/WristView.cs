@@ -269,7 +269,7 @@ internal sealed partial class WristView : IDisposable
 		switch (id)
 		{
 		case "adjust" when screen == Screen.Player && Settings.Wrist != 0:
-			BeginPlacement(Settings.Wrist);
+			BeginPlacement(autoHand!=0?autoHand:Settings.Wrist);
 			return;
 		case "fit" when Adjusting:
 			RequestWristFit(editingHand);
@@ -305,7 +305,7 @@ internal sealed partial class WristView : IDisposable
 			return;
 		case "reset" when Adjusting:
 			ClearAlignment();
-			draftPlacement = WristPlacement.Default;
+			draftPlacement = EditingAuto?WristPlacement.Neutral:WristPlacement.Default;
 			return;
 		case "cancel" when screen == Screen.Placement:
 			EndPlacement(save: false);
@@ -338,12 +338,28 @@ internal sealed partial class WristView : IDisposable
 		Settings.Save(engine);
 	}
 
-	private WristPlacement Placement => draftPlacement ?? (editingHand == 2 ? Settings.WristRight : Settings.WristLeft);
+	private int autoHand;
+	private WristPlacement autoTrim;
+	private bool EditingAuto => autoTrim!=null && editingHand==autoHand;
+	internal void BindAuto(int hand,WristPlacement trim)
+	{
+		// Never commit a draft from a different avatar or controller.
+		if(Adjusting && (EditingAuto || editingHand==hand))EndPlacement(false);
+		autoHand=hand;
+		autoTrim=trim;
+	}
+	private WristPlacement Placement => draftPlacement ?? (EditingAuto?autoTrim:editingHand == 2 ? Settings.WristRight : Settings.WristLeft);
 	private int LastBatteryPage => Math.Max(0, (Devices.Length - 1) / DevicesPerPage);
 
 	private void SetPlacement(WristPlacement placement)
 	{
-		if (editingHand == 2) Settings.WristRight = placement;
+		if(EditingAuto)
+		{
+			autoTrim.X=placement.X;autoTrim.Y=placement.Y;autoTrim.Z=placement.Z;
+			autoTrim.Pitch=placement.Pitch;autoTrim.Yaw=placement.Yaw;autoTrim.Roll=placement.Roll;
+			autoTrim.Scale=placement.Scale;
+		}
+		else if (editingHand == 2) Settings.WristRight = placement;
 		else Settings.WristLeft = placement;
 	}
 
@@ -354,7 +370,7 @@ internal sealed partial class WristView : IDisposable
 		if (Adjusting) EndPlacement(save: false);
 		editingHand = hand;
 		draftPlacement = Placement.Copy();
-		axis = 6;
+		axis = EditingAuto?0:6;
 		ClearAlignment();
 		ChangeScreen(Screen.Placement);
 	}
@@ -366,6 +382,14 @@ internal sealed partial class WristView : IDisposable
 	{
 		BeginPlacement(hand);
 		if (CalibrationHand != hand || !Adjusting || Alignment == WristAlignment.Waiting || Grabbing) return;
+		if(EditingAuto)
+		{
+			ClearAlignment();
+			if(recenter)draftPlacement.X=draftPlacement.Y=draftPlacement.Z=0;
+			else draftPlacement.Pitch=draftPlacement.Yaw=draftPlacement.Roll=0;
+			hasImage=false;
+			return;
+		}
 		RecenterRequested = recenter;
 		Alignment = WristAlignment.Waiting;
 		AlignmentRequestedAt = Stopwatch.GetTimestamp();
@@ -400,7 +424,7 @@ internal sealed partial class WristView : IDisposable
 
 	private void EndPlacement(bool save)
 	{
-		if (save && draftPlacement != null)
+		if (save && draftPlacement != null && !Grabbing)
 		{
 			SetPlacement(draftPlacement.Copy());
 			Settings.Save(engine);
@@ -415,15 +439,16 @@ internal sealed partial class WristView : IDisposable
 	{
 		ClearAlignment();
 		WristPlacement current = Placement.Copy();
+		float step=EditingAuto?.001f:.005f,angle=EditingAuto?1:3;
 		switch (axis)
 		{
-		case 0: current.X = Limit(current.X + sign * .005f, .2f); break;
-		case 1: current.Y = Limit(current.Y + sign * .005f, .2f); break;
-		case 2: current.Z = Limit(current.Z + sign * .005f, .2f); break;
-		case 3: current.Pitch = Limit(current.Pitch + sign * 3f, 180f); break;
-		case 4: current.Yaw = Limit(current.Yaw + sign * 3f, 180f); break;
-		case 5: current.Roll = Limit(current.Roll + sign * 3f, 180f); break;
-		case 6: current.Scale = Math.Max(.75f, Math.Min(1.5f, current.Scale + sign * .05f)); break;
+		case 0: current.X = Limit(current.X + sign * step, .2f); break;
+		case 1: current.Y = Limit(current.Y + sign * step, .2f); break;
+		case 2: current.Z = Limit(current.Z + sign * step, .2f); break;
+		case 3: current.Pitch = Limit(current.Pitch + sign * angle, 180f); break;
+		case 4: current.Yaw = Limit(current.Yaw + sign * angle, 180f); break;
+		case 5: current.Roll = Limit(current.Roll + sign * angle, 180f); break;
+		case 6: current.Scale = Math.Max(.75f, Math.Min(1.5f, current.Scale + sign * (EditingAuto?.01f:.05f))); break;
 		}
 		draftPlacement = current;
 	}
@@ -1086,9 +1111,9 @@ internal sealed partial class WristView : IDisposable
 		Color alignFill = waiting ? t.SurfaceHigh : t.PrimaryContainer;
 		Color alignInk = waiting ? t.Muted : t.OnPrimaryContainer;
 		ButtonShape(g, AutoFit, "fit", waiting ? t.SurfaceHigh : t.Accent, waiting ? t.Muted : t.OnAccent, 29, press, 10);
-		Label(g, L.T("Caler au poignet", "Fit to wrist"), 22, 2, waiting ? t.Muted : t.OnAccent, AutoFit, Center);
+		Label(g, EditingAuto?L.T("Recentrer","Recenter"):L.T("Caler au poignet", "Fit to wrist"), 22, 2, waiting ? t.Muted : t.OnAccent, AutoFit, Center);
 		ButtonShape(g, Align, "align", alignFill, alignInk, 10, press, 29);
-		Label(g, L.T("Face à moi", "Face me"), 20, 2, alignInk, Align, Center);
+		Label(g, EditingAuto?L.T("Angle initial","Reset angle"):L.T("Face à moi", "Face me"), 20, 2, alignInk, Align, Center);
 		string status = Alignment switch
 		{
 			WristAlignment.Waiting => L.T("Gardez le poignet immobile…", "Hold your wrist steady…"),
@@ -1096,6 +1121,7 @@ internal sealed partial class WristView : IDisposable
 			WristAlignment.Moving => L.T("Déplacez · Gâchette pour la taille", "Move · Trigger to resize"),
 			WristAlignment.Scaling => L.T("Avancez pour agrandir", "Push forward to enlarge"),
 			WristAlignment.Unavailable => L.T("Casque et manette requis", "Headset and controller required"),
+			_ when EditingAuto => L.T("Auto · Ajuster au grip ou avec ±", "Auto · Use grip or ± to adjust"),
 			_ => L.T("Autre main · Grip pour déplacer", "Other hand · Grip to move")
 		};
 		Color statusInk = Alignment == WristAlignment.Aligned ? t.Alternate :
@@ -1114,7 +1140,9 @@ internal sealed partial class WristView : IDisposable
 		Fill(g, new RectangleF(106, LeftAxis.Y, 204, LeftAxis.Height), JoinedCorner, t.SurfaceHigh);
 		Label(g, label, 22, 2, t.Text, new RectangleF(110, LeftAxis.Y, 196, LeftAxis.Height), Center);
 		float value = DisplayedPlacement(Placement);
-		string display = axis == 6 ? (value * WidthMeters * 100).ToString("0.#", CultureInfo.CurrentCulture) + " cm" :
+		string display = EditingAuto && axis==6 ? Math.Round(value*100)+" %" :
+			EditingAuto && axis<3 ? (value*1000).ToString("+0;-0;0")+" mm" :
+			axis == 6 ? (value * WidthMeters * 100).ToString("0.#", CultureInfo.CurrentCulture) + " cm" :
 			axis >= 3 ? value.ToString("+0;-0;0", CultureInfo.CurrentCulture) + "°" :
 			(value * 100).ToString("+0.#;-0.#;0", CultureInfo.CurrentCulture) + " cm";
 		string guide = axis switch
@@ -1123,6 +1151,7 @@ internal sealed partial class WristView : IDisposable
 			1 => L.T("+Y vers le haut", "+Y upwards"),
 			2 => L.T("−Z vers l’avant", "−Z forwards"),
 			6 => L.T("Grip + gâchette pour la taille", "Grip + trigger to resize"),
+			_ when EditingAuto => L.T("Par rapport au boîtier","Relative to the case"),
 			_ => L.T("Relative à la manette", "Relative to the controller")
 		};
 		MaterialPaint.Fill(g, new RectangleF(24, 310, 368, 106), 12, 12, t.SurfaceLow);

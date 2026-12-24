@@ -13,6 +13,12 @@ The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.mat
 
 The [MixMic release](https://github.com/meozlepetitdev/MixMic/releases/latest) includes the SteamVR watch. Wrist Lab is for local development only.
 
+**Optional VRChat PC avatar support.** Enable OSC in VRChat and **Avatar watch · OSC** under **Smart Island › Preferences › Smart Island 2.0**. MixMic uses local OSCQuery to detect avatars already equipped with a compatible 4-bit or 10-bit Auto profile. It estimates the wrist from the headset and controller, so alignment varies with grip and elbow position. Avatars without an Auto profile keep manual placement. The download contains the Windows app and its runtime files only.
+
+With an Auto v3 profile, the case and dial share one SteamVR texture. Mirrors and other players retain the avatar's 3D watch. Auto v2 profiles keep their separate case. To adjust either profile, aim at the dial and hold the opposite grip. Move or turn your hand, add the trigger to resize, then release and save. Adjustments stay local to the profile and controller model.
+
+Other players can see wake, mute, a message indicator and charging. The 10-bit variant also shares the accent color and visualizer level. These parameters carry no message text, images or audio. The option is off by default.
+
 Aim at the watch with your other controller, hold the grip to move it and use the trigger while holding to resize. Save to keep the result for this controller model and wrist.
 
 **Smart Island › Preferences** controls wrist brightness, Discord grouping and optional Smart DND while sending music in VRChat. The Discord client controls which messages reach XSOverlay. Server mute state is absent from the message payload. [Setup and limitations](dev/equicord/README.md)

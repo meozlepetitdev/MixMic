@@ -312,6 +312,7 @@ internal sealed partial class Panel : IDisposable
 			Mix(Settings.CustomColor); Mix(Settings.Updates); Mix(Settings.Wrist); Mix(Settings.Lyrics); Mix(Settings.Lang);
 			if (settingsPage >= 7 && settingsPage<=10)
 			{
+				Mix(Settings.AvatarOsc); Mix(vr.AutoHand);
 				Mix(Settings.IslandSize); Mix(Settings.SleepMode); Mix(Settings.LiveGlance); Mix(Settings.SmartGlance);
 				Mix(Settings.WristBrightness);Mix(Settings.SmartDnd);Mix(Settings.GroupMessages);
 				Mix(Settings.Streamer); Mix(Settings.SoundDevice); Mix(Settings.SilentSounds); Mix(Settings.CustomSounds); Mix(friendResult);
@@ -336,9 +337,9 @@ internal sealed partial class Panel : IDisposable
 			}
 			if (settingsPage == 2)
 			{
-				Mix(Settings.Model(placementHand));
+				Mix(Settings.Model(placementHand)); Mix(vr.AutoHand); Mix(vr.AutoWidth);
 				WristPlacement preview = PreviewWristPlacement?.Invoke(placementHand);
-				WristPlacement placement = preview ?? (placementHand == 1 ? Settings.WristLeft : Settings.WristRight);
+				WristPlacement placement = preview ?? (vr.AutoHand==placementHand ? vr.AutoTrim : placementHand == 1 ? Settings.WristLeft : Settings.WristRight);
 				Mix(placementHand); Mix(preview != null); Mix(WristAlignmentStatus?.Invoke(placementHand));
 				Mix(placement.X); Mix(placement.Y); Mix(placement.Z); Mix(placement.Scale);
 				Mix(placement.Pitch); Mix(placement.Yaw); Mix(placement.Roll);

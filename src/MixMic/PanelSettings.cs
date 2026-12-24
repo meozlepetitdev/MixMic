@@ -259,7 +259,8 @@ internal sealed partial class Panel
 		DrawSettingsHeader(L.T("Placement de la montre", "Watch placement"));
 		Card(new RectangleF(32, 192, 1216, 425), Theme.SurfaceLow, 36);
 		int hand = placementHand;
-		WristPlacement SavedPlacement() => hand == 1 ? Settings.WristLeft : Settings.WristRight;
+		bool auto=vr.AutoHand==hand;
+		WristPlacement SavedPlacement() => vr.AutoHand==hand ? vr.AutoTrim : hand == 1 ? Settings.WristLeft : Settings.WristRight;
 		WristPlacement draft = PreviewWristPlacement?.Invoke(hand);
 		WristPlacement p = draft ?? SavedPlacement();
 		bool preview = draft != null;
@@ -274,9 +275,9 @@ internal sealed partial class Panel
 		Button("fit-preview", new RectangleF(361, 211, 244, 51), L.T("Aperçu en VR", "Preview in VR"),
 			() => CalibrateWrist?.Invoke(hand), glyph: "watch", selected: preview,
 			enabled: vr.Connected && CalibrateWrist != null, persist: false);
-		Button("fit-align", new RectangleF(618, 211, 272, 51), L.T("Orienter vers moi", "Face me"),
+		Button("fit-align", new RectangleF(618, 211, 272, 51), auto?L.T("Angle initial","Reset angle"):L.T("Orienter vers moi", "Face me"),
 			() => AlignWrist?.Invoke(hand), enabled: vr.Connected && AlignWrist != null && !busy, persist: false);
-		Button("fit-wrist", new RectangleF(903, 211, 319, 51), L.T("Caler au poignet", "Fit to wrist"),
+		Button("fit-wrist", new RectangleF(903, 211, 319, 51), auto?L.T("Recentrer","Recenter"):L.T("Caler au poignet", "Fit to wrist"),
 			() => FitWrist?.Invoke(hand), filled: true, enabled: vr.Connected && FitWrist != null && !busy,
 			persist: false);
 		Card(new RectangleF(45, 271, 585, 283), Theme.Container, 25);
@@ -293,13 +294,14 @@ internal sealed partial class Panel
 		void AdjustSlider(string id, int x, int y, string label, float value, float min, float max, float increment,
 			Action<float> change, string display)
 		{
+			if(auto)increment=min==-.2f?.001f:min==-180?1f:.01f;
 			Slider(id, new RectangleF(x, y, 554, 60), label, (value - min) / (max - min),
 				t => EditPlacement(() => change(min + t * (max - min))), display: display,
 				centered: min < 0 && max == -min, persist: !preview, step: increment / (max - min));
 		}
 
 		Text(L.T("Position et largeur", "Position and width"), new RectangleF(57, 275, 554, 33), 23, Theme.Text, true);
-		Text(L.T("Orientation sur la manette", "Orientation on the controller"), new RectangleF(665, 275, 554, 33),
+		Text(auto?L.T("Orientation sur le boîtier","Orientation on the case"):L.T("Orientation sur la manette", "Orientation on the controller"), new RectangleF(665, 275, 554, 33),
 			23, Theme.Text, true);
 		AdjustSlider("fit-x", 56, 314, L.T("X · Latéral (+ droite)", "X · Sideways (+ right)"), p.X, -.2f, .2f, .005f,
 			v => p.X = v, (p.X * 100).ToString("+0.#;-0.#;0") + " cm");
@@ -308,7 +310,7 @@ internal sealed partial class Panel
 		AdjustSlider("fit-z", 56, 436, L.T("Z · Profondeur (− avant)", "Z · Depth (− forwards)"), p.Z, -.2f, .2f, .005f,
 			v => p.Z = v, (p.Z * 100).ToString("+0.#;-0.#;0") + " cm");
 		AdjustSlider("fit-size", 56, 497, L.T("Largeur du cadran", "Watch face width"), p.Scale, .75f, 1.5f, .05f,
-			v => p.Scale = v, (p.Scale * WristView.WidthMeters * 100).ToString("0.#") + " cm");
+			v => p.Scale = v, (p.Scale * (auto?vr.AutoWidth:WristView.WidthMeters) * 100).ToString("0.#") + " cm");
 		AdjustSlider("fit-tilt", 664, 314, L.T("X · Inclinaison", "X · Pitch"), p.Pitch, -180, 180, 3,
 			v => p.Pitch = v, p.Pitch.ToString("+0;-0;0") + "°");
 		AdjustSlider("fit-yaw", 664, 375, L.T("Y · Lacet", "Y · Yaw"), p.Yaw, -180, 180, 3,
@@ -318,7 +320,7 @@ internal sealed partial class Panel
 		Button("fit-reset", new RectangleF(664, 503, 554, 40), L.T("Réinitialiser ce poignet", "Reset this wrist"),
 			() => EditPlacement(() =>
 			{
-				WristPlacement defaults = WristPlacement.Default;
+				WristPlacement defaults = auto?WristPlacement.Neutral:WristPlacement.Default;
 				p.X = defaults.X; p.Y = defaults.Y; p.Z = defaults.Z;
 				p.Pitch = defaults.Pitch; p.Yaw = defaults.Yaw; p.Roll = defaults.Roll; p.Scale = defaults.Scale;
 			}), persist: !preview);
@@ -332,6 +334,8 @@ internal sealed partial class Panel
 			WristAlignment.Scaling => L.T("Avancez pour agrandir, reculez pour réduire.", "Push forward to enlarge, pull back to shrink."),
 			_ when preview => L.T("Fermez le tableau de bord SteamVR, visez la montre et serrez le grip.", "Close the SteamVR dashboard, aim at the watch and squeeze the grip."),
 			_ when !vr.Connected => L.T("Démarrez SteamVR pour essayer le placement en VR.", "Start SteamVR to preview the placement in VR."),
+			_ when auto => L.T("Auto · Correction locale pour ce profil d’avatar et cette manette.", "Auto · Local correction for this avatar profile and controller."),
+			_ when vr.AutoHand!=0 => L.T("Le profil Auto utilise l’autre poignet.", "The Auto profile uses the other wrist."),
 			_ => L.T("Les réglages sont propres à chaque poignet.", "Each wrist has its own settings.")
 		};
 		Color statusInk = alignment == WristAlignment.Unavailable ? Theme.Warning : preview ? Theme.Alternate : Theme.Muted;

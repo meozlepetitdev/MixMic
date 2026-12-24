@@ -71,6 +71,28 @@ internal static class WristViewTests
             checks++;
         }
         view.Render();
+        using(var shell=new WristCase())
+        {
+            Rectangle dirty=new Rectangle(0,0,WristView.W,WristView.H);
+            Bitmap texture=shell.Compose(view.Image,ref dirty);
+            Check(texture.Width*WristView.H==texture.Height*WristView.W &&
+                dirty==new Rectangle(WristCase.X,WristCase.Y,WristView.W,WristView.H),"one pixel pitch across case and glass");
+            Check(texture.GetPixel(0,0).A==0 && texture.GetPixel(WristCase.X-10,WristCase.Height/2).A==255,
+                "transparent outer corners and solid bezel");
+            foreach(var pos in new[]{new Point(208,360),new Point(65,360),new Point(110,575),new Point(357,70)})
+            {
+                var mouse=WristCase.ScreenPoint(new PointF((pos.X+WristCase.X)/WristCase.Ratio,
+                    (pos.Y+WristCase.Y)/WristCase.Ratio));
+                Check(Math.Abs(mouse.X-pos.X)<.001f && Math.Abs(mouse.Y-pos.Y)<.001f && view.At(mouse)==view.At(pos),
+                    "SteamVR dashboard and direct pointer agree");
+                Check(texture.GetPixel(pos.X+WristCase.X,pos.Y+WristCase.Y)==view.Image.GetPixel(pos.X,pos.Y),"glass pixel preserved");
+            }
+            if(Environment.GetEnvironmentVariable("MIXMIC_CASE_PREVIEW")=="1")
+                texture.Save("out/Auto-v3.png",System.Drawing.Imaging.ImageFormat.Png);
+            dirty=new Rectangle(120,260,50,45);
+            Check(ReferenceEquals(texture,shell.Compose(view.Image,ref dirty)) &&
+                dirty==new Rectangle(120+WristCase.X,260+WristCase.Y,50,45),"partial upload is offset once");
+        }
         Hit(208,360,"play"); Hit(65,360,"prev"); Hit(349,360,"next");
         Hit(110,575,"mic"); Hit(305,575,"send"); Hit(208,410,"");
         Hit(220,455,"words",true);
@@ -129,6 +151,32 @@ internal static class WristViewTests
         view.ResetGrab(true);
         view.FinishPlacement(1,false);
         Check(savedLeft.Matches(Settings.WristLeft),"direct placement remains reversible");
+        {
+            string marker="MMW3_L_"+new string('A',48);
+            var autoCorrection=Settings.AutoTrim(marker);
+            view.BindAuto(1,autoCorrection);
+            Direct(false,10);
+            Check(Direct(true,10) && Direct(true,200) && view.Grabbing &&
+                view.CalibrationPlacement.Matches(WristPlacement.Neutral),"Auto starts from the estimated face");
+            Check(Grip(true,-.035f) && Grip(false),"move Auto face toward elbow");
+            view.Click("plus");
+            Check(Math.Abs(view.CalibrationPlacement.X+.034f)<.0001f,"one mm Auto trim");
+            view.Click("axis-prev");view.Click("plus");
+            view.Click("axis-prev");view.Click("plus");
+            view.Click("done");
+            Check(!view.Adjusting && Math.Abs(autoCorrection.X+.034f)<.0001f && autoCorrection.Roll==1 &&
+                Math.Abs(autoCorrection.Scale-1.01f)<.0001f && savedLeft.Matches(Settings.WristLeft),"only Auto correction saved");
+            view.BeginPlacement(1);
+            view.Click("fit");view.Click("align");
+            Check(view.CalibrationPlacement.X==0 && view.CalibrationPlacement.Roll==0 &&
+                view.CalibrationPlacement.Scale==autoCorrection.Scale,"Auto recenter and angle resets keep size");
+            view.BindAuto(2,WristPlacement.Neutral);
+            Check(!view.Adjusting && autoCorrection.Roll==1,"profile switch discards draft");
+            view.BindAuto(0,null);
+            Settings.Load(engine);
+            Check(Settings.AutoTrim(marker).Matches(autoCorrection) &&
+                Settings.AutoTrim("MMW2_L_"+new string('B',48)).Matches(WristPlacement.Neutral),"Auto corrections persist separately");
+        }
         foreach(int hand in new[]{1,2})
         {
             uint source=(uint)(3-hand);

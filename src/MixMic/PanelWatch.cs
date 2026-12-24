@@ -108,17 +108,25 @@ internal sealed partial class Panel
         Slider("island-scale",new RectangleF(66,206,1146,68),L.T("Taille de la capsule","Island size"),
             (Settings.IslandSize-1)/.45f,v=>Settings.IslandSize=1+v*.45f,
             display:Math.Round(Settings.IslandSize*100)+" %",step:1f/45);
-        SettingsToggleRow("glance-on",new RectangleF(44,302,1192,96),0,3,"Smart Glance",
+        SettingsToggleRow("glance-on",new RectangleF(44,298,1192,78),0,4,"Smart Glance",
             L.T("Lève le poignet pour voir la capsule. Maintiens le regard pour ouvrir la montre.",
             "Raise your wrist for the island. Keep looking to open the watch."),Settings.SmartGlance,()=>Settings.SmartGlance=!Settings.SmartGlance);
-        SettingsToggleRow("live-glance",new RectangleF(44,402,1192,96),1,3,L.T("Activité en direct","Live activity"),
+        SettingsToggleRow("live-glance",new RectangleF(44,380,1192,78),1,4,L.T("Activité en direct","Live activity"),
             L.T("Au réveil, affiche le chrono ou la musique. Touche le titre pour ouvrir la montre.",
             "On wake, show the running timer or music. Tap the title to open the watch."),
             Settings.LiveGlance,()=>Settings.LiveGlance=!Settings.LiveGlance,Settings.SmartGlance && Settings.SmartIsland);
-        SettingsToggleRow("sleep-mode",new RectangleF(44,502,1192,96),2,3,L.T("Mode sommeil","Sleep mode"),
+        SettingsToggleRow("sleep-mode",new RectangleF(44,462,1192,78),2,4,L.T("Mode sommeil","Sleep mode"),
             L.T("Casque incliné pendant 45 s, la montre passe en veille. Touche-la pour la réveiller.",
             "After 45 seconds with the headset tilted, the watch sleeps. Tap to wake."),
             Settings.SleepMode,()=>Settings.SleepMode=!Settings.SleepMode);
+        string auto=vr.AutoHand switch {
+            1=>L.T(" · Auto gauche"," · Auto left"),2=>L.T(" · Auto droite"," · Auto right"),_=>""};
+        SettingsToggleRow("avatar-osc",new RectangleF(44,544,1192,78),3,4,L.T("Montre sur l’avatar · OSC","Avatar watch · OSC")+auto,
+            vr.AutoHand!=0 ? L.T("Ajustez au grip de l’autre main. Micro coupé, musique selon le profil, alerte anonyme, charge et réveil sont publics.",
+            "Adjust with the opposite grip. Shares mute, music if supported, anonymous alerts, charging and wake.") :
+            L.T("Détecte Auto, sinon utilise le calage manuel. Partage pose Live, micro coupé, niveau, teinte, alerte anonyme et charge.",
+            "Detects Auto, otherwise uses manual placement. Shares Live pose, mute, level, color, anonymous alert and charge."),
+            Settings.AvatarOsc,()=>Settings.AvatarOsc=!Settings.AvatarOsc);
     }
 
     private void DrawWatchOptions()

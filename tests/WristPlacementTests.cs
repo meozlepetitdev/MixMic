@@ -1,4 +1,7 @@
 using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 
 namespace MixMic;
 
@@ -167,8 +170,78 @@ internal static class WristPlacementTests
 		EqualTransform(smooth, target, "settles without drift");
 	}
 
+	private static void AvatarOsc()
+	{
+		using var game=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+		using var editor=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+		game.Client.ReceiveTimeout=editor.Client.ReceiveTimeout=1500;
+		using var osc=new WristOsc(((IPEndPoint)game.Client.LocalEndPoint).Port,((IPEndPoint)editor.Client.LocalEndPoint).Port);
+		var actual=new WristPlacement {X=.12f,Y=-.03f,Z=.14f,Pitch=24,Yaw=-48,Roll=121};
+		long second=System.Diagnostics.Stopwatch.Frequency;
+		void Receive(int start,params float[] expected)
+		{
+			foreach(var receiver in new[]{game,editor})
+			for(int i=0;i<expected.Length;i++)
+			{
+				IPEndPoint sender=null;
+				byte[] packet=receiver.Receive(ref sender);
+				Assert(IPAddress.IsLoopback(sender.Address) && packet.Length==36 &&
+					Encoding.ASCII.GetString(packet,0,24)=="/avatar/parameters/MMW_"+"XYZAPRH"[i+start] &&
+					packet[24]==0 && packet[28]==',' && packet[29]=='f',"OSC path and float tag");
+				if(BitConverter.IsLittleEndian)Array.Reverse(packet,32,4);
+				Near(BitConverter.ToSingle(packet,32),expected[i],"OSC value");
+			}
+		}
+		void Status(float color,float energy,int flags)
+		{
+			IPEndPoint from=null;
+			for(int i=0;i<6;i++)
+			{
+				var packet=game.Receive(ref from);
+				Assert(Encoding.ASCII.GetString(packet,0,24)=="/avatar/parameters/MMW_"+"LEWMNC"[i],"public dial key");
+				if(i<2)
+				{
+					Assert(packet.Length==36 && packet[29]=='f',"float dial data");
+					if(BitConverter.IsLittleEndian)Array.Reverse(packet,32,4);
+					Near(BitConverter.ToSingle(packet,32),i==0?color:energy,"visual level");
+				}
+				else Assert(packet.Length==32 && packet[29]==((flags&(1<<(i-2)))!=0?'T':'F'),"bool OSC type");
+			}
+		}
+		osc.Update(1,actual,0);
+		Receive(0,.6f,-.15f,-.7f,48f/180,-24f/180,121f/180,-1);
+		Status(0,-1,0);
+		osc.Update(1,actual,second/2);
+		Assert(game.Available==0 && editor.Available==0,"unchanged wrist skips transmission");
+		actual.Z=-.04f;
+		osc.Update(2,actual,second*3/4,6,5,11);
+		Receive(0,.6f,-.15f,.2f,48f/180,-24f/180,121f/180,1);
+		Status(1,2f/3,11);
+		osc.Update(2,actual,second*4/5,6,5,15);
+		IPEndPoint remote=null;
+		var pulse=game.Receive(ref remote);
+		Assert(pulse[23]=='N' && pulse[29]=='T' && game.Available==0 && editor.Available==0,"isolated private-content-free pulse");
+		osc.Update(2,actual,second*2);
+		Receive(0,.6f,-.15f,.2f,48f/180,-24f/180,121f/180,1);
+		Status(0,-1,0);
+		osc.Dispose();
+		Receive(6,0);
+		osc.Configure(((IPEndPoint)game.Client.LocalEndPoint).Port,true);
+		osc.Update(2,null,second*3,6,3,13);
+		Status(1,0,13);
+		osc.Dispose();
+		Assert(game.Available==0 && editor.Available==0,"Auto never transmits placement or editor packets");
+		osc.Configure(((IPEndPoint)game.Client.LocalEndPoint).Port,false);
+		osc.Update(2,actual,second*4);
+		Receive(0,.6f,-.15f,.2f,48f/180,-24f/180,121f/180,1);
+		Status(0,-1,0);
+		osc.Dispose();
+		Receive(6,0);
+	}
+
 	public static int Main()
 	{
+		AvatarOsc();
 		HandPoses();
 		RollAndSingularities();
 		ReferenceSpace();

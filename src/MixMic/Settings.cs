@@ -33,6 +33,7 @@ internal static class Settings
 	public static volatile bool SmartDnd, GroupMessages=true;
 	public static float WristBrightness=1f;
 	public static volatile bool Streamer, QuietNight=true, SoundPulse;
+	public static bool AvatarOsc;
 	public static bool SleepMode, LiveGlance=true;
 	public static float IslandSize=1.18f;
 	public static volatile float IslandGain=.6f;
@@ -61,6 +62,14 @@ internal static class Settings
 	private static readonly Dictionary<string,WristPlacement> profiles=new Dictionary<string,WristPlacement>();
 	private static readonly string[] models={"","",""};
 	internal static string Model(int hand)=>models[hand];
+	internal static WristPlacement AutoTrim(string marker)
+	{
+		string key="trim."+marker+"."+BitConverter.ToString(
+			System.Text.Encoding.UTF8.GetBytes(Model(marker[5]=='L'?1:2))).Replace("-","");
+		if(!profiles.TryGetValue(key,out var trim))
+			profiles[key]=trim=WristPlacement.Neutral;
+		return trim;
+	}
 	private static string ProfileKey(int hand,string model)=> "profile"+hand+"."+BitConverter.ToString(
 		System.Text.Encoding.UTF8.GetBytes(model)).Replace("-","");
 
@@ -86,7 +95,7 @@ internal static class Settings
 			models[hand]=data.TryGetValue("controller"+hand,out var model) && model.Length<=72?model:"";
 		foreach(string key in data.Keys)
 			if(profiles.Count<64 && key.Length<=450 &&
-				System.Text.RegularExpressions.Regex.IsMatch(key,@"^profile[12]\.[A-F0-9]+$"))
+				System.Text.RegularExpressions.Regex.IsMatch(key,@"^(?:profile[12]\.[A-F0-9]+|trim\.MMW[23]_[LR]_[A-F0-9]{48}\.[A-F0-9]*)$"))
 				profiles[key]=Placement(data,key);
 	}
 
@@ -139,7 +148,7 @@ internal static class Settings
 
 	private static WristPlacement Placement(Dictionary<string, string> d, string key)
 	{
-		WristPlacement p = WristPlacement.Default;
+		WristPlacement p = key.StartsWith("trim.",StringComparison.Ordinal) ? WristPlacement.Neutral : WristPlacement.Default;
 		if (!d.TryGetValue(key, out string value)) return p;
 		string[] parts = value.Split('/');
 		if (parts.Length != 7) return p;
@@ -273,6 +282,7 @@ internal static class Settings
 		Streamer=B(dictionary,"streamer",false);
 		QuietNight=B(dictionary,"quietNight",true);
 		SoundPulse=B(dictionary,"soundPulse",false);
+		AvatarOsc=B(dictionary,"avatarOsc",false);
 		SleepMode=B(dictionary,"sleepMode",false);
 		LiveGlance=B(dictionary,"liveGlance",true);
 		IslandSize=F(dictionary,"islandSize",1.18f);
@@ -376,6 +386,7 @@ internal static class Settings
 				"streamer="+(Streamer?1:0),
 				"quietNight="+(QuietNight?1:0),
 				"soundPulse="+(SoundPulse?1:0),
+				"avatarOsc="+(AvatarOsc?1:0),
 				"sleepMode="+(SleepMode?1:0),
 				"liveGlance="+(LiveGlance?1:0),
 				"islandSize="+IslandSize.ToString(invariantCulture),
@@ -415,7 +426,11 @@ internal static class Settings
 				lines.Add("controller"+hand+"="+models[hand]);
 				profiles[ProfileKey(hand,models[hand])]=(hand==1?WristLeft:WristRight).Copy();
 			}
-			foreach(var profile in profiles)lines.Add(profile.Key+"="+Placement(profile.Value));
+			foreach(var profile in profiles)
+			{
+				if(profile.Key.StartsWith("trim.",StringComparison.Ordinal) && profile.Value.Matches(WristPlacement.Neutral))continue;
+				lines.Add(profile.Key+"="+Placement(profile.Value));
+			}
 			File.WriteAllLines(FilePath,lines);
 		}
 		catch (IOException)

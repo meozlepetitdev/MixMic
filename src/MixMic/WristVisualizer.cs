@@ -14,6 +14,22 @@ internal sealed partial class WristView
     private float wavePhase, energy;
     private bool night;
     internal bool MeterActive { get; private set; }
+    // Only coarse visual states leave MixMic. No media metadata or audio samples.
+    internal void UpdateAvatar(WristOsc output,int hand,WristPlacement placement,long now,bool facing)
+    {
+        int flags=facing && !Sleeping ? 1:0;
+        if(engine.VoiceMuted)flags|=2;
+        if(IslandShown && notice.Kind==IslandKind.Message)flags|=4;
+        foreach(var device in Devices)
+            if(device.Charging && device.Signal!=TrackerState.Disconnected){flags|=8;break;}
+        var theme=Settings.IslandColors && !night ? media.CoverPalette : null;
+        Color ink=(theme??ExpressiveTheme.AtWrist(DateTime.Now)).Accent;
+        int color=ink.GetSaturation()<.07f ? 5 : (int)Math.Round(ink.GetHue()*7/360)%7;
+        int level=(flags&1)!=0 && MeterActive && Settings.Visual!=WatchVisual.Off &&
+            media.Now?.Playing==true && !MotionPreferences.Reduced ?
+            Math.Max(1,Math.Min(6,(int)Math.Round(energy*6))):0;
+        output.Update(hand,placement,now,color,level,flags);
+    }
     // Settings illustration only. It must not activate audio capture.
     internal bool DisplaySample { get; set; }
 

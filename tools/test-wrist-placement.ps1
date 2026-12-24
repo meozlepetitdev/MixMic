@@ -2,6 +2,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $compiler = Join-Path $root 'build-tools\roslyn-5.12.0\package\tasks\net472\csc.exe'
 $pose = Join-Path $root 'src\MixMic\Pose.cs'
+$osc = Join-Path $root 'src\MixMic\WristOsc.cs'
 $view = Join-Path $root 'src\MixMic\WristView.cs'
 $tests = Join-Path $root 'tests\WristPlacementTests.cs'
 if (-not (Test-Path -LiteralPath $compiler)) {
@@ -23,7 +24,7 @@ try {
         $dimensions | ForEach-Object { $_.Line }
         '} }'
     )
-    & $compiler /nologo /target:exe /optimize+ /langversion:14.0 /reference:System.Drawing.dll ("/out:" + $output) $pose $tests $viewDimensions
+    & $compiler /nologo /target:exe /optimize+ /langversion:14.0 /reference:System.Drawing.dll ("/out:" + $output) $pose $osc $tests $viewDimensions
     if ($LASTEXITCODE -ne 0) { throw "Compilation du test de placement échouée ($LASTEXITCODE)." }
     & $output
     if ($LASTEXITCODE -ne 0) { throw "Test de placement échoué ($LASTEXITCODE)." }

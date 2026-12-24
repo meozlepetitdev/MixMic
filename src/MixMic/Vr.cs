@@ -42,7 +42,7 @@ internal sealed class VrDeviceStatus
 	}
 }
 
-internal class Vr
+internal partial class Vr
 {
 	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
 	private delegate int DDeviceClass(uint device);
@@ -109,6 +109,7 @@ internal class Vr
 	private bool dashboardSlide;
 	private readonly BatteryAlerts alerts = new BatteryAlerts();
 	public volatile VrDeviceStatus[] Devices = Array.Empty<VrDeviceStatus>();
+	private readonly WristOsc avatarOsc = new();
 	private WristPlacement appliedPlacement;
 	private float[] wristTransform = Pose.WristFromController;
 	private float wristScale = float.NaN;
@@ -863,6 +864,10 @@ internal class Vr
 
 	private void ReleaseWrist()
 	{
+		discovery.Dispose();
+		SelectProfile(null,view);
+		SetIntegratedCase(false);
+		avatarOsc.Dispose();
 		aimDevice = uint.MaxValue;
 		if (wrist != 0)
 		{
@@ -935,14 +940,15 @@ internal class Vr
 
 	private bool SubmitWristFrame(WristView frame, long now, bool full)
 	{
+		Rectangle dirty=full?new Rectangle(0,0,WristView.W,WristView.H):frame.DirtyPixels;
+		Bitmap bitmap=housing==null?frame.Image:housing.Compose(frame.Image,ref dirty);
 		if (!wristGpuFailed || now >= nextWristGpuAttempt)
 		{
-			Bitmap bitmap = frame.Image;
 			try
 			{
 				full |= wristGpu == null;
 				wristGpu ??= new GpuTexture(bitmap.Width, bitmap.Height, outputAdapter, gpu);
-				if (SubmitTexture(wrist, wristGpu, bitmap, full ? new Rectangle(0, 0, bitmap.Width, bitmap.Height) : frame.DirtyPixels))
+				if (SubmitTexture(wrist, wristGpu, bitmap, full ? new Rectangle(0, 0, bitmap.Width, bitmap.Height) : dirty))
 				{
 					wristGpuFailed = false;
 					watchScratch = null;
@@ -961,7 +967,7 @@ internal class Vr
 		}
 
 		lastWristRawUpload = now;
-		return Upload(wrist, frame.Image);
+		return Upload(wrist, bitmap);
 	}
 
 	private void WristClick(WristView view, string id, uint device)
@@ -1188,6 +1194,13 @@ internal class Vr
 
 	public void UpdateWrist(int hand, WristView v, int game = 0)
 	{
+		var detected=discovery.Poll(Connected && hand!=0 && Settings.AvatarOsc);
+		SelectProfile(detected,v);
+		bool useAuto=profile!=null && (!v.Adjusting || v.CalibrationHand==profile.Hand);
+		SetIntegratedCase(useAuto && profile.IntegratedCase);
+		if(useAuto)hand=profile.Hand;
+		avatarOsc.Configure(discovery.Port,detected!=null);
+		if (!Connected || hand==0 || !Settings.AvatarOsc) avatarOsc.Dispose();
 		long now = Stopwatch.GetTimestamp();
 		if(!Connected || hand==0)v.UpdateSleep(null,now,false);
 		if(!Connected || hand==0 || !Settings.SmartIsland)v.ResetIsland();
@@ -1271,9 +1284,10 @@ internal class Vr
 		float[] head = PoseOf(HmdIndex, headsetPose);
 		v.UpdateSleep(head,now);
 		float[] controller = PoseOf(device, watchPose);
-		if (!TryAlignWrist(v, hand, device, controller, head, placement, now) && controller != null)
+		bool solved=!useAuto || ApplyAuto(device,head,controller,now,v.CalibrationPlacement??AutoTrim);
+		if (!useAuto && !TryAlignWrist(v, hand, device, controller, head, placement, now) && controller != null)
 			ApplyWristPlacement(hand, device, placement,v.IslandScale);
-		bool tracked = head != null && controller != null && wristDevice == device && wristHand == hand &&
+		bool tracked = solved && head != null && controller != null && wristDevice == device && wristHand == hand &&
 			!float.IsNaN(wristScale);
 		bool facing = false;
 		if (tracked)
@@ -1321,16 +1335,17 @@ internal class Vr
 			bool valid = getControllerState(otherDevice, out WristControllerState state, 64);
 			if(!pressureGrip)state.GripPressure=0;
 			bool grabbed = v.Grabbing;
+			var anchor=useAuto?autoWorld:controller;
 			bool consumed=v.Adjusting
-				? v.UpdateGrab(device, otherDevice, controller, pointer, ray, wristScale,
+				? v.UpdateGrab(device, otherDevice, anchor, pointer, ray, wristScale,
 					aimCorrection.X, aimCorrection.Y, valid, state, head, now,pointerLocal)
-				: v.QuickGrab(hand,device,otherDevice,controller,pointer,pointerLocal,ray,wristScale,
+				: v.QuickGrab(hand,device,otherDevice,anchor,pointer,pointerLocal,ray,wristScale,
 					aimCorrection.X,aimCorrection.Y,valid,state,head,now);
 			if (consumed)
 			{
 				directPointer.Reset();
 				if (grabbed != v.Grabbing) Feedback(otherDevice, 1450, now);
-				if(v.Adjusting)ApplyWristPlacement(hand, device, v.CalibrationPlacement);
+				if(v.Adjusting && !useAuto)ApplyWristPlacement(hand, device, v.CalibrationPlacement);
 			}
 			else
 			{
@@ -1339,11 +1354,18 @@ internal class Vr
 				if (hit != "") WristClick(v, hit, otherDevice);
 			}
 		}
+		// Send the placement actually accepted by OpenVR, including grip edits.
+		if(Settings.AvatarOsc)
+		{
+			if(tracked)v.UpdateAvatar(avatarOsc,hand,appliedPlacement,now,wristFacing);
+			else avatarOsc.Dispose();
+		}
 		PointF? reference = null;
 		while (pollOverlay(wrist, ev, 64u))
 		{
 			int num5 = Marshal.ReadInt32(ev);
 			PointF p = new PointF(F(16), WristView.H - F(20));
+			if(housing!=null)p=WristCase.ScreenPoint(p);
 			switch (num5)
 			{
 			case 300:

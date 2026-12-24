@@ -11,6 +11,7 @@ internal sealed class WristPlacement
 	public float Pitch = -75f, Yaw = 0f, Roll = 0f;
 	public float Scale = 1f;
 	public static WristPlacement Default => new WristPlacement();
+	public static WristPlacement Neutral => new WristPlacement { Y=0, Z=0, Pitch=0 };
 	public WristPlacement Copy() => (WristPlacement)MemberwiseClone();
 	public bool SameTransform(WristPlacement p) => p != null && X == p.X && Y == p.Y && Z == p.Z &&
 		Pitch == p.Pitch && Yaw == p.Yaw && Roll == p.Roll;
