@@ -33,7 +33,6 @@ jobs:
           .\tools\build-wrist-lab.ps1 -Tests
           .\out\WristLabTests.exe .\out\MixMic\MixMic.exe
           if ($LASTEXITCODE -ne 0) { throw "Wrist Lab checks failed" }
-          .\tools\package-wrist-lab.ps1
       - name: Find release notes
         id: notes
         shell: pwsh
@@ -48,10 +47,9 @@ jobs:
           name: MixMic ${{ github.ref_name }}
           body_path: ${{ steps.notes.outputs.path }}
           fail_on_unmatched_files: true
+          # Wrist Lab is a development tool. Only distribute the MixMic runtime.
           files: |
             dist/MixMic-*.zip
             dist/MixMic-*.zip.sha256
-            dist/WristLab-*.zip
-            dist/WristLab-*.zip.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

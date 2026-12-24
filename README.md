@@ -11,7 +11,7 @@ The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.mat
 
 ## Watch faces and widgets
 
-The [MixMic release](https://github.com/meozlepetitdev/MixMic/releases/latest) includes an optional **Wrist Lab** download for trying the watch on a Windows desktop. Open a trusted MixMic build to use its renderer. [Wrist Lab guide](docs/WRIST-LAB.md)
+The [MixMic release](https://github.com/meozlepetitdev/MixMic/releases/latest) includes the SteamVR watch. Wrist Lab is for local development only.
 
 Aim at the watch with your other controller, hold the grip to move it and use the trigger while holding to resize. Save to keep the result for this controller model and wrist.
 

@@ -8,7 +8,7 @@ Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3
 
 ## Cadrans et widgets
 
-La [page de téléchargement](https://github.com/meozlepetitdev/MixMic/releases/latest) propose aussi [Wrist Lab](docs/WRIST-LAB.md). Cet émulateur facultatif charge le vrai cadran depuis une version de MixMic de confiance.
+La montre SteamVR est intégrée à [MixMic](https://github.com/meozlepetitdev/MixMic/releases/latest). Wrist Lab est réservé au développement local.
 
 Visez le cadran avec l’autre main. Maintenez le grip pour le déplacer et ajoutez la gâchette pour le redimensionner. Enregistrez pour retrouver ce placement avec ce modèle de manette sur ce poignet.
 
