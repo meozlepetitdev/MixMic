@@ -65,7 +65,9 @@ Les 15 sons de **Céleste** sont intégrés au programme. Les notifications d’
 
 Le **mode streamer** abrège les pseudos et les mentions reconnues des notifications Discord et VRChat et cache les avatars. Le texte des messages reste visible. Aucun historique consultable n’est créé.
 
-Le journal VRChat peut aussi signaler les changements de monde et les déconnexions. Pour les arrivées et départs, importe un fichier TXT contenant un pseudo ou un identifiant VRChat par ligne. La liste locale remplace la précédente. Les arrivées initiales sont ignorées pendant douze secondes. Le journal ne fournit pas de liste d’amis fiable.
+Le journal VRChat peut aussi signaler les changements de monde et les déconnexions. Pour les arrivées et les départs, copie l’[export des amis VRCX](https://github.com/vrcx-team/VRCX/blob/d3a4de583c45287e943147cf266d8d7418326478/src/views/Tools/dialogs/ExportFriendsListDialog.vue) complet, en CSV avec son en-tête ou en JSON. Dans **Montre › Filtres › Amis VRChat**, choisis **Coller VRCX**. Le bouton **Fichier** accepte aussi ces formats et les listes TXT avec un pseudo ou ID par ligne.
+
+MixMic reconnaît les anciens exports CSV conservés dans le fichier local sans les modifier. Chaque nouvel import VRCX valide remplace la liste par les identifiants uniques, sans les mémos. Le nombre de contacts s’affiche dans Filtres. Réimporte la liste après un changement d’amis. Les arrivées initiales sont ignorées pendant douze secondes.
 
 Les préférences de silence des serveurs et salons sont accessibles au client Discord. Elles ne figurent pas dans les trames XSOverlay. Le filtrage des MP individuels et des salons autorisés dépend de la version locale modifiée du plugin Equicord. Les MP de groupe sont exclus.
 

@@ -33,26 +33,41 @@ internal sealed class VrChatLog : IDisposable
     DateTime friendStamp,arrival,disconnect;
     bool wasRunning,disconnected;
     string lastRoom="";
-    internal static void ImportFriends(string source)
+    internal static void SaveFriends(HashSet<string> names)
     {
-        if(new FileInfo(source).Length>262144)throw new InvalidDataException();
-        var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach(string value in File.ReadLines(source))
-        {
-            string entry=value.Trim();
-            if(entry.Length>0 && entry.Length<=100)names.Add(entry);
-        }
+        if(names.Count==0)throw new InvalidDataException();
         Directory.CreateDirectory(Path.GetDirectoryName(FriendFile));
-        File.WriteAllLines(FriendFile,names);
+        string temp=FriendFile+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            File.WriteAllLines(temp,names);
+            if(new FileInfo(temp).Length>1048576)throw new InvalidDataException();
+            if(File.Exists(FriendFile))File.Replace(temp,FriendFile,null);
+            else File.Move(temp,FriendFile);
+        }
+        finally{File.Delete(temp);}
     }
+    // Older builds stored the VRCX header and full CSV rows verbatim in friends.txt.
+    // Re-read them locally without rewriting the user's only copy of the export.
+    internal static HashSet<string> LoadFriends()
+    {
+        var file=new FileInfo(FriendFile);
+        if(!file.Exists || file.Length==0 || file.Length>1048576)return new HashSet<string>();
+        return FriendExport.Read(FriendFile);
+    }
+
     void Refresh()
     {
         var stamp=File.GetLastWriteTimeUtc(FriendFile);
         if(stamp!=friendStamp)
         {
-            friends.Clear();
-            if(File.Exists(FriendFile) && new FileInfo(FriendFile).Length<=262144)
-                foreach(string entry in File.ReadLines(FriendFile))friends.Add(entry.Trim());
+            try
+            {
+                var loaded=LoadFriends();
+                friends.Clear();
+                friends.UnionWith(loaded);
+            }
+            catch(Exception){ /* Keep processing VRChat events if the old export is damaged. */ }
             friendStamp=stamp;
         }
         var apps=System.Diagnostics.Process.GetProcessesByName("VRChat");

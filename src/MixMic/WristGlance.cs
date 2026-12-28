@@ -18,7 +18,9 @@ internal sealed partial class WristView
     private readonly MotionSpring[] sections = new MotionSpring[5];
     private bool Folding => shellWidth.IsActive || shellHeight.IsActive || sections[4].IsActive || sections[0].IsActive;
     internal bool Capsule => shellHeight.Value<1 || shellHeight.Target==0 || Folding;
-    private float WatchRadius => 42+31*Unit(shellHeight.Value)+(IslandShown && Capsule?24*Unit(islandHeight.Value):0);
+    // The avatar glass uses 11.8 mm corners on a 43 mm wide face.
+    private float WatchRadius => Calibration?.Available==true && !Capsule ? W*11.8f/43 :
+        42+31*Unit(shellHeight.Value)+(IslandShown && Capsule?24*Unit(islandHeight.Value):0);
 
     // Reject the transparent corners without building a GraphicsPath per pointer sample.
     private static bool PillContains(RectangleF r,float radius,PointF p)

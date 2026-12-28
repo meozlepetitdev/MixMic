@@ -38,7 +38,7 @@ internal sealed partial class Panel
 	{
 		bool active = Wallpaper.Active;
 		bool editable = active && !PhotoBusy;
-		Button("photo-back", new RectangleF(32, 124, 55, 50), "", () => SettingsPage(1), glyph: "back", persist: false);
+		Button("photo-back", new RectangleF(32, 124, 55, 50), "", () => SettingsPage(ParentPage), glyph: "back", persist: false);
 		Text(L.T("Image de fond", "Background image"), new RectangleF(105, 121, 700, 57), 35, Theme.Text, true);
 
 		Card(new RectangleF(32, 194, 610, 416), Theme.SurfaceLow, 36);

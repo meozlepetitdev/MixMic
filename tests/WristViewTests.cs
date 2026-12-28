@@ -853,9 +853,11 @@ internal static class WristViewTests
         {
             screen.PreviewFaces();
             void PressAt(int x,int y){screen.Update();screen.Pointer(new Point(x,y),true);screen.Up();}
-            PressAt(780,147);
-            PressAt(1148,151);
-            PressAt(440,255);
+            PressAt(85,147);   // Placement
+            PressAt(394,432);  // Right wrist
+            PressAt(498,147);  // Smart Island
+            PressAt(440,335);  // Smart Glance
+            PressAt(365,147);  // Display
             PressAt(1110,345);
             PressAt(911,470);
             Settings.Load(engine);

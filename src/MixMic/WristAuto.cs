@@ -13,8 +13,9 @@ internal sealed class WristProfile
     internal float[] Offset;
     internal string Marker;
     internal bool IntegratedCase=>Marker!=null && Marker[3]=='3';
+    internal bool ContactPose=>Marker!=null && Marker[3]=='4';
     internal static bool IsMarker(string marker)=>marker!=null && marker.Length==55 &&
-        marker.StartsWith("MMW",StringComparison.Ordinal) && marker[3] is '2' or '3' &&
+        marker.StartsWith("MMW",StringComparison.Ordinal) && marker[3] is '2' or '3' or '4' &&
         marker[4]=='_' && marker[5] is 'L' or 'R' && marker[6]=='_';
     internal float Scale=1;
 
@@ -24,8 +25,9 @@ internal sealed class WristProfile
         var n=new short[12];
         for(int i=0;i<12;i++)
             if(!short.TryParse(marker.Substring(7+i*4,4),NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out n[i]))return null;
+        float widthMm=marker[3]=='4'?n[7]/100f:n[7];
         if(Math.Abs((int)n[0])>350 || Math.Abs((int)n[1])>350 || Math.Abs((int)n[2])>350 ||
-           n[7]<20 || n[7]>220 || n[8]<50 || n[8]>900 || n[9]<50 || n[9]>900 ||
+           widthMm<20 || widthMm>220 || n[8]<50 || n[8]>900 || n[9]<50 || n[9]>900 ||
            n[10]<30 || n[10]>700 || n[11]<200 || n[11]>5000)return null;
         if(scale<0)scale=-scale*1000/n[11];
         if(!(scale>=.025f && scale<=25))return null;
@@ -45,7 +47,7 @@ internal sealed class WristProfile
             k*(x*z-y*w),k*(y*z+x*w),1-k*(x*x+y*y),-n[2]*metres};
         if(!Pose.IsRigid(offset) || offset[3]*offset[3]+offset[7]*offset[7]+offset[11]*offset[11]>.25f*.25f)return null;
         return new WristProfile {Hand=marker[5]=='L'?1:2,Marker=marker,Scale=scale,Offset=offset,
-            Width=Math.Max(.034f,Math.Min(.16f,n[7]*metres)),Upper=n[8]*metres,Lower=n[9]*metres,
+            Width=Math.Max(.034f,Math.Min(.16f,widthMm*metres)),Upper=n[8]*metres,Lower=n[9]*metres,
             Shoulder=n[10]*metres,Eye=n[11]*metres};
     }
 }

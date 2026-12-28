@@ -28,7 +28,7 @@ internal sealed partial class WristView
 	public long SessionStart;
 	public bool TestVibration;
 	private bool sliding;
-	public bool Sliding => sliding;
+	public bool Sliding => sliding || devSliding;
 	private float startVolume;
 	private bool spotifySelected;
 	private int Percent => spotifySelected ? engine.Spotify.Percent : MusicLevel.Percent(engine.Volume);
@@ -56,6 +56,7 @@ internal sealed partial class WristView
 	{
 		Point p = Point.Truncate(point);
 		if (HeaderAction.Contains(p)) return "back";
+		if (Calibration?.Available==true && DevTool.Contains(p)) return "dev-open";
 		for (int i = 0; i < 3; i++)
 			if (TabBox(i).Contains(p)) return TabIds[i];
 		if (screen == Screen.Volume)
@@ -85,6 +86,11 @@ internal sealed partial class WristView
 
 	public void Slide(float x)
 	{
+		if (devSliding)
+		{
+			if (Calibrating) Calibration.Set(Math.Round((x-46)*Calibration.Limit/324*10)/10);
+			return;
+		}
 		if (!sliding || screen != Screen.Volume || float.IsNaN(x)) return;
 		float level = MusicLevel.Snap(((Waking ? WakeX(x) : x) - 46) / 324);
 		if (spotifySelected) engine.Spotify.Request(level);
@@ -93,6 +99,7 @@ internal sealed partial class WristView
 
 	public void EndSlide()
 	{
+		devSliding=false;
 		if (!sliding) return;
 		sliding = false;
 		if (!spotifySelected && startVolume != engine.Volume) Settings.Save(engine);
@@ -100,6 +107,12 @@ internal sealed partial class WristView
 
 	private void ClickTool(string id)
 	{
+		if (id=="dev-open" && Calibration?.Available==true)
+		{
+			EndSlide();
+			Calibration.Show(true);
+			return;
+		}
 		if (id == "back") { ChangeScreen(Screen.Player); return; }
 		int tab = Array.IndexOf(TabIds, id);
 		if (tab >= 0)
@@ -162,6 +175,11 @@ internal sealed partial class WristView
 	{
 		string Caption(int tab) => tab == 0 ? "Volume" : tab == 1 ? L.T("Alertes", "Alerts") : L.T("Chrono", "Timer");
 		DrawPageTitle(g, t, null, L.T("Outils", "Tools"), false, press);
+		if (Calibration?.Available==true)
+		{
+			ButtonShape(g,DevTool,"dev-open",t.TertiaryContainer,t.OnTertiaryContainer,30,press);
+			Label(g,"DEV",22,2,t.OnTertiaryContainer,DevTool,Center);
+		}
 		for (int i = 0; i < 3; i++)
 		{
 			Rectangle r = TabBox(i);

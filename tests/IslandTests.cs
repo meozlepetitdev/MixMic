@@ -219,6 +219,32 @@ internal static class IslandTests
         Settings.BatteryAlertsEnabled=true;
     }
 
+    static void CheckFriendExport()
+    {
+        const string id="usr_00000000-0000-4000-8000-000000000001";
+        const string other="usr_00000000-0000-4000-8000-000000000002";
+        const string header="UserID,DisplayName,Memo\r\n";
+        var csv=FriendExport.Parse("\uFEFF"+header+id+",\"Mira, 李\",\"Memo \"\"secret\"\", "+other+"\"\r\n"+id+",Mira,\r\n");
+        Check(csv.Count==1 && csv.Contains(id),"VRCX deduplicated and ignored names and memos");
+        var json=FriendExport.Parse("{\"friends\":[\""+id+"\",\""+other+"\"]}");
+        Check(json.Count==2 && json.Contains(id) && json.Contains(other),"VRCX JSON");
+        Check(FriendExport.Parse("Mira\nMira\n"+id,true).Count==2,"legacy TXT");
+        foreach(var bad in new[]{"","copied by accident",header,header+id+",Mira,\nwrong,Mira,",
+            "{\"friends\":[]}","{\"friends\":[null]}","{\"friends\":[\""+id+"\",\"oops\"]}"})
+        {
+            bool rejected=false;
+            try{FriendExport.Parse(bad);}catch(InvalidDataException){rejected=true;}
+            Check(rejected,"protect previous friend list");
+        }
+        var events=new System.Collections.Generic.List<string>();
+        using var log=new VrChatLog((name,kind)=>events.Add(kind+" "+name),csv);
+        const string prefix="2026.01.01 12:00:00 Log        -  [Behaviour] OnPlayer";
+        log.Accept(prefix+"Joined Mira ("+other+")",DateTime.UtcNow);
+        log.Accept(prefix+"Joined Renamed ("+id+")",DateTime.UtcNow);
+        log.Accept(prefix+"Left Renamed ("+id+")",DateTime.UtcNow);
+        Check(string.Join("|",events)=="join Renamed|leave Renamed","ID follows renamed friends only");
+    }
+
     static void CheckEvents()
     {
         var received=new System.Collections.Generic.List<string>();
@@ -314,9 +340,11 @@ internal static class IslandTests
     static void Main(string[] args)
     {
         if(Array.IndexOf(args,"--local-replay")>=0){ReplayLogs();return;}
+        if(Array.IndexOf(args,"--count-friends")>=0){Console.WriteLine("Local friend count: "+VrChatLog.LoadFriends().Count);return;}
         L.Set("fr");
         Settings.IslandSound=false;
         CheckPower();
+        CheckFriendExport();
         CheckEvents();
         foreach(string name in NotificationSound.Keys)
         {

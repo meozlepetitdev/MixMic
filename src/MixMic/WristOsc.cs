@@ -18,6 +18,20 @@ internal sealed class WristOsc : IDisposable
     private long nextLevel;
     private Socket socket;
     private bool dialOnly;
+    private bool markers;
+    private readonly byte[] markerPacket=Encoding.ASCII.GetBytes("/avatar/parameters/MMW_Stereo\0\0\0,F\0\0");
+    internal bool Markers(bool enabled)
+    {
+        markerPacket[markerPacket.Length-3]=(byte)(enabled?'T':'F');
+        try
+        {
+            socket??=new Socket(AddressFamily.InterNetwork,SocketType.Dgram,ProtocolType.Udp){Blocking=false};
+            socket.SendTo(markerPacket,vrchat);
+            markers=enabled;
+            return true;
+        }
+        catch(SocketException){return false;}
+    }
     internal void Configure(int port,bool auto)
     {
         if(port<1024 || port>65535)port=9000;
@@ -121,6 +135,7 @@ internal sealed class WristOsc : IDisposable
 
     public void Dispose()
     {
+        if(markers)Markers(false);
         if(socket==null)return;
         try {if(!dialOnly)Send(6,0);}
         catch(SocketException) {}

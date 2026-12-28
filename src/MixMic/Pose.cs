@@ -168,6 +168,15 @@ internal static class Pose
 		return true;
 	}
 
+	internal static WristPlacement FromMatrix(float[] m,float scale)
+	{
+		if (!IsRigid(m) || Math.Abs(m[3])>.2f || Math.Abs(m[7])>.2f || Math.Abs(m[11])>.2f ||
+			!(scale>=.75f && scale<=1.5f)) return null;
+		var p = new WristPlacement { X=m[3], Y=m[7], Z=m[11], Scale=scale };
+		SetRotation(p,m[2],m[6],m[10],m[4],m[5],m[8],m[0]);
+		return p;
+	}
+
 	private static void SetRotation(WristPlacement aligned, double m02, double m12, double m22,
 		double m10, double m11, double m20, double m00)
 	{
@@ -199,6 +208,12 @@ internal static class Pose
 	internal static void SmoothGrip(float[] filtered, float[] sample, double elapsed)
 	{
 		float weight = (float)(1 - Math.Exp(-Math.Max(0, elapsed) / .025));
+		BlendAxes(filtered,sample,weight);
+	}
+
+	internal static void NormalizeAxes(float[] pose)=>BlendAxes(pose,pose,0);
+	private static void BlendAxes(float[] filtered,float[] sample,float weight)
+	{
 		Vector Axis(int i) => (filtered[i] + weight * (sample[i] - filtered[i]),
 			filtered[i + 4] + weight * (sample[i + 4] - filtered[i + 4]),
 			filtered[i + 8] + weight * (sample[i + 8] - filtered[i + 8]));

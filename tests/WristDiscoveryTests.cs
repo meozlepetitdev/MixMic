@@ -96,6 +96,19 @@ internal static class WristDiscoveryTests
         Check(!first.IntegratedCase,"original Auto avatar keeps its existing case");
         s.Data=Body(Key.Replace("MMW2","MMW3"));
         Wait(w,p=>p?.IntegratedCase==true && p.Hand==1,"v3 selects integrated case");
+        s.Data=Body(Key.Replace("MMW2","MMW4").Replace("0044","1018"),extra:
+            ",\"MMW_TA_SenderLocalPositionX\":{\"VALUE\":[-0.032]},\"MMW_TC_SenderLocalPositionZ\":{\"VALUE\":[0.012]}");
+        var proto=Wait(w,p=>p?.ContactPose==true && !p.IntegratedCase,"v4 keeps Unity case");
+        var initial=w.InitialContacts(proto);
+        Check(initial!=null && initial[0]==-.032f && initial[8]==.012f && float.IsNaN(initial[4]),"signed seed with absent fields");
+        Check(w.InitialContacts(first)==null,"never seed from a different avatar");
+        Check(Math.Abs(proto.Width-.0412f)<1e-6f,"v4 width in hundredths of mm");
+        Check(!w.StereoSupported(proto),"original v4 without stereo cannot capture");
+        s.Data=Body(proto.Marker,extra:",\"MMW_Stereo\":{\"TYPE\":\"F\"}");
+        Wait(w,p=>ReferenceEquals(p,proto) && w.StereoSupported(p),"v4 local stereo parameter");
+        Check(!w.StereoSupported(first),"wrong profile cannot borrow the stereo parameter");
+        s.Data=Body(proto.Marker);
+        Wait(w,p=>p!=null && !w.StereoSupported(p),"removed parameter invalidates stereo");
         s.Data=Body(Key,extra:",\""+Key.Replace("MMW2","MMW3")+"\":{}");
         Wait(w,p=>p==null,"mixed case profiles rejected");
         s.Data=Body(Key.Replace("_L_","_R_"),"null");

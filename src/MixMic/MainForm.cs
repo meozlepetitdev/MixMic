@@ -537,6 +537,7 @@ internal class MainForm : Form
 		tray.Icon?.Dispose();
 		tray.Dispose();
 		Settings.Save(engine);
+		vr.Dev.Flush();
 		vr.Close();
 		islandServer.Dispose();
 		lyrics.Dispose();
@@ -660,6 +661,11 @@ internal class MainForm : Form
 			num = Math.Min(wristView.Starting || vr.WristCompatibility ? 33 : 16, num);
 		else if (vr.WristShown && wristView.MeterActive)
 			num = Math.Min(33, num);
+		// Acquisition hides the watch, so its polling cadence cannot depend on WristShown.
+		if (vr.Stereo.Measuring || (vr.Stereo.Applied && vr.WristShown))
+			num = Math.Min(num, 12);
+		else if (vr.PrototypeA && vr.WristShown)
+			num = Math.Min(num, 10);
 		if (timer.Interval != num)
 		{
 			timer.Interval = num;

@@ -14,6 +14,9 @@ $options=@('/nologo','/langversion:14','/optimize+','/platform:x64','/utf8output
     (Join-Path $root 'dev\fixtures\DemoSleeves.cs'))
 $options+=Get-ChildItem (Join-Path $root 'dev\WristLab') -Filter '*.cs' -File | ForEach-Object FullName
 $localExe=Join-Path $root 'out\MixMic\MixMic.exe'
+$framework='C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1'
+if(!(Test-Path $framework)){$framework='C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8'}
+$options+=@((Join-Path $root 'src\MixMic\FriendExport.cs'),('/reference:'+(Join-Path $framework 'Microsoft.VisualBasic.dll')))
 if (Test-Path -LiteralPath $localExe) {
     $stamp=Join-Path $root 'out\WristLab.default'
     if (!$ReleaseHash) { $ReleaseHash=(Get-FileHash -LiteralPath $localExe -Algorithm SHA256).Hash }

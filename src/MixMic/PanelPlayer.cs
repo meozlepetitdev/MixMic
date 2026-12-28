@@ -232,14 +232,11 @@ internal sealed partial class Panel
 		Card(new RectangleF(896, 234, 48, 48), Theme.SurfaceHigh, 17);
 		Glyph(g, "watch", 920, 258, 27, Theme.OnTertiaryContainer);
 		Text(L.T("Montre SteamVR", "SteamVR watch"), new RectangleF(956, 233, 250, 49), 23, Theme.OnTertiaryContainer, true);
-		string[] wrists = { L.T("Arrêt", "Off"), L.T("Gauche", "Left"), L.T("Droite", "Right") };
-		for (int i = 0; i < wrists.Length; i++)
-		{
-			int hand = i;
-			Button("wrist-" + i, new RectangleF(895 + i * 104, 306, 101, 57), wrists[i],
-				() => Settings.Wrist = hand, selected: Settings.Wrist == hand,
-				restRadius: 28, joinLeft: i > 0, joinRight: i < wrists.Length - 1);
-		}
+		var layout = Settings.Layout;
+		Button("lyrics-on-watch", new RectangleF(895, 306, 152, 57), L.T("Paroles", "Lyrics"),
+			() => layout.Lyrics = true, selected: layout.Lyrics, restRadius: 28, joinRight: true);
+		Button("widgets-on-watch", new RectangleF(1052, 306, 152, 57), L.T("Widgets", "Widgets"),
+			() => layout.Lyrics = false, selected: !layout.Lyrics, restRadius: 28, joinLeft: true);
 
 		Card(new RectangleF(877, 406, 347, 88), Theme.SurfaceHigh, 24);
 		Toggle("lyrics-online", new RectangleF(880, 409, 341, 81), L.T("Paroles en ligne", "Online lyrics"),
@@ -248,13 +245,9 @@ internal sealed partial class Panel
 				Settings.Lyrics = !Settings.Lyrics;
 				if (Lyrics != null) { Lyrics.Enabled = Settings.Lyrics; Lyrics.Wake(); }
 			});
-		if (Settings.Wrist != 0)
-			Button("lyrics-placement", new RectangleF(877, 511, 347, 51), L.T("Placer la montre", "Watch placement"), () =>
-			{
-				placementHand = Settings.Wrist;
-				Navigate(7);
-				SettingsPage(2);
-			}, glyph: "sliders", restRadius: 26, persist: false);
+		Button("lyrics-placement", new RectangleF(877, 511, 347, 51),
+			Settings.Wrist == 0 ? L.T("Activer la montre", "Enable the watch") : L.T("Configurer le cadran", "Edit watch face"),
+			() => Navigate(WatchTab, Settings.Wrist == 0 ? 0 : 5), glyph: "sliders", restRadius: 26, persist: false);
 	}
 
 	private LyricsSet LyricsForTrack(NowPlaying track)

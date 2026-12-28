@@ -57,7 +57,7 @@ internal sealed partial class WristView
     internal void UpdateSleep(float[] head, long now, bool connected = true)
     {
         bool previous = Sleeping;
-        sleep.Step(head,now, connected && Settings.SleepMode && Settings.Wrist != 0 && !Adjusting && !Grabbing);
+        sleep.Step(head,now, connected && Settings.SleepMode && Settings.Wrist != 0 && !Adjusting && !Grabbing && !Calibrating);
         if (Inbox != null) Inbox.Sleeping = Sleeping;
         if (previous == Sleeping) return;
         hasImage = false;

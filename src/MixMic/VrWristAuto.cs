@@ -8,6 +8,25 @@ internal partial class Vr
 {
     private readonly WristDiscovery discovery=new();
     private readonly WristAuto arm=new();
+    private readonly WristTriad triad=new();
+    private readonly WristMotion motion=new();
+    private readonly float[] hybridSample=new float[12];
+    internal readonly WristCalibration Dev=new(RequestedLead());
+    private static double? RequestedLead()
+    {
+        foreach(string arg in Environment.GetCommandLineArgs())
+            if(arg.StartsWith("--pose-lead-ms=",StringComparison.Ordinal) &&
+                double.TryParse(arg.Substring(15),System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,out double value) && value>=0 && value<=25)
+                return value;
+        return null;
+    }
+    private readonly float[] contactPoints=new float[9];
+    private WristContacts contactSource;
+    private float[] contactSeed;
+    internal bool UsingContacts { get; private set; }
+    internal bool PrototypeA=>profile?.ContactPose==true;
+    internal int ContactState=>!PrototypeA ? 0 : contactSource?.Listening!=true ? 1 : UsingContacts ? 3 : 2;
     private WristProfile profile;
     private uint gripDevice=uint.MaxValue;
     private long solvedAt;
@@ -19,6 +38,7 @@ internal partial class Vr
     private string autoModel;
     private readonly WristTrim trim=new();
     private readonly float[] adjustedWorld=new float[12];
+    private readonly float[] mountedWorld=new float[12];
     private WristCase housing;
     private void SetIntegratedCase(bool active)
     {
@@ -36,6 +56,13 @@ internal partial class Vr
     {
         string model=next==null?null:Settings.Model(next.Hand);
         if(ReferenceEquals(next,profile) && model==autoModel)return;
+        if(Stereo.Active)CancelStereo();
+        triad.Reset();
+        Dev.ResetSource();
+        UsingContacts=false;
+        contactSource?.Dispose();
+        contactSeed=null;
+        contactSource=next?.ContactPose==true ? new WristContacts():null;
         if(profile?.Marker!=next?.Marker || model!=autoModel)
         {
             autoModel=model;
@@ -52,6 +79,11 @@ internal partial class Vr
             view?.ResetGrab(true);
         }
         profile=next;
+        Dev.Mount.Bind(profile,AutoTrim);
+        Stereo.Bind(profile);
+        Dev.Hybrid.Reset();
+        motion.Reset();
+        Dev.SyncMode(Stereo.Saved);
     }
 
     private unsafe bool ResolveGrip(uint device)
@@ -72,12 +104,17 @@ internal partial class Vr
     {
         if(controller==null || head==null)
         {
+            Dev.Hybrid.Close();
+            Dev.NoTracking();
+            UsingContacts=false;
+            triad.Reset();
             solvedAt=0;
             gripDevice=uint.MaxValue;
             return false;
         }
         if(gripDevice!=device)
         {
+            triad.Reset();
             if(!ResolveGrip(device))
             {
                 // Older drivers may only report a raw pose. Use the
@@ -92,14 +129,52 @@ internal partial class Vr
         }
         double dt=solvedAt==0?0:(now-solvedAt)/(double)Stopwatch.Frequency;
         Pose.Mul(controller,gripInDevice,gripWorld);
-        if(!arm.Solve(profile,head,gripWorld,dt,autoWorld)){solvedAt=0;return false;}
+        UsingContacts=false;
+        if(contactSource?.Listening==true)
+        {
+            var seed=discovery.InitialContacts(profile);
+            if(seed!=contactSeed)contactSource.Seed(contactSeed=seed);
+            long at=contactSource.Snapshot(contactPoints,out long packets);
+            triad.LeadMs=Stereo.Active || Stereo.Saved || Dev.Mount.Dragging?0:Dev.Effective;
+            long start=Stopwatch.GetTimestamp();
+            UsingContacts=triad.Solve(profile,gripWorld,contactPoints,at,start,autoWorld);
+            Dev.Observe(contactPoints,packets,at,triad.LastGoodAt,start,Stopwatch.GetTimestamp(),UsingContacts,triad.Predicted);
+        }
+        if(UsingContacts)arm.Reset();
+        else if(Stereo.Applied || Stereo.Measuring){Dev.Hybrid.Close();solvedAt=0;return false;}
+        else if(!arm.Solve(profile,head,gripWorld,dt,autoWorld)){solvedAt=0;return false;}
         solvedAt=now;
+        // Measurements must never inherit photo, hand trim or scale from another mode.
+        if(Stereo.Measuring){motion.Reset();return true;}
+        if(Stereo.Applied)
+        {
+            Stereo.Apply(gripWorld,autoWorld,adjustedWorld);
+            if(dt<=0 || Dev.Bypass || Stereo.Ready)motion.Reset();
+            if(!Dev.Bypass && !Stereo.Ready)
+            {
+                if(Dev.Automatic)Array.Copy(adjustedWorld,hybridSample,12);
+                motion.Apply(adjustedWorld,now,Dev.Effective,Dev.Automatic?Dev.Hybrid.Level:Dev.Smoothing);
+                if(Dev.Automatic)
+                    Dev.Hybrid.Tick(motion,head,hybridSample,profile.Width*Stereo.Scale,now,dt,
+                        wristShown && wristFacing && StereoAvailable && !dashboardVisible() && !wristGpuFailed,
+                        outputAdapter,wristGpu);
+            }
+            else Dev.Hybrid.Close();
+        }
+        else
+        {
+            if(PrototypeA)
+            {
+                Dev.Mount.Apply(gripWorld,autoWorld,mountedWorld);
+                Array.Copy(mountedWorld,autoWorld,12);
+            }
+            trim.Apply(autoWorld,correction,adjustedWorld);
+        }
         // Submit the *changing* forearm estimate relative to this frame's
         // device. SteamVR still provides its compositor pose prediction.
-        trim.Apply(autoWorld,correction,adjustedWorld);
         Pose.Mul(Pose.Inverse(controller,deviceInverse),adjustedWorld,autoLocal);
         if(!Pose.IsRigid(autoLocal) || relative(wrist,device,autoLocal)!=0)return false;
-        float width=profile.Width*correction.Scale;
+        float width=profile.Width*(Stereo.Applied?Stereo.Scale:correction.Scale*(PrototypeA?Dev.Mount.Scale:1f));
         float scale=width/WristView.WidthMeters;
         if(scale!=wristScale && setWidth(wrist,width*(housing==null?1:WristCase.Ratio))!=0)return false;
         if(wristDevice!=device || wristHand!=profile.Hand)

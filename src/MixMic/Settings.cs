@@ -34,6 +34,10 @@ internal static class Settings
 	public static float WristBrightness=1f;
 	public static volatile bool Streamer, QuietNight=true, SoundPulse;
 	public static bool AvatarOsc;
+	public static bool FreeWrist;
+	public static int PoseLeadHundredths;
+	public static int WristDelay100=1000, WristSmoothing=2;
+	public static bool HybridWatch=true;
 	public static bool SleepMode, LiveGlance=true;
 	public static float IslandSize=1.18f;
 	public static volatile float IslandGain=.6f;
@@ -62,6 +66,14 @@ internal static class Settings
 	private static readonly Dictionary<string,WristPlacement> profiles=new Dictionary<string,WristPlacement>();
 	private static readonly string[] models={"","",""};
 	internal static string Model(int hand)=>models[hand];
+	internal static string MountKey(string marker)=>"mount."+marker+"."+BitConverter.ToString(
+		System.Text.Encoding.UTF8.GetBytes(Model(marker[5]=='L'?1:2))).Replace("-","");
+	internal static WristPlacement Mount(string key)=>profiles.TryGetValue(key,out var v)?v:null;
+	internal static void SetMount(string key,WristPlacement p)
+	{
+		if(p==null)profiles.Remove(key);
+		else profiles[key]=p;
+	}
 	internal static WristPlacement AutoTrim(string marker)
 	{
 		string key="trim."+marker+"."+BitConverter.ToString(
@@ -95,7 +107,7 @@ internal static class Settings
 			models[hand]=data.TryGetValue("controller"+hand,out var model) && model.Length<=72?model:"";
 		foreach(string key in data.Keys)
 			if(profiles.Count<64 && key.Length<=450 &&
-				System.Text.RegularExpressions.Regex.IsMatch(key,@"^(?:profile[12]\.[A-F0-9]+|trim\.MMW[23]_[LR]_[A-F0-9]{48}\.[A-F0-9]*)$"))
+				System.Text.RegularExpressions.Regex.IsMatch(key,@"^(?:profile[12]\.[A-F0-9]+|(?:trim|mount|stereo)\.MMW[234]_[LR]_[A-F0-9]{48}\.[A-F0-9]*)$"))
 				profiles[key]=Placement(data,key);
 	}
 
@@ -148,7 +160,7 @@ internal static class Settings
 
 	private static WristPlacement Placement(Dictionary<string, string> d, string key)
 	{
-		WristPlacement p = key.StartsWith("trim.",StringComparison.Ordinal) ? WristPlacement.Neutral : WristPlacement.Default;
+		WristPlacement p = key.StartsWith("profile",StringComparison.Ordinal) || key.StartsWith("wrist",StringComparison.Ordinal) ? WristPlacement.Default : WristPlacement.Neutral;
 		if (!d.TryGetValue(key, out string value)) return p;
 		string[] parts = value.Split('/');
 		if (parts.Length != 7) return p;
@@ -283,6 +295,13 @@ internal static class Settings
 		QuietNight=B(dictionary,"quietNight",true);
 		SoundPulse=B(dictionary,"soundPulse",false);
 		AvatarOsc=B(dictionary,"avatarOsc",false);
+		FreeWrist=B(dictionary,"freeWrist",!AvatarOsc);
+		PoseLeadHundredths=dictionary.TryGetValue("poseLead100",out var savedLead) &&
+			int.TryParse(savedLead,out int nLead) && nLead>=0 && nLead<=2500 ? nLead : 0;
+		WristDelay100=dictionary.TryGetValue("wristDelay100",out var delay) &&
+			int.TryParse(delay,out int delay100) && delay100>=0 && delay100<=4000 ? delay100 : 1000;
+		WristSmoothing=dictionary.ContainsKey("wristSmoothing")?Option(dictionary,"wristSmoothing",3):2;
+		HybridWatch=B(dictionary,"hybridWatch",true);
 		SleepMode=B(dictionary,"sleepMode",false);
 		LiveGlance=B(dictionary,"liveGlance",true);
 		IslandSize=F(dictionary,"islandSize",1.18f);
@@ -387,6 +406,11 @@ internal static class Settings
 				"quietNight="+(QuietNight?1:0),
 				"soundPulse="+(SoundPulse?1:0),
 				"avatarOsc="+(AvatarOsc?1:0),
+				"freeWrist="+(FreeWrist?1:0),
+				"poseLead100="+PoseLeadHundredths.ToString(invariantCulture),
+				"wristDelay100="+WristDelay100.ToString(invariantCulture),
+				"wristSmoothing="+WristSmoothing.ToString(invariantCulture),
+				"hybridWatch="+(HybridWatch?1:0),
 				"sleepMode="+(SleepMode?1:0),
 				"liveGlance="+(LiveGlance?1:0),
 				"islandSize="+IslandSize.ToString(invariantCulture),

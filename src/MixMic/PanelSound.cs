@@ -192,21 +192,22 @@ internal sealed partial class Panel
 
 	private void DrawPerformance()
 	{
-		Card(new RectangleF(32, 122, 389, 236));
-		Card(new RectangleF(435, 122, 389, 236), Theme.Container);
-		Card(new RectangleF(838, 122, 410, 236));
-		Text("CPU", new RectangleF(54, 140, 180, 34), 23, Theme.Text, true);
-		Text(SoundPercent(perf.CpuNow), new RectangleF(230, 138, 166, 42), 31, Theme.Accent, true, StringAlignment.Far);
-		SoundHistory(new RectangleF(54, 198, 344, 134), perf.Cpu, Theme.Accent);
-		Text("GPU", new RectangleF(457, 140, 160, 34), 23, Theme.Text, true);
-		Text(SoundPercent(perf.GpuNow), new RectangleF(620, 138, 180, 42), 31, Theme.Alternate, true, StringAlignment.Far);
-		SoundHistory(new RectangleF(457, 198, 344, 134), perf.Gpu, Theme.Alternate);
-		Text(L.T("Mémoire", "Memory"), new RectangleF(862, 140, 358, 36), 23, Theme.Text, true);
+		DrawSettingsTabs();
+		Card(new RectangleF(32, 192, 389, 176));
+		Card(new RectangleF(435, 192, 389, 176), Theme.Container);
+		Card(new RectangleF(838, 192, 410, 176));
+		Text("CPU", new RectangleF(54, 207, 180, 34), 23, Theme.Text, true);
+		Text(SoundPercent(perf.CpuNow), new RectangleF(230, 205, 166, 42), 31, Theme.Accent, true, StringAlignment.Far);
+		SoundHistory(new RectangleF(54, 260, 344, 86), perf.Cpu, Theme.Accent);
+		Text("GPU", new RectangleF(457, 207, 160, 34), 23, Theme.Text, true);
+		Text(SoundPercent(perf.GpuNow), new RectangleF(620, 205, 180, 42), 31, Theme.Alternate, true, StringAlignment.Far);
+		SoundHistory(new RectangleF(457, 260, 344, 86), perf.Gpu, Theme.Alternate);
+		Text(L.T("Mémoire", "Memory"), new RectangleF(862, 205, 358, 36), 23, Theme.Text, true);
 		Text(perf.RamUsedGo.ToString("0.0") + " / " + perf.RamTotalGo.ToString("0.0") + L.T(" Go", " GB"),
-			new RectangleF(862, 192, 358, 44), 27, Theme.Text, true);
-		Bar(new RectangleF(862, 244, 360, 12), perf.RamPct / 100, Theme.Accent);
+			new RectangleF(862, 241, 358, 44), 27, Theme.Text, true);
+		Bar(new RectangleF(862, 293, 360, 12), perf.RamPct / 100, Theme.Accent);
 		Text("VRAM  " + perf.VramUsedGo.ToString("0.0") + " / " + perf.VramTotalGo.ToString("0.0") + L.T(" Go", " GB"),
-			new RectangleF(862, 274, 358, 42), 18, Theme.Muted);
+			new RectangleF(862, 312, 358, 42), 18, Theme.Muted);
 		Card(new RectangleF(32, 374, 594, 246), Theme.Container);
 		Card(new RectangleF(642, 374, 606, 246));
 		Text(L.T("Activité GPU", "GPU activity"), new RectangleF(56, 390, 548, 35), 24, Theme.Text, true);

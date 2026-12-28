@@ -17,12 +17,14 @@ internal sealed partial class Panel : IDisposable
 	private static readonly Rectangle Content = new Rectangle(24, 114, 1232, 513);
 	private static readonly Rectangle[] Changed = { Canvas };
 	private static readonly Rectangle[] Unchanged = Array.Empty<Rectangle>();
+	private const int WatchTab = 11;
 	private static readonly (int Page, string Fr, string En, string Glyph)[] Destinations =
 	{
 		(0, "Lecteur", "Player", "music"),
 		(1, "Mixage", "Mixer", "mix"),
 		(8, "Paroles", "Lyrics", "lyrics"),
 		(4, "Micro", "Mic", "mic"),
+		(WatchTab, "Montre", "Watch", "watch"),
 		(7, "Réglages", "Settings", "settings")
 	};
 
@@ -113,6 +115,8 @@ internal sealed partial class Panel : IDisposable
 		this.vr = vr;
 		this.media = media;
 		this.perf = perf;
+		try { friendCount=VrChatLog.LoadFriends().Count; }
+		catch(Exception) { friendResult=L.T("Liste illisible. Colle un nouvel export VRCX.","Unreadable list. Paste a fresh VRCX export."); }
 		SetScale(1);
 	}
 
@@ -154,19 +158,21 @@ internal sealed partial class Panel : IDisposable
 		1 or 2 => 1,
 		8 => 2,
 		4 or 5 or 10 => 3,
-		6 or 7 or 9 => 4,
+		WatchTab => 4,
+		6 or 7 or 9 => 5,
 		_ => 0
 	};
 
-	private void Navigate(int target)
+	private void Navigate(int target, int section = 0)
 	{
-		if (page == target && settingsPage == 0) return;
+		if (page == target && settingsPage == section) return;
+		LeaveSection();
 		long now = Stopwatch.GetTimestamp();
 		BeginMotion(now, delayMixer: target == 0);
 		Move(ref railMotion, Group(target), MotionTokens.DesktopSpatialDefault, now);
 		page = target;
 		ReleaseFacePreview();
-		settingsPage = 0;
+		settingsPage = section;
 		focus = hover = "";
 		invalid = true;
 	}
@@ -273,7 +279,7 @@ internal sealed partial class Panel : IDisposable
 			else
 			{
 				LyricsSet set = LyricsForTrack(track);
-				Mix(set); Mix(Settings.Lyrics); Mix(Settings.Wrist);
+				Mix(set); Mix(Settings.Lyrics); Mix(Settings.Wrist); Mix(Settings.Layout.Lyrics);
 				if (set?.State == LyricsSet.Synced)
 				{
 					int line = set.LineAt(position);
@@ -308,14 +314,32 @@ internal sealed partial class Panel : IDisposable
 			Mix(perf.Version);
 			break;
 		case 7:
+		case WatchTab:
+			if (page == WatchTab)
+			{
+				Mix(Settings.FreeWrist); Mix(Settings.AvatarOsc); Mix(vr.AutoHand); Mix(vr.ContactState);
+				Mix(vr.Stereo.Saved); Mix(vr.Stereo.Active); Mix(vr.Stereo.Ready);
+				if (settingsPage == 0)
+				{
+					Mix(vr.StereoWatchRecognized); Mix(vr.StereoAvailable); Mix(vr.Stereo.Status); Mix(vr.Stereo.Count);
+					Mix(vr.Stereo.WidthMm); Mix(vr.Stereo.ErrorPixels); Mix(vr.Stereo.CaptureMs);
+					Mix(vr.Dev.Open); Mix(EditingHand);
+				}
+			}
+			if (settingsPage == 11)
+			{
+				Mix(Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 8));
+				Mix(vr.Dev.Open); Mix(vr.Dev.Lead); Mix(vr.Dev.Bypass); Mix(vr.Dev.Recording);
+				Mix(vr.Dev.Sync); Mix(vr.Dev.Smoothing); Mix(vr.Dev.Unsaved);
+				Mix(vr.Dev.Automatic);
+			}
 			Mix(Auto); Mix(NoiseSuppression); Mix(StartWithWindows); Mix(Settings.CloseToTray); Mix(Settings.WristAmoled);
 			Mix(Settings.CustomColor); Mix(Settings.Updates); Mix(Settings.Wrist); Mix(Settings.Lyrics); Mix(Settings.Lang);
 			if (settingsPage >= 7 && settingsPage<=10)
 			{
-				Mix(Settings.AvatarOsc); Mix(vr.AutoHand);
 				Mix(Settings.IslandSize); Mix(Settings.SleepMode); Mix(Settings.LiveGlance); Mix(Settings.SmartGlance);
 				Mix(Settings.WristBrightness);Mix(Settings.SmartDnd);Mix(Settings.GroupMessages);
-				Mix(Settings.Streamer); Mix(Settings.SoundDevice); Mix(Settings.SilentSounds); Mix(Settings.CustomSounds); Mix(friendResult);
+				Mix(Settings.Streamer); Mix(Settings.SoundDevice); Mix(Settings.SilentSounds); Mix(Settings.CustomSounds); Mix(friendResult); Mix(friendCount);
 				Mix(Settings.SoundPulse); Mix(Settings.QuietNight); Mix(Settings.IslandGain); Mix(NotificationSound.Status); Mix(tone);
 				Mix(Settings.SmartIsland); Mix(Settings.IslandColors); Mix(Settings.IslandTrackers);
 				Mix(Settings.IslandSocket); Mix(IslandServer?.Running==true); Mix(IslandServer?.Failed==true);
@@ -323,7 +347,7 @@ internal sealed partial class Panel : IDisposable
 			}
 			if (settingsPage == 5 || settingsPage == 6)
 			{
-				Mix(Settings.Visual); Mix(Settings.Light); Mix(Settings.SmartGlance);
+				Mix(Settings.Visual); Mix(Settings.Light); Mix(Settings.WristBrightness);
 				Mix(Settings.Face); Mix(Settings.Layout.Code); Mix(Settings.SmartWrist); Mix(Settings.ClockStyle);
 				Mix(vr.Devices); Mix(DateTime.Now.Ticks / TimeSpan.TicksPerMinute);
 				var preview = media.Now;
@@ -393,6 +417,7 @@ internal sealed partial class Panel : IDisposable
 		case 10: DrawVoiceChanger(); break;
 		case 6: DrawPerformance(); break;
 		case 7: DrawSettings(); break;
+		case WatchTab: DrawWatch(); break;
 		case 8: DrawLyrics(); break;
 		case 9: DrawAbout(); break;
 		default: DrawPlayer(); break;
@@ -436,7 +461,8 @@ internal sealed partial class Panel : IDisposable
 			6 => L.T("Performances", "Performance"),
 			7 => L.T("Réglages", "Settings"),
 			8 => L.T("Paroles", "Lyrics"),
-			9 => L.T("À propos", "About"),
+			9 => L.T("Mises à jour", "Updates"),
+			WatchTab => WatchCaption(),
 			_ => L.T("En lecture", "Now playing")
 		};
 		Text(caption, new RectangleF(104, 67, 230, 23), 16, Theme.Muted);
@@ -456,7 +482,7 @@ internal sealed partial class Panel : IDisposable
 
 	private void DrawNavigation()
 	{
-		RectangleF around = new RectangleF(287, 632, 706, 78);
+		RectangleF around = new RectangleF(220, 632, 840, 78);
 		Card(around, Theme.SurfaceHigh, 30);
 		float step = around.Width / Destinations.Length;
 		float indicatorX = around.X + step * Math.Max(-.1f, Math.Min(Destinations.Length - .9f, railMotion.Value)) + step / 2;
@@ -614,6 +640,13 @@ internal sealed partial class Panel : IDisposable
 		if (key == Keys.Escape && (drag != null || held != null))
 		{
 			CancelPointer();
+			return true;
+		}
+		if (key == Keys.Escape && page == WatchTab && settingsPage == 0 && (forgetStereo || vr.Stereo.Active))
+		{
+			if (forgetStereo) forgetStereo = false;
+			else vr.CancelStereo();
+			invalid = true;
 			return true;
 		}
 		if (key == Keys.Escape && settingsPage != 0)
@@ -863,15 +896,34 @@ internal sealed partial class Panel : IDisposable
 			Card(new RectangleF(r.X, r.Y, width, r.Height), color ?? Theme.Accent, r.Height / 2);
 	}
 
+	// Section links stay visually distinct from segmented value selectors and actions.
+	private void SectionLink(string id, RectangleF area, string label, bool selected, Action open)
+	{
+		Add(id, area, open, persist: false);
+		if (!connectedMotion.TryGetValue(id, out var motion))
+			motion = (new MotionSpring(selected ? 1 : 0), new MotionSpring(selected ? 1 : 0));
+		AdvanceControl(ref motion.Shape, selected ? 1 : 0, MotionTokens.DesktopSpatialFast);
+		AdvanceControl(ref motion.Color, selected ? 1 : 0, MotionTokens.DesktopEffectsFast);
+		connectedMotion[id] = motion;
+		float pulse = Clamp(PressLevel(id));
+		var box = RectangleF.Inflate(area, -3, -3);
+		if (hover == id || pulse > 0) Card(box, Color.FromArgb(20 + (int)(18 * pulse), Theme.Text), 19);
+		if (focus == id) MaterialPaint.Stroke(g, box, 19, Theme.Focus, 2);
+		Color ink = ExpressiveTheme.Blend(Theme.Muted, Theme.Accent, Clamp(motion.Color.Value));
+		Text(label, area, 17, ink, true, StringAlignment.Center);
+		float width = Math.Min(area.Width - 32, 76) * motion.Shape.Value;
+		if (width > .5f) Card(new RectangleF(area.X + (area.Width - width) / 2, area.Bottom - 5, width, 4), Theme.Accent, 2);
+	}
+
 	private void SectionTabs(RectangleF r, params (int Page, string Label)[] tabs)
 	{
+		Card(r, Theme.SurfaceLow, 25);
 		float w = r.Width / tabs.Length;
 		for (int i = 0; i < tabs.Length; i++)
 		{
 			var tab = tabs[i];
-			Button("page-" + tab.Page, new RectangleF(r.X + w * i, r.Y, w - 3, r.Height),
-				tab.Label, () => Navigate(tab.Page), selected: page == tab.Page, restRadius: r.Height / 2,
-				joinLeft: i > 0, joinRight: i < tabs.Length - 1);
+			SectionLink("page-" + tab.Page, new RectangleF(r.X + w * i, r.Y, w, r.Height),
+				tab.Label, page == tab.Page, () => Navigate(tab.Page));
 		}
 	}
 

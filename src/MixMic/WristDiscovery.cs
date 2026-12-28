@@ -30,11 +30,26 @@ internal sealed class WristDiscovery : IDisposable
         internal readonly string Marker;
         internal readonly float Scale;
         internal readonly WristProfile Profile;
+        internal readonly float[] InitialContacts;
+        internal readonly bool Stereo;
         internal readonly long Stamp=Stopwatch.GetTimestamp();
-        internal State(int port,string marker,float scale,State old)
+        internal State(int port,string marker,float scale,State old,Node parameters)
         {
             Port=port; Marker=marker; Scale=scale;
             if(marker!=null)Profile=old?.Marker==marker && old.Scale==scale ? old.Profile : WristProfile.Parse(marker,scale);
+            if(Profile?.ContactPose==true)
+            {
+                Stereo=Field(parameters,"MMW_Stereo") is Node;
+                InitialContacts=new float[9];
+                for(int i=0;i<9;i++)
+                {
+                    string key="MMW_T"+"ABC"[i/3]+"_SenderLocalPosition"+"XYZ"[i%3];
+                    var item=Field(parameters,key) as Node;
+                    if(!(Field(item,"VALUE") is object[] a && a.Length==1 &&
+                        float.TryParse(Convert.ToString(a[0],CultureInfo.InvariantCulture),NumberStyles.Float,
+                            CultureInfo.InvariantCulture,out InitialContacts[i])))InitialContacts[i]=float.NaN;
+                }
+            }
         }
     }
 
@@ -45,6 +60,17 @@ internal sealed class WristDiscovery : IDisposable
     long next;
     bool enabled;
     internal int Port=>state?.Port??9000;
+    internal bool StereoSupported(WristProfile expected)
+    {
+        var s=state;
+        return s!=null && s.Stereo && ReferenceEquals(s.Profile,expected) &&
+            Stopwatch.GetTimestamp()-s.Stamp<Stopwatch.Frequency*3;
+    }
+    internal float[] InitialContacts(WristProfile expected)
+    {
+        var s=state;
+        return s!=null && ReferenceEquals(s.Profile,expected)?s.InitialContacts:null;
+    }
     internal WristDiscovery()
     {
         locate=LocalServices;
@@ -123,7 +149,7 @@ internal sealed class WristDiscovery : IDisposable
                         float eye=Value(fields,"eyeheight");
                         scale=eye>0?-eye:1;
                     }
-                    found=new State(port,marker,scale,state);
+                    found=new State(port,marker,scale,state,parameters);
                     break;
                 }
                 catch(WebException e) when (e.Status==WebExceptionStatus.Timeout ||

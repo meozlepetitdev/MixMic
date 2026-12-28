@@ -88,7 +88,7 @@ internal sealed class WristPointer
 		if (!held && touchReady && contact && depth <= .006f && hover != "")
 		{
 			touchReady = false;
-			touchSlide = hover == "gain";
+			touchSlide = hover == "gain" || hover == "dev-slide";
 			return hover;
 		}
 		return click ? hover : "";

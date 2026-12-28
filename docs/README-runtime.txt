@@ -7,17 +7,22 @@ Extract this folder somewhere permanent, then run MixMic.exe.
 2. In VRChat, choose Steam Streaming Microphone, or CABLE Output if Virtual cable output is on.
 3. In Mixer > Source, choose the app to send.
 4. In Player, turn Send music on.
-5. To use the wrist watch, open Lyrics > Wrist player and choose Left or Right.
+5. In Watch > Placement, choose Left or Right. Use Free for manual placement.
 
-Use Settings > Watch placement to adjust each wrist.
 For an avatar already equipped with a compatible Auto profile, enable OSC
-in VRChat and Avatar watch (OSC) in Smart Island > Preferences > Smart Island 2.0.
+in VRChat and OSC connection under Watch > Placement.
+Stereo calibration requires a compatible avatar with OSC markers.
+After calibration, automatic tracking adjusts delay and smoothing locally.
+Watch > OSC diagnostics lets you switch back to manual settings.
 MixMic estimates wrist placement using SteamVR and the local OSCQuery profile.
 Auto v3 draws the case and dial together. Auto v2 keeps its separate case.
 Aim and hold the opposite grip to adjust the watch, then release and save.
 Other players may see wake, mute, a message indicator and charging. The 10-bit
 version also shares accent color and music level. Profiles are optional.
-In Smart Island > Preferences, adjust brightness and group Discord alerts.
+In Watch > Filters, paste a complete VRCX friend export (CSV or JSON)
+for join and leave alerts, or load a CSV, JSON or TXT file.
+Reimport after changing your friends list. New VRCX imports store IDs only.
+Watch > Filters also controls Discord grouping and Smart DND.
 Optional Smart DND quiets routine sounds while sending music in VRChat.
 XSOverlay filters messages in Discord. MixMic cannot read server mute settings.
 

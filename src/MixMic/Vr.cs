@@ -864,6 +864,7 @@ internal partial class Vr
 
 	private void ReleaseWrist()
 	{
+		Dev.Hybrid.Reset();
 		discovery.Dispose();
 		SelectProfile(null,view);
 		SetIntegratedCase(false);
@@ -1195,7 +1196,10 @@ internal partial class Vr
 	public void UpdateWrist(int hand, WristView v, int game = 0)
 	{
 		var detected=discovery.Poll(Connected && hand!=0 && Settings.AvatarOsc);
-		SelectProfile(detected,v);
+		SelectProfile(Settings.FreeWrist?null:detected,v);
+		v.Calibration=Dev;
+		v.StereoOwner=this;
+		Dev.Tick(ContactState,Stopwatch.GetTimestamp());
 		bool useAuto=profile!=null && (!v.Adjusting || v.CalibrationHand==profile.Hand);
 		SetIntegratedCase(useAuto && profile.IntegratedCase);
 		if(useAuto)hand=profile.Hand;
@@ -1249,7 +1253,7 @@ internal partial class Vr
 		}
 		// Desktop animations can run much faster than the sleeping watch needs.
 		// Keep device monitoring above this gate and never defer calibration.
-		if (!wristShown && !wristFacing && !wristVisibility.IsActive && !v.Adjusting && hand == wristHand)
+		if (!Stereo.Active && !wristShown && !wristFacing && !wristVisibility.IsActive && !v.Adjusting && hand == wristHand)
 		{
 			if (now - lastSleepProbe < Stopwatch.Frequency * .04) return;
 			lastSleepProbe = now;
@@ -1285,6 +1289,15 @@ internal partial class Vr
 		v.UpdateSleep(head,now);
 		float[] controller = PoseOf(device, watchPose);
 		bool solved=!useAuto || ApplyAuto(device,head,controller,now,v.CalibrationPlacement??AutoTrim);
+		bool measuring=Stereo.Measuring;
+		CheckStereoSignal(now);
+		if(measuring)
+		{
+			if(Stereo.Measuring)ReadStereo(now,device,head,useAuto && solved && head!=null && controller!=null);
+			// Do not replay clicks collected while the overlay was hidden.
+			while(pollOverlay(wrist,ev,64u)){}
+			return;
+		}
 		if (!useAuto && !TryAlignWrist(v, hand, device, controller, head, placement, now) && controller != null)
 			ApplyWristPlacement(hand, device, placement,v.IslandScale);
 		bool tracked = solved && head != null && controller != null && wristDevice == device && wristHand == hand &&
@@ -1296,16 +1309,16 @@ internal partial class Vr
 			float gaze = Pose.ViewingDirection(controller, head, wristTransform);
 			v.ReadingAngle(front,gaze);
 			facing = presence.InView(front, gaze, distance, head[7] - watchWorld[7], Settings.SmartWrist);
-			if (v.Adjusting) facing = distance < 1.15f && gaze > -.2f;
+			if (v.Adjusting || v.Calibrating) facing = distance < 1.15f && gaze > -.2f;
 		}
 		bool wasFacing = wristFacing;
 		v.ReadingPose(tracked && facing, now);
-		UpdateWristVisibility(tracked, facing, now, Settings.SmartWrist && !v.Adjusting);
-		if (wristFacing && tracked && !v.Sleeping)
+		UpdateWristVisibility(tracked, facing, now, Settings.SmartWrist && !v.Adjusting && !v.Calibrating);
+		if (wristFacing && tracked && !v.Sleeping && !v.Calibrating)
 			v.OnVisible(game, !wasFacing && !wristShown, now, MotionPreferences.Reduced);
 		v.WristHidden=!wristShown && !wristFacing;
 		if(Settings.SmartIsland)v.ObserveIsland(now);
-		bool wristInteractive = tracked && wristShown && wristFacing && facing && !v.Starting;
+		bool wristInteractive = tracked && wristShown && wristFacing && facing && (!v.Starting || v.Calibrating);
 		bool dashboard = wristInteractive && dashboardVisible();
 		if (dashboardSlide && !dashboard) { v.EndSlide(); dashboardSlide = false; }
 		if (!dashboard) laserHover = "";
@@ -1326,6 +1339,7 @@ internal partial class Vr
 		}
 		if (pointer == null || dashboard)
 		{
+			Dev.Mount.Interrupt();
 			v.ResetGrab(true);
 			directPointer.Reset();
 			if (!dashboardSlide) v.EndSlide();
@@ -1336,11 +1350,19 @@ internal partial class Vr
 			if(!pressureGrip)state.GripPressure=0;
 			bool grabbed = v.Grabbing;
 			var anchor=useAuto?autoWorld:controller;
-			bool consumed=v.Adjusting
+			bool consumed=!Stereo.Applied && !v.Calibrating && (v.Adjusting
 				? v.UpdateGrab(device, otherDevice, anchor, pointer, ray, wristScale,
 					aimCorrection.X, aimCorrection.Y, valid, state, head, now,pointerLocal)
 				: v.QuickGrab(hand,device,otherDevice,anchor,pointer,pointerLocal,ray,wristScale,
-					aimCorrection.X,aimCorrection.Y,valid,state,head,now);
+					aimCorrection.X,aimCorrection.Y,valid,state,head,now));
+			if (!Stereo.Applied && v.Calibrating && Dev.Target && UsingContacts)
+			{
+				bool dragging=Dev.Mount.Dragging;
+				consumed=Dev.Mount.Grip(otherDevice,pointer,valid,state,now);
+				if(dragging!=Dev.Mount.Dragging)Feedback(otherDevice,1450,now);
+				if(consumed){hover="";v.CursorPoint=null;v.EndSlide();}
+			}
+			else Dev.Mount.Interrupt();
 			if (consumed)
 			{
 				directPointer.Reset();
@@ -1382,7 +1404,7 @@ internal partial class Vr
 				string text3 = v.At(p);
 				if (text3 != "" && dashboard)
 				{
-					if (text3 == "gain") v.CursorPoint = Point.Truncate(p);
+					if (text3 == "gain" || text3 == "dev-slide") v.CursorPoint = Point.Truncate(p);
 					WristClick(v, text3, (uint)Marshal.ReadInt32(ev, 4));
 					dashboardSlide = v.Sliding;
 				}

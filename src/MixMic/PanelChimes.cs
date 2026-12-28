@@ -13,42 +13,54 @@ internal sealed partial class Panel
     static readonly string[] FamilyEn={"Connection","Power","Messages","Invites","Presence"};
     int family, tone=Families[0][0];
     string friendResult;
+    int friendCount;
     List<(string Id,string Title)> soundOutputs;
     private void OpenSounds()
     {
         try {soundOutputs=NotificationSound.Outputs();}
         catch {soundOutputs=new List<(string,string)>{("",L.T("Sortie Windows","Windows output"))};}
+        if (soundOutputs.Count == 0) soundOutputs.Add(("", L.T("Sortie Windows","Windows output")));
         SettingsPage(8);
+    }
+
+    private void ImportFriends(string path)
+    {
+        try
+        {
+            var names=path==null?FriendExport.Parse(Clipboard.GetText()):FriendExport.Read(path);
+            VrChatLog.SaveFriends(names);
+            friendCount=names.Count;
+            friendResult=L.T($"Liste mise à jour · {names.Count} contacts · Arrivées et départs",
+                             $"List updated · {names.Count} contacts · Joins and leaves");
+        }
+        catch(Exception)
+        {
+            friendResult=path==null?L.T("Copie l’export CSV ou JSON complet de VRCX. Liste inchangée.",
+                "Copy the full CSV or JSON export from VRCX. List unchanged."):
+                L.T("Import impossible · CSV, JSON ou TXT, 4 Mo max. Liste inchangée.",
+                    "Import failed · CSV, JSON or TXT, 4 MB max. List unchanged.");
+        }
     }
 
     private void SelectFile(bool friends)
     {
         using var pick=new OpenFileDialog{
-            Filter=friends?"Texte (*.txt)|*.txt":"WAV PCM (*.wav)|*.wav",
-            Title=friends?L.T("Un pseudo ou identifiant VRChat par ligne","One VRChat name or ID per line"):
+            Filter=friends?"VRCX + TXT (*.csv;*.json;*.txt)|*.csv;*.json;*.txt":"WAV PCM (*.wav)|*.wav",
+            Title=friends?L.T("Export VRCX ou liste TXT","VRCX export or TXT list"):
                 L.T("WAV PCM 16 bits · 3 s maximum","16-bit PCM WAV · up to 3 s"),
             RestoreDirectory=true,CheckFileExists=true};
         if(pick.ShowDialog()!=DialogResult.OK)return;
-        try
-        {
-            if(friends)
-            {
-                VrChatLog.ImportFriends(pick.FileName);
-                friendResult=L.T("Liste VRChat importée","VRChat list imported");
-            }
-            else NotificationSound.Import(tone,pick.FileName);
-        }
+        if(friends){ImportFriends(pick.FileName);return;}
+        try {NotificationSound.Import(tone,pick.FileName);}
         catch(Exception)
         {
-            if(friends)friendResult=L.T("Fichier TXT illisible ou trop grand (256 Kio max.)","Unreadable or oversized TXT file (256 KiB max.)");
-            else NotificationSound.Status=L.T("WAV PCM 16 bits · 8 à 48 kHz · 3 s maximum","16-bit PCM WAV · 8–48 kHz · 3 s max");
+            NotificationSound.Status=L.T("WAV PCM 16 bits · 8 à 48 kHz · 3 s maximum","16-bit PCM WAV · 8–48 kHz · 3 s max");
         }
     }
 
     private void DrawSounds()
     {
-        DrawSettingsHeader(L.T("Sons et vibrations","Sounds and vibration"));
-        SettingsToggleRow("chime-master",new RectangleF(777,116,467,62),0,1,L.T("Sons de la montre","Watch sounds"),"",
+        SettingsToggleRow("chime-master",new RectangleF(979,124,269,53),0,1,L.T("Sons activés","Watch sounds"),"",
             Settings.IslandSound,()=>Settings.IslandSound=!Settings.IslandSound);
         Card(new RectangleF(32,192,534,426),Theme.SurfaceLow,36);
         Slider("sound-volume",new RectangleF(58,218,480,64),L.T("Volume des alertes","Alert volume"),Settings.IslandGain,v=>Settings.IslandGain=v,step:.01f);

@@ -11,6 +11,7 @@ internal sealed partial class Panel
 	private void SettingsPage(int next)
 	{
 		if (next == settingsPage) return;
+		LeaveSection();
 		if (next != 5 && next != 6) ReleaseFacePreview();
 		BeginMotion(Stopwatch.GetTimestamp());
 		settingsPage = next;
@@ -20,8 +21,7 @@ internal sealed partial class Panel
 
 	public void PreviewAppearance(bool placement)
 	{
-		Navigate(7);
-		SettingsPage(placement ? 2 : 1);
+		Navigate(placement ? WatchTab : 7, placement ? 2 : 1);
 	}
 
 	private void DrawSettings()
@@ -29,29 +29,22 @@ internal sealed partial class Panel
 		switch (settingsPage)
 		{
 		case 1: DrawAppearance(); return;
-		case 2: DrawPlacement(); return;
 		case 3: DrawLanguage(); return;
 		case 4: DrawWallpaper(); return;
-		case 5: DrawWatchSettings(); return;
-		case 6: DrawWearEffects(); return;
-		case 7: DrawIslandSettings(); return;
-		case 8: DrawSounds(); return;
-		case 9: DrawWatchOptions(); return;
-		case 10: DrawIslandOptions(); return;
 		}
 		DrawSettingsTabs();
 		Card(new RectangleF(32, 192, 596, 424), Theme.SurfaceLow, 36);
 		Card(new RectangleF(648, 192, 600, 424), Theme.SurfaceLow, 36);
 		Text(L.T("Personnalisation", "Personalization"), new RectangleF(56, 209, 548, 54), 33, Theme.Text, true);
 		SettingsListRow("appearance", new RectangleF(56, 270, 548, 62), 0, 4,
-			L.T("Apparence", "Appearance"), L.T("Image de fond, palettes et animations", "Background, palettes and motion"),
+			L.T("Apparence", "Appearance"), L.T("Palette de couleurs et animations", "Colors and motion"),
 			"palette", () => SettingsPage(1), persist: false);
 		SettingsListRow("watch-faces", new RectangleF(56, 336, 548, 62), 1, 4,
-			L.T("Cadrans et widgets", "Faces and widgets"), L.T("Style, raccourcis et réveil intelligent", "Style, shortcuts and smart wake"),
-			"grid", () => SettingsPage(5), persist: false);
-		SettingsListRow("wrist-settings", new RectangleF(56, 402, 548, 62), 2, 4,
-			L.T("Placement de la montre", "Watch placement"), L.T("Recalage et taille du cadran", "Alignment and dial size"),
-			"watch", () => SettingsPage(2), persist: false);
+			L.T("Cadran de la montre", "Watch face"), L.T("Horloge, widgets et réveil intelligent", "Clock, widgets and smart wake"),
+			"watch", () => Navigate(WatchTab, 5), persist: false);
+		SettingsListRow("background", new RectangleF(56, 402, 548, 62), 2, 4,
+			L.T("Image de fond", "Background image"), L.T("Bureau, montre et transparence", "Desktop, watch and opacity"),
+			"photo", () => SettingsPage(4), persist: false);
 		SettingsListRow("language", new RectangleF(56, 468, 548, 62), 3, 4,
 			L.T("Langue", "Language"), L.Name(L.Code), "lyrics", () => SettingsPage(3), persist: false);
 		Card(new RectangleF(56, 541, 548, 62), Theme.TertiaryContainer, 22);
@@ -67,7 +60,7 @@ internal sealed partial class Panel
 			StartWithWindows, () => SetStartup?.Invoke(!StartWithWindows));
 		SettingsToggleRow("steam-launch", new RectangleF(672, 356, 552, 70), 1, 3,
 			L.T("Démarrer avec SteamVR", "Launch with SteamVR"),
-			vr.Connected ? L.T("Ouvrir celui-ci en même temps que SteamVR", "Open MixMic with SteamVR")
+			vr.Connected ? L.T("Ouvrir MixMic au lancement de SteamVR", "Open MixMic with SteamVR")
 				: L.T("Disponible quand SteamVR est lancé", "Available when SteamVR starts"), Auto, () =>
 			{
 				vr.SetAutoLaunch(!Auto);
@@ -75,7 +68,7 @@ internal sealed partial class Panel
 			}, vr.Connected);
 		SettingsToggleRow("close-to-tray", new RectangleF(672, 430, 552, 70), 2, 3,
 			L.T("Rester actif après fermeture", "Keep running when closed"),
-			L.T("Réouvrir MixMic depuis son icône", "Open MixMic again from its tray icon"),
+			L.T("Rouvrir MixMic depuis son icône", "Open MixMic again from its tray icon"),
 			Settings.CloseToTray, () => Settings.CloseToTray = !Settings.CloseToTray);
 		Text(NoiseSuppression ? L.T("VRChat peut filtrer la musique envoyée.", "VRChat may filter sent music.")
 			: L.T("La suppression du bruit de VRChat est inactive.", "VRChat noise suppression is off."),
@@ -137,8 +130,8 @@ internal sealed partial class Panel
 		Toggle(id, area, title, description, on, flip, enabled);
 	}
 
-	private void DrawSettingsTabs() => SectionTabs(new RectangleF(32, 124, 538, 53),
-		(7, L.T("Général", "General")), (6, L.T("Performances", "Performance")), (9, L.T("À propos", "About")));
+	private void DrawSettingsTabs() => SectionTabs(new RectangleF(32, 124, 630, 53),
+		(7, L.T("Général", "General")), (6, L.T("Performances", "Performance")), (9, L.T("Mises à jour", "Updates")));
 
 	private void DrawSettingsHeader(string label)
 	{
@@ -231,15 +224,14 @@ internal sealed partial class Panel
 			value => SetComponent(2, value), display: seed.B.ToString(), cancel: RestoreColor);
 		Text(Settings.CustomColor, new RectangleF(59, 555, 240, 32), 17, Theme.Muted, true);
 
-		Text(L.T("Affichage", "Display"), new RectangleF(800, 385, 418, 48), 29, Theme.Text, true);
-		SettingsToggleRow("watch-amoled", new RectangleF(793, 439, 435, 70), 0, 2,
-			L.T("Montre AMOLED", "AMOLED watch"), L.T("Noir pur au poignet, sans image", "Pure black watch, no wallpaper"),
-			Settings.WristAmoled, () => Settings.WristAmoled = !Settings.WristAmoled);
-		SettingsToggleRow("reduced-motion", new RectangleF(793, 513, 435, 70), 1, 2,
+		Text(L.T("Animations", "Motion"), new RectangleF(800, 385, 418, 48), 29, Theme.Text, true);
+		SettingsToggleRow("reduced-motion", new RectangleF(793, 439, 435, 75), 0, 1,
 			L.T("Réduire les animations", "Reduce motion"),
 			MotionPreferences.SystemReduced ? L.T("Activé dans Windows", "Enabled by Windows")
 				: L.T("Sur le bureau et la montre", "On the desktop and watch"), MotionPreferences.Reduced,
 			() => Settings.ReduceMotion = !Settings.ReduceMotion, enabled: !MotionPreferences.SystemReduced);
+		Button("appearance-watch", new RectangleF(793, 526, 435, 57), L.T("Affichage de la montre", "Watch display"),
+			() => Navigate(WatchTab, 6), glyph: "watch", persist: false);
 	}
 
 	private static void SetComponent(int channel, float value)
@@ -256,7 +248,8 @@ internal sealed partial class Panel
 
 	private void DrawPlacement()
 	{
-		DrawSettingsHeader(L.T("Placement de la montre", "Watch placement"));
+		DrawSettingsHeader(L.T("Réglage manuel", "Manual adjustment"));
+		DevShortcut(2);
 		Card(new RectangleF(32, 192, 1216, 425), Theme.SurfaceLow, 36);
 		int hand = placementHand;
 		bool auto=vr.AutoHand==hand;

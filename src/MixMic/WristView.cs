@@ -165,6 +165,7 @@ internal sealed partial class WristView : IDisposable
 
 	public string At(PointF point)
 	{
+		if (Calibrating) return CalibrationAt(point);
 		if (Starting || Grabbing) return "";
 		if (Sleeping && !IslandShown) return PillContains(SleepBounds,74,point) ? "wake" : "";
 		if(IslandShown && (Capsule || point.Y<Banner.Bottom))
@@ -233,6 +234,7 @@ internal sealed partial class WristView : IDisposable
 
 	public void Click(string id)
 	{
+		if (Calibrating) { CalibrationClick(id); return; }
 		if (Starting || Grabbing) return;
 		if (Sleeping && id == "wake")
 		{
@@ -365,8 +367,10 @@ internal sealed partial class WristView : IDisposable
 
 	public void BeginPlacement(int hand)
 	{
+		if(StereoOwner?.Stereo.Applied==true || StereoOwner?.Stereo.Measuring==true)return;
 		if (hand < 1 || hand > 2 || CalibrationHand == hand)
 			return;
+		Calibration?.Show(false);
 		if (Adjusting) EndPlacement(save: false);
 		editingHand = hand;
 		draftPlacement = Placement.Copy();
@@ -533,6 +537,19 @@ internal sealed partial class WristView : IDisposable
 		night = Settings.NightAt(time);
 		DirtyPixels = new Rectangle(0,0,W,H);
 		ExpressiveTheme theme = IslandTheme(time,tick,reduced);
+		if (Calibrating) return DrawCalibration(theme,tick);
+		if (calibrationDrawn)
+		{
+			EndSlide();
+			calibrationDrawn=false;
+			hasImage=false;
+			sleepMinute=-1;
+		}
+		if (toolDevVisible != (Calibration?.Available==true))
+		{
+			toolDevVisible=Calibration?.Available==true;
+			hasImage=false;
+		}
 		StepIsland(tick,reduced);
 		if (Sleeping && !IslandShown) return DrawSleeping(time);
 		sleepMinute = -1;
