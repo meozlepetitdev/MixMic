@@ -3,6 +3,9 @@ namespace MixMic;
 internal class LyricLine
 {
 	public double Time;
+	internal double End;
+	internal bool Estimated;
+	internal bool Animate(bool reduced)=>Words.Length>0 && (!Estimated || Settings.LyricFlow && !reduced);
 
 	public string Text;
 
@@ -21,6 +24,7 @@ internal class LyricLine
 internal struct LyricWord
 {
 	public double Time;
+	public double End;
 
 	public int Start;
 	public int Length;

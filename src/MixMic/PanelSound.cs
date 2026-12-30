@@ -22,9 +22,12 @@ internal sealed partial class Panel
 			enabled: page + 1 < count, joinLeft: true, persist: false);
 	}
 
+	private void MixerTabs() => SectionTabs(new RectangleF(32,122,696,48),
+		(1, L.T("Source", "Source")), (2, L.T("Égaliseur", "Equalizer")), (3, L.T("Dynamique","Dynamics")));
+
 	private void DrawSource()
 	{
-		SectionTabs(new RectangleF(32, 122, 500, 48), (1, L.T("Source", "Source")), (2, L.T("Égaliseur", "Equalizer")));
+		MixerTabs();
 		Card(new RectangleF(32, 182, 784, 438), Theme.SurfaceLow, 36);
 		Card(new RectangleF(832, 182, 416, 438), Theme.TertiaryContainer, 36);
 		Text(L.T("Source audio", "Audio source"), new RectangleF(56, 197, 700, 43), 31, Theme.Text, true);
@@ -64,7 +67,7 @@ internal sealed partial class Panel
 
 	private void DrawEqualizer()
 	{
-		SectionTabs(new RectangleF(32, 122, 500, 48), (1, L.T("Source", "Source")), (2, L.T("Égaliseur", "Equalizer")));
+		MixerTabs();
 		Equalizer eq = engine.Eq;
 		Card(new RectangleF(32, 182, 1216, 124));
 		Toggle("soundEqOn", new RectangleF(52, 200, 300, 82), L.T("Égaliseur", "Equalizer"),
@@ -97,6 +100,50 @@ internal sealed partial class Panel
 				v => { float[] next = eq.Gains; next[band] = (float)Math.Round(v * 24 - 12, 1); eq.SetGains(next); eq.Enabled = true; },
 				display: value, cancel: () => { eq.SetGains(gains); eq.Enabled = enabledBeforeDrag; }, centered: true);
 		}
+	}
+
+	private void DrawDynamics()
+	{
+		MixerTabs();
+		Card(new RectangleF(32,182,604,438), Theme.SurfaceLow,36);
+		Card(new RectangleF(648,182,600,438), Theme.SurfaceLow,36);
+		var duck=engine.Duck;
+		var gain=engine.SmartGain;
+		float amount=engine.DuckAmount, sensitivity=engine.DuckSensitivity, recovery=engine.DuckRecovery, strength=engine.GainStrength;
+		SettingsToggleRow("smart-duck",new RectangleF(52,202,564,78),0,1,"Smart Ducking 2.0",
+			L.T("La musique baisse quand tu parles","Lower music while you speak"),duck,()=>engine.Duck=!duck);
+		Slider("duck-amount",new RectangleF(70,295,528,60),L.T("Atténuation","Reduction"),
+			amount,v=>engine.DuckAmount=v,enabled:duck,cancel:()=>engine.DuckAmount=amount);
+		Slider("duck-sense",new RectangleF(70,369,528,60),L.T("Sensibilité du micro","Mic sensitivity"),
+			sensitivity,v=>engine.DuckSensitivity=v,enabled:duck,cancel:()=>engine.DuckSensitivity=sensitivity);
+		Slider("duck-return",new RectangleF(70,443,528,60),L.T("Retour progressif","Recovery"),
+			recovery,v=>engine.DuckRecovery=v,enabled:duck,display:Math.Round(240+960*recovery)+" ms",cancel:()=>engine.DuckRecovery=recovery);
+		float reduction=engine.DuckReduction;
+		string mic=engine.VoiceMuted ? L.T("Micro coupé","Mic muted") : engine.VoiceThroughApp ?
+			L.T("Détection vocale","Voice detection") : L.T("Steam Link · niveau du micro","Steam Link · mic level");
+		Text(mic,new RectangleF(70,519,396,36),18,Theme.Muted);
+		Text((Math.Round(reduction*100)>0?"−":"")+Percent(reduction),new RectangleF(467,518,131,36),23,Theme.Alternate,true,StringAlignment.Far);
+		Bar(new RectangleF(70,565,528,12),reduction,Theme.Alternate);
+
+		SettingsToggleRow("smart-gain",new RectangleF(668,202,560,78),0,1,"Smart Gain",
+			L.T("Équilibre le volume des morceaux envoyés","Balance levels across tracks you send"),gain,()=>engine.SmartGain=!gain);
+		Slider("gain-strength",new RectangleF(686,295,524,60),L.T("Intensité de la correction","Correction strength"),
+			strength,v=>engine.GainStrength=v,enabled:gain,cancel:()=>engine.GainStrength=strength);
+		Card(new RectangleF(668,372,560,128),Theme.TertiaryContainer,28);
+		Text(L.T("Correction en direct","Live adjustment"),new RectangleF(688,382,515,33),17,Theme.OnTertiaryContainer,true);
+		float db=engine.SmartGainDb;
+		Text(db.ToString("+0.0;-0.0;0.0")+" dB",new RectangleF(686,418,238,60),37,Theme.OnTertiaryContainer,true);
+		for(int i=-12;i<=6;i++)
+		{
+			float h=i==0?50:Math.Abs(i%3)==0?34:22;
+			bool lit=i==0 || i<0 && i>=Math.Round(db) || i>0 && i<=Math.Round(db);
+			Card(new RectangleF(932+(12+i)*14,447-h/2,8,h),
+				lit?Theme.OnTertiaryContainer:ExpressiveTheme.Blend(Theme.TertiaryContainer,Theme.OnTertiaryContainer,.21f),4);
+		}
+		float limit=engine.LimiterDb;
+		Text(L.T("Limiteur de sortie","Output limiter"),new RectangleF(686,519,350,36),18,Theme.Muted);
+		Text(limit.ToString("0.0")+" dB",new RectangleF(1040,518,170,36),23,limit < -4?Theme.Warning:Theme.Accent,true,StringAlignment.Far);
+		Bar(new RectangleF(686,565,524,12),-limit/12,limit < -4?Theme.Warning:Theme.Accent);
 	}
 
 	private void DrawMicrophone()

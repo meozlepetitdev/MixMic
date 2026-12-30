@@ -14,6 +14,7 @@ internal static class Settings
 	public static bool StartupAsked;
 
 	public static bool Lyrics;
+	public static volatile bool LyricFlow=true, LyricsOnline=true;
 
 	public static bool Updates = true;
 
@@ -32,6 +33,7 @@ internal static class Settings
 	public static bool IslandVrChat, IslandSound = true;
 	public static volatile bool SignalAlerts;
 	public static volatile string HideProfile="";
+	public static volatile string SignalTrusted="";
 	public static volatile bool SmartDnd, GroupMessages=true;
 	public static float WristBrightness=1f;
 	public static volatile bool Streamer, QuietNight=true, SoundPulse;
@@ -122,7 +124,8 @@ internal static class Settings
 
 	private static float F(Dictionary<string, string> d, string k, float def)
 	{
-		if (!d.TryGetValue(k, out var value) || !float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result))
+		if (!d.TryGetValue(k, out var value) || !float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)
+			|| float.IsNaN(result) || float.IsInfinity(result))
 		{
 			return def;
 		}
@@ -257,6 +260,10 @@ internal static class Settings
 		e.Volume = F(dictionary, "volume", e.Volume);
 		e.VoiceVolume = F(dictionary, "voice", e.VoiceVolume);
 		e.DuckAmount = F(dictionary, "duckAmount", e.DuckAmount);
+		e.DuckSensitivity = F(dictionary, "duckSensitivity", .5f);
+		e.DuckRecovery = F(dictionary, "duckRecovery", .5f);
+		e.SmartGain = B(dictionary, "smartGain", false);
+		e.GainStrength = F(dictionary, "gainStrength", .75f);
 		e.Enabled = B(dictionary, "enabled", def: false);
 		e.Duck = B(dictionary, "duck", def: true);
 		e.VoiceMuted = B(dictionary, "mute", def: false);
@@ -274,6 +281,8 @@ internal static class Settings
 		CloseToTray = B(dictionary, "closeToTray", def: true);
 		StartupAsked = B(dictionary, "startupAsked", def: false);
 		Lyrics = B(dictionary, "lyrics", def: false);
+		LyricFlow = B(dictionary, "lyricFlow", true);
+		LyricsOnline = B(dictionary, "lyricsOnline", true);
 		Updates = B(dictionary, "updates", def: true);
 		if (dictionary.TryGetValue("theme", out var theme) && Array.IndexOf(new string[] { "orchid", "soda", "forest", "dusk", "custom" }, theme) >= 0) Theme = theme;
 		if (dictionary.TryGetValue("customColor", out var color) && color.Length == 7 && color[0] == '#' && int.TryParse(color.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)) CustomColor = color;
@@ -289,6 +298,7 @@ internal static class Settings
 		IslandVrChat = B(dictionary,"islandVrChat",false);
 		SignalAlerts = B(dictionary,"signalAlerts",false);
 		HideProfile = dictionary.TryGetValue("signalHideProfile",out var selected) && SignalList.IsId(selected) ? selected.ToLowerInvariant() : "";
+		SignalTrusted = dictionary.TryGetValue("signalTrusted",out var trusted) ? SignalLocal.Normalize(trusted) : "";
 		IslandSound = B(dictionary,"islandSound",true);
 		SmartDnd=B(dictionary,"smartDnd",false);
 		GroupMessages=B(dictionary,"groupMessages",true);
@@ -376,6 +386,10 @@ internal static class Settings
 				"volume=" + e.Volume.ToString(invariantCulture),
 				"voice=" + e.VoiceVolume.ToString(invariantCulture),
 				"duckAmount=" + e.DuckAmount.ToString(invariantCulture),
+				"duckSensitivity=" + e.DuckSensitivity.ToString(invariantCulture),
+				"duckRecovery=" + e.DuckRecovery.ToString(invariantCulture),
+				"smartGain=" + (e.SmartGain ? 1 : 0),
+				"gainStrength=" + e.GainStrength.ToString(invariantCulture),
 				"enabled=" + (e.Enabled ? 1 : 0),
 				"duck=" + (e.Duck ? 1 : 0),
 				"mute=" + (e.VoiceMuted ? 1 : 0),
@@ -389,6 +403,8 @@ internal static class Settings
 				"closeToTray=" + (CloseToTray ? 1 : 0),
 				"startupAsked=" + (StartupAsked ? 1 : 0),
 				"lyrics=" + (Lyrics ? 1 : 0),
+				"lyricFlow="+(LyricFlow?1:0),
+				"lyricsOnline="+(LyricsOnline?1:0),
 				"wrist=" + Wrist,
 				"theme=" + Theme,
 				"customColor=" + CustomColor,
@@ -404,6 +420,7 @@ internal static class Settings
 				"islandVrChat=" + (IslandVrChat ? 1 : 0),
 				"signalAlerts=" + (SignalAlerts ? 1 : 0),
 				"signalHideProfile="+HideProfile,
+				"signalTrusted="+SignalTrusted,
 				"islandSound=" + (IslandSound ? 1 : 0),
 				"smartDnd="+(SmartDnd?1:0),
 				"groupMessages="+(GroupMessages?1:0),

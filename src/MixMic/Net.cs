@@ -32,11 +32,11 @@ internal static class Net
 		return httpWebRequest;
 	}
 
-	public static string Get(string url, string accept, out int status, out int retryAfter)
+	public static string Get(string url, string accept, out int status, out int retryAfter, int timeoutMs=8000, int maxChars=int.MaxValue)
 	{
 		status = 0;
 		retryAfter = 0;
-		HttpWebRequest httpWebRequest = Open(url, 8000);
+		HttpWebRequest httpWebRequest = Open(url, timeoutMs);
 		if (accept != null)
 		{
 			httpWebRequest.Accept = accept;
@@ -45,7 +45,7 @@ internal static class Net
 		{
 			using HttpWebResponse httpWebResponse = (HttpWebResponse)httpWebRequest.GetResponse();
 			status = (int)httpWebResponse.StatusCode;
-			return Read(httpWebResponse);
+			return Read(httpWebResponse,maxChars);
 		}
 		catch (WebException ex)
 		{
@@ -62,7 +62,7 @@ internal static class Net
 				}
 				try
 				{
-					return Read(httpWebResponse2);
+					return Read(httpWebResponse2,maxChars);
 				}
 				catch (IOException)
 				{
@@ -72,11 +72,20 @@ internal static class Net
 		}
 	}
 
-	private static string Read(HttpWebResponse w)
+	private static string Read(HttpWebResponse w,int limit)
 	{
 		using Stream stream = w.GetResponseStream();
 		using StreamReader streamReader = new StreamReader(stream, Encoding.UTF8);
-		return streamReader.ReadToEnd();
+		if(limit==int.MaxValue)return streamReader.ReadToEnd();
+		var data=new StringBuilder();
+		var chunk=new char[4096];
+		int n;
+		while((n=streamReader.Read(chunk,0,chunk.Length))>0)
+		{
+			if(n>limit-data.Length)throw new InvalidDataException();
+			data.Append(chunk,0,n);
+		}
+		return data.ToString();
 	}
 
 	public static object Json(string s)

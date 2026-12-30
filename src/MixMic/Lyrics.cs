@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -15,6 +18,57 @@ internal class Lyrics : IDisposable
 	public static string ApiBase = "https://lrclib.net";
 
 	private readonly Media media;
+	private volatile string imported;
+	private bool lastRemote;
+	private sealed class Lookup
+	{
+		internal string Key,Id;
+		internal volatile LyricsSet Result;
+	}
+	private volatile Lookup pending;
+	private volatile bool fetching;
+	private long limitedUntil;
+	private volatile string link;
+	internal void LinkTrack(NowPlaying track,string url)
+	{
+		if(!Settings.LyricsOnline || track==null || string.IsNullOrEmpty(url) || url.Length>512)throw new InvalidDataException();
+		var match=Regex.Match(url.Trim(),@"\A(?:https://open\.spotify\.com/(?:intl-[a-z]{2}/)?track/|spotify:track:)([a-zA-Z0-9]{22})(?:\?[^\s]*)?\z");
+		if(!match.Success)throw new InvalidDataException();
+		link=match.Groups[1].Value+"\n"+TrackKey(track);
+		imported=TrackKey(track);Wake();
+	}
+
+	private static string LocalPath(string key)
+	{
+		using var sha=SHA256.Create();
+		string file=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(key))).Replace("-","");
+		return Path.Combine(Settings.Dir,"lyrics",file+".txt");
+	}
+	private static LyricsSet LocalSet(string key,string data)
+	{
+		if(data.Length>TimedText.Limit)throw new InvalidDataException();
+		if(data.TrimStart().StartsWith("<",StringComparison.Ordinal))return TimedText.Parse(data,key,"TTML · local");
+		if(data.Length>MaxCachedLyricsCharacters)throw new InvalidDataException();
+		var rows=LyricsSet.ParseLrc(data);
+		if(rows.Length==0)throw new InvalidDataException();
+		return new LyricsSet{Key=key,Source="LRC · local",State=LyricsSet.Synced,Lines=rows};
+	}
+	internal void Import(NowPlaying track,string path)
+	{
+		if(track==null || string.IsNullOrEmpty(track.Title) || new FileInfo(path).Length>TimedText.Limit)
+			throw new InvalidDataException();
+		string key=TrackKey(track), data=File.ReadAllText(path,new UTF8Encoding(false,true));
+		LocalSet(key,data);
+		string dest=LocalPath(key);
+		Directory.CreateDirectory(Path.GetDirectoryName(dest));
+		File.WriteAllText(dest,data);
+		imported=key;Wake();
+	}
+	internal void RemoveLocal(NowPlaying track)
+	{
+		string key=TrackKey(track);
+		File.Delete(LocalPath(key));imported=key;Wake();
+	}
 
 	private readonly Thread thread;
 
@@ -90,7 +144,7 @@ internal class Lyrics : IDisposable
 				}
 				retryAt = DateTime.UtcNow.AddSeconds(30.0);
 			}
-			wake.WaitOne(400);
+			wake.WaitOne(Enabled?400:2000);
 		}
 	}
 
@@ -108,30 +162,53 @@ internal class Lyrics : IDisposable
 		NowPlaying now = media.Now;
 		if (!Enabled || now == null || now.Title == "")
 		{
+			pending=null;
 			Current = null;
 			return;
 		}
 		string text = TrackKey(now);
+		string requested=link;
+		string id=requested!=null && requested.Substring(23)==text?requested.Substring(0,22):null;
+		bool localChanged=imported==text;
+		if(localChanged)imported=null;
 		LyricsSet current = Current;
-		if (current != null && current.Key == text && (current.State != 5 || DateTime.UtcNow < retryAt))
+		bool same=!localChanged && lastRemote==Settings.LyricsOnline &&
+			current != null && current.Key == text;
+		if (same && current.State!=0 && (current.State != 5 || DateTime.UtcNow < retryAt))
 		{
 			return;
 		}
-		if (cache.TryGetValue(text, out var value))
+		if(!same)pending=null;
+		lastRemote=Settings.LyricsOnline;
+		string path=LocalPath(text);
+		if(!same && File.Exists(path) && new FileInfo(path).Length<=TimedText.Limit)
+		{
+			try{Current=LocalSet(text,File.ReadAllText(path));return;}
+			catch(Exception ex) when(ex is IOException || ex is InvalidDataException || ex is System.Xml.XmlException){}
+		}
+		if(!Settings.LyricsOnline){Current=new LyricsSet{Key=text,State=LyricsSet.NotFound};return;}
+		string lookup=text+"\n"+id;
+		if (cache.TryGetValue(lookup, out var value))
 		{
 			Current = value;
 		}
 		else
 		{
-			if (DateTime.UtcNow < retryAt && current != null && current.State == 5)
+			// A slow request must not block a local import or a track change.
+			if(!same || current.State!=0)Current=new LyricsSet{Key=text,State=0};
+			if(pending==null)
 			{
+				if(fetching)return;
+				var request=new Lookup{Key=text,Id=id};
+				pending=request;
+				fetching=true;
+				System.Threading.Tasks.Task.Run(()=>Resolve(request,now));
 				return;
 			}
-			LyricsSet lyricsSet = new LyricsSet();
-			lyricsSet.Key = text;
-			lyricsSet.State = 0;
-			Current = lyricsSet;
-			LyricsSet lyricsSet2 = Fetch(now, text);
+			var lyricsSet2=pending.Result;
+			if(lyricsSet2==null)return;
+			pending=null;
+			if(lyricsSet2.Source=="" && lyricsSet2.State!=LyricsSet.NotFound)lyricsSet2.Source="LRCLIB";
 			if (lyricsSet2.State == 5)
 			{
 				if (retryAt < DateTime.UtcNow.AddSeconds(30.0))
@@ -141,14 +218,25 @@ internal class Lyrics : IDisposable
 			}
 			else
 			{
-				Remember(text, lyricsSet2);
+				Remember(lookup, lyricsSet2);
 			}
 			NowPlaying now2 = media.Now;
-			if (Enabled && now2 != null && TrackKey(now2) == text)
+			if (Enabled && now2 != null && TrackKey(now2) == text && Settings.LyricsOnline)
 			{
 				Current = lyricsSet2;
 			}
 		}
+	}
+
+	private void Resolve(Lookup request,NowPlaying track)
+	{
+		try
+		{
+			if(stop || pending!=request)return;
+			request.Result=TimedText.Community(request.Id,request.Key) ?? Fetch(track,request.Key);
+		}
+		catch(Exception ex){request.Result=Fail(request.Key,ex.Message);}
+		finally{fetching=false;Wake();}
 	}
 
 	private void Remember(string key, LyricsSet r)
@@ -229,8 +317,11 @@ internal class Lyrics : IDisposable
 
 	private string Call(string url)
 	{
+		if(stop || !Enabled || !Settings.LyricsOnline || pending==null)throw new OperationCanceledException();
+		if(DateTime.UtcNow.Ticks<Interlocked.Read(ref limitedUntil))
+			throw new Exception(L.T("LRCLIB est très demandé", "LRCLIB is busy"));
 		Requests++;
-		string result = Net.Get(url, "application/json", out var status, out var retryAfter);
+		string result = Net.Get(url, "application/json", out var status, out var retryAfter,3500,2097152);
 		string message;
 		switch (status)
 		{
@@ -240,7 +331,7 @@ internal class Lyrics : IDisposable
 		case 404:
 			return null;
 		case 429:
-			retryAt = DateTime.UtcNow.AddSeconds(Math.Max(30, retryAfter));
+			Interlocked.Exchange(ref limitedUntil,DateTime.UtcNow.AddSeconds(Math.Max(30, retryAfter)).Ticks);
 			throw new Exception(L.T("LRCLIB est très demandé : nouvel essai bientôt", "LRCLIB is busy: retrying soon"));
 		default:
 			message = L.F("LRCLIB ne répond pas ({0})", "LRCLIB isn't responding ({0})", status);

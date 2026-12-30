@@ -101,6 +101,7 @@ internal class MainForm : Form
 					name+" · "+L.T("Vérifie l’avatar dans VRChat.","Check the avatar in VRChat."),ToolTipIcon.Warning);
 		};
 		panel.IslandServer=islandServer;
+		wristView.SignalPeople=islandServer.Local;
 		panel.DemoNotice=()=>wristView.Inbox.Post(new IslandNotice {
 			Kind=IslandKind.Message,Key="demo",Source="MixMic",Title=L.T("Montre connectée","Watch connected"),
 			Body=L.T("Les notifications sont actives","Notifications are on"),Seconds=5 }, Stopwatch.GetTimestamp());

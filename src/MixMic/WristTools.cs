@@ -16,7 +16,8 @@ internal sealed partial class WristView
 	private static readonly Rectangle ToolRight = new Rectangle(211, 477, 181, 80);
 	private static readonly Rectangle AlertToggle = new Rectangle(24, 224, 368, 83);
 	private static readonly Rectangle SignalToggle = new Rectangle(24, 411, 368, 83);
-	private static readonly Rectangle TestPulse = new Rectangle(24, 523, 368, 76);
+	private static readonly Rectangle TestPulse = new Rectangle(24, 523, 186, 76);
+	private static readonly Rectangle Reports = new Rectangle(216, 523, 176, 76);
 	private static Rectangle TabBox(int i) => new Rectangle(22 + i * 126, 119, 120, 80);
 	private static Rectangle LimitBox(int i) => new Rectangle(24 + i * 93, 317, 89, 72);
 	private bool ToolsOpen => screen >= Screen.Volume;
@@ -35,6 +36,9 @@ internal sealed partial class WristView
 
 	private (int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag, bool Spotify, bool Muted) ToolFrame(long tick, bool reduced)
 	{
+		if(screen!=Screen.Alerts || !Settings.SignalAlerts || Settings.Streamer)CloseReports();
+		if(screen==Screen.Alerts && reportReady!=CanOpenReports){reportReady=CanOpenReports;hasImage=false;}
+		if(reportRows!=null && reportRevision!=SignalPeople.Revision){reportStale=true;reportRevision=SignalPeople.Revision;hasImage=false;}
 		int tab = (int)screen - (int)Screen.Volume;
 		if (!ToolsOpen || reduced || last.Screen < Screen.Volume) tabSpring.Snap(Math.Max(0, tab));
 		else if (tabSpring.Target != tab) tabSpring.Retarget(tab, MotionTokens.WearSpatialDefault, tick);
@@ -55,6 +59,7 @@ internal sealed partial class WristView
 	private string ToolAt(PointF point)
 	{
 		Point p = Point.Truncate(point);
+		if(screen==Screen.Alerts && reportRows!=null)return ReportAt(p);
 		if (HeaderAction.Contains(p)) return "back";
 		if (Calibration?.Available==true && DevTool.Contains(p)) return "dev-open";
 		for (int i = 0; i < 3; i++)
@@ -73,6 +78,7 @@ internal sealed partial class WristView
 			if (AlertToggle.Contains(p)) return "alerts-switch";
 			if (SignalToggle.Contains(p)) return "signal-switch";
 			if (TestPulse.Contains(p)) return "pulse";
+			if (CanOpenReports && Reports.Contains(p)) return "signal-report";
 			for (int i = 0; i < Limits.Length; i++)
 				if (LimitBox(i).Contains(p)) return "limit" + i;
 		}
@@ -107,6 +113,7 @@ internal sealed partial class WristView
 
 	private void ClickTool(string id)
 	{
+		if(screen==Screen.Alerts && reportRows!=null){ClickReport(id);return;}
 		if (id=="dev-open" && Calibration?.Available==true)
 		{
 			EndSlide();
@@ -144,6 +151,7 @@ internal sealed partial class WristView
 		}
 		else if (screen == Screen.Alerts)
 		{
+			if(id=="signal-report" && CanOpenReports){OpenReports();return;}
 			if (id == "pulse") { TestVibration = true; return; }
 			if (id == "alerts-switch") Settings.BatteryAlertsEnabled = !Settings.BatteryAlertsEnabled;
 			else if (id == "signal-switch") Settings.TrackingAlerts = !Settings.TrackingAlerts;
@@ -173,6 +181,7 @@ internal sealed partial class WristView
 	private void DrawTools(Graphics g, ExpressiveTheme t, float press,
 		(int Volume, int Limit, int Elapsed, int Session, bool Running, bool Drag, bool Spotify, bool Muted) state, float offset)
 	{
+		if(screen==Screen.Alerts && reportRows!=null){DrawReports(g,t,press);return;}
 		string Caption(int tab) => tab == 0 ? "Volume" : tab == 1 ? L.T("Alertes", "Alerts") : L.T("Chrono", "Timer");
 		DrawPageTitle(g, t, null, L.T("Outils", "Tools"), false, press);
 		if (Calibration?.Available==true)
@@ -252,7 +261,8 @@ internal sealed partial class WristView
 				Button(LimitBox(i), "limit" + i, Limits[i] + "%", active ? t.Accent : t.SurfaceHigh,
 					active ? t.OnAccent : t.Text, i == 0 ? 36 : active ? 23 : 8, i == 3 ? 36 : active ? 23 : 8);
 			}
-			Button(TestPulse, "pulse", L.T("Tester la vibration", "Test vibration"), t.TertiaryContainer, t.Alternate, 38, 38);
+			Button(TestPulse,"pulse",L.T("Vibration","Vibrate"),t.TertiaryContainer,t.OnTertiaryContainer,38,10);
+			Button(Reports,"signal-report","Signal VR",CanOpenReports?t.Accent:t.SurfaceHigh,CanOpenReports?t.OnAccent:t.Muted,10,38);
 		}
 		else
 		{

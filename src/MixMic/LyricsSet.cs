@@ -20,6 +20,9 @@ internal class LyricsSet
 	public const int Failed = 5;
 
 	public string Key = "";
+	public string Source = "";
+	internal int VisualWord(int line,double time,bool reduced) =>
+		line>=0 && line<Lines.Length && Lines[line].Animate(reduced) ? WordAt(line,time) : -1;
 
 	public int State;
 
@@ -71,7 +74,8 @@ internal class LyricsSet
 		// Enhanced LRC supplies starts. The last word has no guaranteed end timestamp.
 		double end = wordIndex + 1 < words.Length ? words[wordIndex + 1].Time :
 			lineIndex + 1 < Lines.Length ? Lines[lineIndex + 1].Time : start + .75;
-		double duration = Math.Max(.05, Math.Min(1.6, end - start));
+		double duration = words[wordIndex].End>start ? words[wordIndex].End-start :
+			Math.Max(.05, Math.Min(1.6, end - start));
 		return (float)Math.Max(0, Math.Min(1, (time - start) / duration));
 	}
 
@@ -111,7 +115,8 @@ internal class LyricsSet
 			{
 				words.Add(new LyricWord
 				{
-					Time = time, Start = offset + first - start - trimmedLeading, Length = last - first
+					Time = time, End=i+1<marks.Count?Timestamp(marks[i+1])+shift:0,
+					Start = offset + first - start - trimmedLeading, Length = last - first
 				});
 			}
 			offset += end - start;
@@ -235,7 +240,7 @@ internal class LyricsSet
 		{
 			list.RemoveAt(list.Count - 1);
 		}
-		return list.ToArray();
+		return LyricTiming.Prepare(list.ToArray());
 	}
 
 	public static LyricLine[] ParsePlain(string text)

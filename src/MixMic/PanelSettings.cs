@@ -398,7 +398,7 @@ internal sealed partial class Panel
 		Text("MixMic", new RectangleF(861, 216, 352, 69), 46, Theme.OnPrimaryContainer, true);
 		Text(L.F("Version {0} · Licence MIT", "Version {0} · MIT License", Net.Version),
 			new RectangleF(788, 311, 421, 34), 21, Theme.OnPrimaryContainer, true);
-		Text("LRCLIB  ·  FastEnhancer  ·  OpenVR", new RectangleF(788, 359, 415, 44), 18, Theme.OnPrimaryContainer);
+		Text("AMLL  ·  LRCLIB  ·  FastEnhancer  ·  OpenVR", new RectangleF(788, 359, 415, 44), 17, Theme.OnPrimaryContainer);
 		Button("project", new RectangleF(788, 480, 425, 69), L.T("Voir sur GitHub", "View on GitHub"),
 			() => OpenProject(Net.Home), glyph: "arrow");
 	}

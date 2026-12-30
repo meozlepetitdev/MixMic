@@ -12,6 +12,8 @@ internal sealed class IslandServer : LocalNoticeSocket
     private readonly IslandFeed inbox;
     internal readonly SignalFeed Signals=new();
     internal readonly SignalHides Hides=new();
+    internal readonly SignalLocal Local=new();
+    bool trackingRoom;
     readonly object signalGate=new();
     // Keep only current, recent arrivals in memory while the initial signed list loads.
     readonly Dictionary<string,(string Name,long Joined,string Owner)> arrivals=new(StringComparer.OrdinalIgnoreCase);
@@ -36,6 +38,10 @@ internal sealed class IslandServer : LocalNoticeSocket
         if(!Settings.SignalAlerts)return;
         lock(signalGate)
         {
+            if(!Settings.SignalAlerts || id.Equals(log?.Account,StringComparison.OrdinalIgnoreCase))return;
+            trackingRoom=true;
+            Local.Arrived(id,name);
+            if(SignalLocal.Trusted(id))return;
             long now=Stopwatch.GetTimestamp();
             arrivals[id]=(name.Length>48?name.Substring(0,48):name,now,log?.Account);
             if(Signals.Current!=null)
@@ -52,13 +58,17 @@ internal sealed class IslandServer : LocalNoticeSocket
             showAfter=Math.Max(now+Stopwatch.Frequency/2,last+7*Stopwatch.Frequency);
     }
     void Left(string id){lock(signalGate){arrivals.Remove(id);pending.Remove(id);}}
-    void ResetRoom(){lock(signalGate){arrivals.Clear();pending.Clear();last=0;}}
+    void ResetRoom(){lock(signalGate){arrivals.Clear();pending.Clear();last=0;Local.Clear(roomOnly:true);}}
     void PumpSignals()
     {
         string title;
         lock(signalGate)
         {
-            if(!Settings.SignalAlerts){if(arrivals.Count>0)ResetRoom();return;}
+            if(!Settings.SignalAlerts)
+            {
+                if(trackingRoom){ResetRoom();Local.Clear();trackingRoom=false;}
+                return;
+            }
             long now=Stopwatch.GetTimestamp();
             if(checkedList!=Signals.Current)
             {
@@ -78,7 +88,7 @@ internal sealed class IslandServer : LocalNoticeSocket
             int count=0;
             foreach(var id in pending)
             {
-                if(Signals.Match(id)){first=arrivals[id].Name;count++;}
+                if(Signals.Match(id)){first=arrivals[id].Name;Local.Alerted(id,first);count++;}
                 arrivals.Remove(id);
             }
             pending.Clear();

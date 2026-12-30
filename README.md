@@ -64,7 +64,8 @@ While connected to SteamVR, MixMic raises its process priority from Normal to Ab
 - **10-band equalizer with 8 presets** for the music you send.
 - **Microphone noise suppression** on CPU with [FastEnhancer Base 48 kHz](https://github.com/aask1357/fastenhancer), applied before music is mixed in. MixMic adds about 21 ms for filtering, excluding the Windows and device audio path.
 - **SteamVR dashboard panel** and a watch face with controller input.
-- **Synced lyrics** that scroll with the song, from the free [LRCLIB](https://lrclib.net) database. Off until you turn them on.
+- **Synced lyrics** with local TTML/LRC, Windows playback timing, optional AMLL and [LRCLIB](https://lrclib.net). Off until you turn them on.
+- **Mixer › Dynamics** offers adjustable speech ducking and optional music leveling before the music fader. Smart Gain targets −18 dBFS RMS with a −12 to +6 dB range at full strength. Direct Steam Link uses mic peak levels. The final limiter remains active.
 - **Portrait wrist watch** in VR with local time, song and artist, playback progress, active lyrics, and quick controls for playback, microphone mute, and music sending.
 - **SteamVR batteries** for headsets, controllers, and trackers when reported by their drivers, with charging and low-battery indicators.
 - **Appearance** with four palettes, a custom color, and a reduce-motion setting shared by the desktop and wrist interfaces.
@@ -137,8 +138,8 @@ Select a physical microphone or, for the Steam Link mic, enable VB-Cable output 
 
 ![MixMic watch-style wrist player](docs/screenshots/en/poignet.png)
 
-- **Lyrics**: turn on *Look up lyrics online* in the Lyrics tab. MixMic sends the song's title, artist, album and length to lrclib.net, nothing else. Synced lyrics follow the active line and highlight the current word when word timing is available. Plain lyrics can be scrolled in the desktop Lyrics tab.
-- **Wrist player**: choose *Left* or *Right* in the Lyrics tab, then look at that wrist in VR. The watch shows the local time, track, progress, current and next lyric, microphone state, and send state. With the SteamVR dashboard closed, aim the opposite controller at the watch. Press the trigger when the dot reaches a button, then release before the next click. VRChat may also receive the trigger. Direct touch works without the trigger. Select synced lyrics for the expanded view. It hides when you look away.
+- **Lyrics › Sources** lets you import a synced LRC or TTML file for the current song. Local imports take priority and remain under `%APPDATA%\MixMic\lyrics` until removed. The wrist follows line, word or syllable timing when present. For line-only tracks, the estimated word animation is optional. Disable it in Sources to keep only real timing. Reduce motion disables the sweep. Plain lyrics can be scrolled on the desktop.
+- **Wrist player**: choose *Left* or *Right* under Watch › Placement, then look at that wrist in VR. The watch shows the local time, track, progress, current and next lyric, microphone state, and send state. With the SteamVR dashboard closed, aim the opposite controller at the watch. Press the trigger when the dot reaches a button, then release before the next click. VRChat may also receive the trigger. Direct touch works without the trigger. Select synced lyrics for the expanded view. It hides when you look away.
 - **Wrist tools** — Select the four dots by the date. [Volume](docs/screenshots/en/poignet-volume.png) lets you choose **Mic send** or **Spotify**. Drag the slider or adjust in 5% steps. [Alerts](docs/screenshots/en/poignet-alerts.png) sends two pulses to the watch controller when a device reports low battery while unplugged. Choose 10%, 15% (default), 20%, or 25%, or switch alerts off. [Timer](docs/screenshots/en/poignet-chrono.png) shows the time since MixMic connected to SteamVR and a separate stopwatch that keeps running across tabs. Pause before resetting.
 - **Spotify · Windows** — Play a track in the Spotify desktop app to use the Windows mixer slider on the Player screen or wrist. It works with mic sending off and preserves mute. No account linking is needed. It leaves the system volume, other apps, web player and remote Spotify Connect devices alone.
 - **Music levels** — Since 1.9.3, Spotify and Mic send use a logarithmic scale on desktop and wrist. Five points correspond to 2 dB between 1% and 100%. Zero is silent. The update keeps existing gains, so displayed percentages can change and may differ from the Windows mixer.
@@ -184,7 +185,7 @@ One VB-Cable cannot be the source and the mic output at the same time: MixMic te
 
 **No lyrics for a song.** LRCLIB is a community database, and not every song is in it. Titles with extras such as *(Official Video)* are cleaned before the search. Lyrics need an app that publishes the song to Windows (the cover art shows in the Music tab).
 
-**I don't see the wrist player.** It only shows in VR with SteamVR running, on the wrist chosen in the Lyrics tab, when the back of that wrist faces your eyes.
+**I don't see the wrist player.** It only shows in VR with SteamVR running, on the wrist chosen under Watch › Placement, when the back of that wrist faces your eyes.
 
 **An update failed.** The About tab says why. Your current version keeps working; click **Retry**, or download the zip by hand from the [releases](https://github.com/meozlepetitdev/MixMic/releases).
 
@@ -196,12 +197,13 @@ One VB-Cable cannot be the source and the mic output at the same time: MixMic te
 
 MixMic processes the sound of the app and the microphone you choose on your PC only: no audio ever leaves it. There is no account and no telemetry. Settings are stored in `%APPDATA%\MixMic`.
 
-MixMic goes online in two cases only:
+Optional network features include the following.
 
-- **Lyrics**, off by default. When you turn them on, the title, artist, album and length of the song playing are sent to [lrclib.net](https://lrclib.net) to find its lyrics. Nothing else is sent.
+- **Lyrics**, off by default. Online lookup can send the title, artist, album and length to [LRCLIB](https://lrclib.net). Paste a Spotify track link in Sources to look up that ID on AMLL via GitHub. Disable online lookup for local imports only.
+- **Signal VR** fetches a signed feed about once an hour when enabled. The last 32 arrivals in the instance and 24 alerts in the session stay in memory. Trusted profiles are stored locally. The wrist can open a prefilled form on the PC. You review and submit it yourself.
 - **Update check**, on by default. Once a day, and when you click Check, MixMic reads the latest release of this repository from the GitHub API; when you click Install, it downloads the zip from GitHub. Turn off *Check automatically* in the About tab to stop it.
 
-Like any web request, these reveal your IP address to the server. Both requests identify themselves as MixMic with its version number. See the [LRCLIB](https://lrclib.net) and [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) privacy policies.
+Like any web request, these reveal your IP address to the server. See [LRCLIB](https://lrclib.net) and [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## How it works
 

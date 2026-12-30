@@ -70,20 +70,97 @@ internal partial class Vr
 
 internal sealed partial class Panel
 {
+    int signalTab,signalPage;
+    string signalFeedback="";
+    void SelectSignal(int tab)
+    {
+        signalTab=tab;signalPage=0;signalFeedback="";invalid=true;
+    }
+
+    void ToggleTrusted(string id,bool value)
+    {
+        signalFeedback=SignalLocal.Trust(id,value) ? value?
+            L.T("Alertes et masquage ignorés pour ce profil.","Alerts and hiding skipped for this profile."):
+            L.T("Profil retiré de la liste de confiance.","Removed from trusted profiles."):
+            L.T("Liste pleine · 128 profils maximum","List full · 128 profiles maximum");
+        invalid=true;
+    }
+    void PasteTrusted()
+    {
+        string id=null;
+        try{id=SignalLocal.ParseProfile(System.Windows.Forms.Clipboard.GetText());}
+        catch(System.Runtime.InteropServices.ExternalException){}
+        catch(System.Threading.ThreadStateException){}
+        if(id!=null)ToggleTrusted(id,true);
+        else signalFeedback=L.T("Copie un lien de profil VRChat ou un identifiant usr_…","Copy a VRChat profile URL or usr_… ID.");
+        invalid=true;
+    }
+    void DrawSignalPeople()
+    {
+        var local=IslandServer?.Local;
+        var people=local?.Entries(signalTab)??Array.Empty<SignalLocal.Entry>();
+        int pages=Math.Max(1,(people.Length+2)/3);
+        signalPage=Math.Min(signalPage,pages-1);
+        string explanation=signalTab==1?L.T("32 dernières arrivées de l’instance · formulaire à compléter sur le PC.","Last 32 arrivals in this instance · finish the form on your PC."):
+            signalTab==2?L.T("24 dernières alertes de cette session MixMic · conservées en mémoire.","Last 24 alerts in this MixMic session · memory only."):
+            L.T("Ces profils sont exclus des alertes et du masquage sur ce PC.","These profiles bypass alerts and hiding on this PC.");
+        Text(signalFeedback==""?explanation:signalFeedback,new RectangleF(42,250,915,61),19,Theme.Muted,true);
+        if(signalTab==2)Button("signal-clear",new RectangleF(972,256,266,48),L.T("Effacer","Clear history"),
+            ()=>{local.ClearHistory();SelectSignal(2);},enabled:people.Length>0,persist:false);
+        if(signalTab==3)Button("signal-paste",new RectangleF(972,256,266,48),L.T("Coller un profil","Paste profile"),PasteTrusted);
+        if(people.Length==0)
+        {
+            Card(new RectangleF(32,318,1216,212),Theme.SurfaceLow,34);
+            string empty=signalTab==1?(!Settings.SignalAlerts?L.T("Active Signal VR pour voir les prochaines arrivées.","Turn on Signal VR to see new arrivals."):
+                L.T("Aucune arrivée détectée dans cette instance.","No arrivals detected in this instance.")):
+                signalTab==2?L.T("Aucune alerte récente.","No recent alerts."):L.T("Aucun profil de confiance.","No trusted profiles.");
+            Text(empty,new RectangleF(74,380,1132,80),24,Theme.Muted,true,StringAlignment.Center);
+        }
+        for(int i=0;i<3 && signalPage*3+i<people.Length;i++)
+        {
+            int y=316+77*i;
+            var entry=people[signalPage*3+i];
+            bool trusted=SignalLocal.Trusted(entry.Id);
+            string id="signal-row-"+i;
+            Card(new RectangleF(32,y,1216,71),Theme.SurfaceLow,23);
+            Text(entry.Title,new RectangleF(58,y+4,616,34),21,Theme.Text,true);
+            string details=signalTab==3?(Settings.Streamer?L.T("Identifiant masqué","ID hidden"):entry.Id):
+                entry.When.ToLocalTime().ToString("HH:mm:ss")+entry.Identity;
+            Text(details,new RectangleF(58,y+36,614,28),16,Theme.Muted);
+            if(signalTab!=3)
+                Button(id+"-report",new RectangleF(704,y+10,236,51),L.T("Formulaire PC","PC form"),
+                    ()=>OpenProject(SignalLocal.ReportUrl(entry.Id)),enabled:!Settings.Streamer,persist:false);
+            Button(id+"-trust",new RectangleF(952,y+10,280,51),trusted?L.T("Retirer de la liste","Remove trust"):L.T("Faire confiance","Trust profile"),
+                ()=>ToggleTrusted(entry.Id,!trusted),selected:trusted,enabled:!Settings.Streamer);
+        }
+        Text(Settings.Streamer?L.T("Actions masquées en mode streamer","Actions limited in streamer mode"):
+            L.F("{0} profil(s)","{0} profile(s)",people.Length),new RectangleF(42,553,770,58),19,Theme.Muted);
+        Button("signal-prev",new RectangleF(952,554,82,55),"‹",()=>{signalPage--;invalid=true;},enabled:signalPage>0,persist:false);
+        Text((signalPage+1)+" / "+pages,new RectangleF(1036,554,119,55),19,Theme.Text,true,StringAlignment.Center);
+        Button("signal-next",new RectangleF(1156,554,82,55),"›",()=>{signalPage++;invalid=true;},enabled:signalPage+1<pages,persist:false);
+    }
     private void DrawSignal()
     {
-        DrawSettingsHeader("Signal VR");
+        DrawSettingsHeader("Signal VR 2.0");
         Button("signal-preview",new RectangleF(952,124,290,52),L.T("Tester l’alerte","Preview alert"),
             ()=>IslandServer?.TestSignal(),filled:true,persist:false,restRadius:26);
+        var names=new[]{L.T("Protection","Protection"),L.T("Arrivées","Arrivals"),L.T("Alertes récentes","Recent alerts"),L.T("Confiance","Trusted")};
+        for(int i=0;i<4;i++)
+        {
+            int tab=i;
+            Button("signal-tab-"+i,new RectangleF(32+305*i,188,301,55),names[i],()=>SelectSignal(tab),
+                selected:i==signalTab,joinLeft:i>0,joinRight:i<3,persist:false,restRadius:27);
+        }
+        if(signalTab!=0){DrawSignalPeople();return;}
         bool configured=SignalFeed.Origin!="";
-        SettingsToggleRow("signal-alerts",new RectangleF(32,192,1216,98),0,1,
+        SettingsToggleRow("signal-alerts",new RectangleF(32,253,1216,84),0,1,
             L.T("Alerte à l’arrivée d’un profil signalé","Alert when a reported profile joins"),
             L.T("Bannière dans le casque et sur la montre. Le son suit tes réglages d’alertes.",
                 "Headset banner and watch notification. Sound follows your alert preferences."),
             Settings.SignalAlerts,()=>Settings.SignalAlerts=!Settings.SignalAlerts,configured);
-        Card(new RectangleF(32,305,602,312),Theme.SurfaceLow,34);
-        Card(new RectangleF(648,305,600,312),Theme.SurfaceLow,34);
-        Text(IslandServer?.Signals.Status??"Signal VR",new RectangleF(61,324,546,47),26,Theme.Accent,true);
+        Card(new RectangleF(32,348,602,269),Theme.SurfaceLow,34);
+        Card(new RectangleF(648,348,600,269),Theme.SurfaceLow,34);
+        Text(IslandServer?.Signals.Status??"Signal VR",new RectangleF(61,356,546,44),23,Theme.Accent,true);
         var hides=IslandServer?.Hides;
         var profile=hides?.Profile??"";
         bool active=Settings.HideProfile!="";
@@ -91,7 +168,7 @@ internal sealed partial class Panel
         string suffix=account.Length==40 && !Settings.Streamer?" · …"+account.Substring(34):"";
         Text(L.T("Les avatars signalés croisés en jeu seront masqués au prochain lancement. Laisse MixMic ouvert à la fermeture de VRChat.",
             "Flagged avatars you encounter will be hidden next launch. Keep MixMic open when closing VRChat."),
-            new RectangleF(61,378,536,108),20,Theme.Text,wrap:true);
+            new RectangleF(61,401,536,88),19,Theme.Text,wrap:true);
         string info=hides?.Status??"";
         if(info=="")info=profile==""?L.T("Compte VRChat non détecté","No VRChat account detected"):
             IslandServer?.GameAttached==true?L.T("Journal connecté","Log connected"):L.T("Dernier compte VRChat","Last VRChat account");
@@ -99,11 +176,13 @@ internal sealed partial class Panel
         Button("signal-hide",new RectangleF(58,537,548,56),
             active?L.T("Désactiver le masquage ciblé","Disable targeted hiding"):L.T("Activer pour ce compte","Enable for this account"),
             ()=>Settings.HideProfile=active?"":profile,enabled:active || Settings.SignalAlerts && profile!="",selected:active,restRadius:28);
-        Text(L.T("Signaler ou demander un retrait","Report or request removal"),new RectangleF(677,324,548,47),25,Theme.Text,true);
+        Text(L.T("Signaler ou demander un retrait","Report or request removal"),new RectangleF(677,356,548,44),23,Theme.Text,true);
         Text(L.T("Liste vérifiée environ chaque heure. Les identifiants restent sur ton PC. Pour la session en cours, utilise « Masquer l’avatar » dans VRChat.",
             "List checked about hourly. IDs stay on your PC. For the current session, use Hide Avatar in VRChat."),
-            new RectangleF(677,378,535,140),21,Theme.Muted,wrap:true);
-        Button("signal-open",new RectangleF(677,537,535,56),L.T("Ouvrir Signal VR","Open Signal VR"),
+            new RectangleF(677,401,535,122),19,Theme.Muted,wrap:true);
+        Button("signal-open",new RectangleF(677,537,256,56),L.T("Signal VR","Signal VR"),
             ()=>OpenProject(SignalFeed.Origin+"/"),enabled:configured,persist:false,restRadius:28);
+        Button("signal-appeal",new RectangleF(941,537,277,56),L.T("Réexamen","Request review"),
+            ()=>OpenProject(SignalFeed.Origin+"/#appeal"),enabled:configured,persist:false,restRadius:28);
     }
 }

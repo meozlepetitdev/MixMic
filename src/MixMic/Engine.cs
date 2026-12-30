@@ -73,6 +73,13 @@ internal class Engine : IDisposable
 	public volatile float VoiceVolume = 1f;
 
 	public volatile float DuckAmount = 0.6f;
+	public volatile float DuckSensitivity = .5f, DuckRecovery = .5f, GainStrength = .75f;
+	public volatile bool SmartGain;
+	private readonly SmartMix dynamics = new SmartMix();
+	private Ring activeMusic, activeVoice;
+	private volatile float directPeak;
+	public float SmartGainDb => dynamics.GainDb;
+	public float DuckReduction => dynamics.Reduction;
 
 	public volatile string MicId = "";
 
@@ -135,15 +142,11 @@ internal class Engine : IDisposable
 
 	private volatile float micLinear = 1f;
 
-	private volatile float duckGain = 1f;
-
 	private float gain;
 
 	private float voiceGain;
 
 	private volatile float rawVoice;
-
-	private DateTime lastVoice;
 
 	public volatile bool LowLatency = true;
 
@@ -341,12 +344,7 @@ internal class Engine : IDisposable
 		}
 		val = Math.Min(1f, val);
 		VoicePeak = Math.Max(val, VoicePeak * 0.8f);
-		if (val > 0.03f)
-		{
-			lastVoice = DateTime.UtcNow;
-		}
-		Ducking = Duck && (DateTime.UtcNow - lastVoice).TotalMilliseconds < 700.0;
-		duckGain = (Ducking ? (1f - DuckAmount) : 1f);
+		directPeak = voiceKey == "" ? val : 0;
 	}
 
 	private void Step(bool full)
@@ -836,10 +834,22 @@ internal class Engine : IDisposable
 		{
 			voiceBuf = new float[n];
 		}
-		ring.Read(b, n);
-		voiceRing.Read(voiceBuf, n);
-		float num = (Enabled ? (Volume * duckGain * micLinear) : 0f);
-		float num2 = ((VoiceMuted || voiceKey == "") ? 0f : (VoiceVolume * micLinear));
+		var music = ring;
+		var speech = voiceRing;
+		if (activeMusic != music || activeVoice != speech)
+		{
+			dynamics.Reset();
+			activeMusic = music;
+			activeVoice = speech;
+		}
+		music.Read(b, n);
+		speech.Read(voiceBuf, n);
+		bool enabled = Enabled, direct = voiceKey == "", mute = VoiceMuted || VoiceVolume<=0;
+		dynamics.Process(b,voiceBuf,n,enabled && Duck && !mute,direct,directPeak,DuckAmount,
+			DuckSensitivity,DuckRecovery,enabled && SmartGain,GainStrength);
+		Ducking = dynamics.Speaking;
+		float num = enabled ? Volume * micLinear : 0f;
+		float num2 = mute || direct ? 0f : VoiceVolume * micLinear;
 		float num3 = 0f;
 		float num4 = 0f;
 		for (int i = 0; i < n; i++)
@@ -881,6 +891,9 @@ internal class Engine : IDisposable
 			render = null;
 			ring = Ring.Music();
 			voiceRing = Ring.Voice();
+			activeMusic = activeVoice = null;
+			dynamics.Reset();
+			Ducking = false;
 			gain = (voiceGain = 0f);
 			rawVoice = 0f;
 		}

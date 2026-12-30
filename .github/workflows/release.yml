@@ -28,6 +28,7 @@ jobs:
           .\tools\test-wrist-view.ps1
           .\tools\test-wallpaper.ps1
           .\tools\test-voice.ps1
+          .\tools\test-features.ps1
           .\tools\test-update-recovery.ps1
           .\tools\test-island.ps1
           .\tools\test-signal.ps1

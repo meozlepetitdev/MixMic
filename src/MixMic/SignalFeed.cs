@@ -75,7 +75,7 @@ internal sealed class SignalFeed
     int busy;
     string etag;
     readonly Random random=new Random();
-    internal bool Match(string id)=>Settings.SignalAlerts && current?.Contains(id,Now)==true;
+    internal bool Match(string id)=>Settings.SignalAlerts && !SignalLocal.Trusted(id) && current?.Contains(id,Now)==true;
     internal string Status
     {
         get
@@ -84,8 +84,8 @@ internal sealed class SignalFeed
             if(!Settings.SignalAlerts)return L.T("Désactivé","Off");
             var list=current;
             if(list==null || list.Expires<=Now)return failed?L.T("Flux indisponible","Feed unavailable"):L.T("Vérification…","Checking…");
-            return (failed?L.T("Cache valide","Valid cache"):L.T("Liste vérifiée","Verified list"))+" · "+
-                DateTimeOffset.FromUnixTimeSeconds(list.Issued).LocalDateTime.ToString("HH:mm");
+            return (failed?L.T("Hors ligne · cache valide","Offline · cached list"):L.T("Liste vérifiée","Verified list"))+" · "+
+                DateTimeOffset.FromUnixTimeSeconds(list.Issued).LocalDateTime.ToString("dd/MM HH:mm");
         }
     }
     internal void Update()

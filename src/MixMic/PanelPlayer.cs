@@ -209,45 +209,96 @@ internal sealed partial class Panel
 			AppProcess.Command(engine.ProcessName, action == "prev" ? 12 : action == "next" ? 11 : 14);
 	}
 
+	private bool lyricOptions;
+	private string lyricImportStatus="";
+	private string linkRequestKey;
+	private void PickTimedText(NowPlaying track,bool remove)
+	{
+		if(track==null || Lyrics==null)return;
+		try
+		{
+			if(remove)Lyrics.RemoveLocal(track);
+			else
+			{
+				using var file=new System.Windows.Forms.OpenFileDialog{RestoreDirectory=true,
+					Filter="TTML / LRC (*.ttml;*.xml;*.lrc)|*.ttml;*.xml;*.lrc",CheckFileExists=true};
+				if(file.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+				Lyrics.Import(track,file.FileName);
+				Settings.Lyrics=Lyrics.Enabled=true;
+			}
+			lyricImportStatus=remove?L.T("Import retiré","Import removed"):L.T("Paroles importées","Lyrics imported");
+			Lyrics.Wake();
+		}
+		catch(Exception){lyricImportStatus=L.T("Fichier illisible ou sans minutage","Invalid file or missing timing");}
+	}
+
+	private void DrawLyricOptions(NowPlaying track,LyricsSet set)
+	{
+		Text(L.T("Paroles","Lyrics"),new RectangleF(877,136,319,50),31,Theme.Text,true);
+		SettingsToggleRow("lyrics-online",new RectangleF(873,192,355,66),0,3,L.T("Afficher les paroles","Show lyrics"),"",
+			Settings.Lyrics,()=>{Settings.Lyrics=!Settings.Lyrics;if(Lyrics!=null){Lyrics.Enabled=Settings.Lyrics;Lyrics.Wake();}});
+		SettingsToggleRow("lyrics-flow",new RectangleF(873,262,355,70),1,3,
+			L.T("Rythme estimé","Estimated timing"),L.T("Animer les lignes mot par mot","Animate lines word by word"),
+			Settings.LyricFlow,()=>Settings.LyricFlow=!Settings.LyricFlow);
+		SettingsToggleRow("lyrics-fetch",new RectangleF(873,336,355,66),2,3,
+			L.T("Recherche en ligne","Online lookup"),"LRCLIB  ·  AMLL",
+			Settings.LyricsOnline,()=>{Settings.LyricsOnline=!Settings.LyricsOnline;Lyrics?.Wake();});
+		bool local=set?.Source.EndsWith(" · local",StringComparison.Ordinal)==true;
+		Button("lyrics-import",new RectangleF(875,416,164,50),
+			local?L.T("Retirer le fichier","Remove file"):"TTML / LRC",
+			()=>PickTimedText(track,local),enabled:track!=null && Lyrics!=null,restRadius:25);
+		Button("lyrics-link",new RectangleF(1045,416,179,50),L.T("Coller un lien","Paste link"),()=>{
+			try
+			{
+				Lyrics.LinkTrack(track,System.Windows.Forms.Clipboard.GetText());
+				linkRequestKey=Lyrics.TrackKey(track);lyricImportStatus="";
+			}
+			catch(Exception){lyricImportStatus=L.T("Copie le lien Spotify du titre","Copy a Spotify track link");}
+		},enabled:!local && track!=null && Lyrics!=null && Settings.Lyrics && Settings.LyricsOnline,restRadius:25,persist:false);
+		string feedback=lyricImportStatus;
+		if(linkRequestKey!=null && track!=null && feedback=="" && linkRequestKey==Lyrics.TrackKey(track))
+			feedback=set==null || set.State==LyricsSet.Searching ? L.T("Recherche dans AMLL…","Looking up AMLL…") :
+				set.Source=="AMLL TTML" ? L.T("Minutage AMLL chargé","AMLL timing loaded") :
+				L.T("AMLL indisponible pour ce titre","AMLL unavailable for this track");
+		Text(feedback!=""?feedback:L.T("Lien Spotify pour chercher dans AMLL","Spotify track link for AMLL"),
+			new RectangleF(876,469,349,44),16,Theme.Muted,align:StringAlignment.Center);
+		Button("lyrics-return",new RectangleF(877,522,347,56),L.T("Retour","Back"),
+			()=>{lyricOptions=false;lyricImportStatus="";linkRequestKey=null;},filled:true,restRadius:28,persist:false);
+	}
+
 	private void DrawLyrics()
 	{
 		NowPlaying track = media.Now;
 		LyricsSet set = LyricsForTrack(track);
-		RectangleF lyricsArea = new RectangleF(32, 123, 802, 484);
-		Card(lyricsArea, Theme.SurfaceLow, 36);
-		Text(L.T("Paroles", "Lyrics"), new RectangleF(63, 144, 410, 69), 46, Theme.Text, true);
-		if (track != null)
-			Text(track.Title, new RectangleF(449, 163, 347, 34), 17, Theme.Muted, align: StringAlignment.Far);
-
+		double position=track?.Current??0;
 		if (set?.State == LyricsSet.Synced)
-			DrawTimedLyrics(set, track.Current, track.Playing);
-		else if (set?.State == LyricsSet.Plain)
-			DrawPlainLyrics(set);
+			DrawTimedLyrics(set,position,track.Playing);
 		else
-			DrawLyricsPlaceholder(track, set);
+		{
+			Card(new RectangleF(32,123,802,484),Theme.SurfaceLow,36);
+			Text(L.T("Paroles","Lyrics"),new RectangleF(63,144,410,69),46,Theme.Text,true);
+			if(set?.State==LyricsSet.Plain)DrawPlainLyrics(set);
+			else DrawLyricsPlaceholder(track,set);
+		}
 
-		Card(new RectangleF(853, 123, 395, 484), Theme.Surface, 36);
-		Text(L.T("Au poignet", "On your wrist"), new RectangleF(877, 145, 343, 57), 35, Theme.Text, true);
-		Card(new RectangleF(877, 213, 347, 181), Theme.TertiaryContainer, 28);
-		Card(new RectangleF(896, 234, 48, 48), Theme.SurfaceHigh, 17);
-		Glyph(g, "watch", 920, 258, 27, Theme.OnTertiaryContainer);
-		Text(L.T("Montre SteamVR", "SteamVR watch"), new RectangleF(956, 233, 250, 49), 23, Theme.OnTertiaryContainer, true);
-		var layout = Settings.Layout;
-		Button("lyrics-on-watch", new RectangleF(895, 306, 152, 57), L.T("Paroles", "Lyrics"),
-			() => layout.Lyrics = true, selected: layout.Lyrics, restRadius: 28, joinRight: true);
-		Button("widgets-on-watch", new RectangleF(1052, 306, 152, 57), L.T("Widgets", "Widgets"),
-			() => layout.Lyrics = false, selected: !layout.Lyrics, restRadius: 28, joinLeft: true);
-
-		Card(new RectangleF(877, 406, 347, 88), Theme.SurfaceHigh, 24);
-		Toggle("lyrics-online", new RectangleF(880, 409, 341, 81), L.T("Paroles en ligne", "Online lyrics"),
-			L.T("Chercher le morceau dans LRCLIB", "Look up the track on LRCLIB"), Settings.Lyrics, () =>
-			{
-				Settings.Lyrics = !Settings.Lyrics;
-				if (Lyrics != null) { Lyrics.Enabled = Settings.Lyrics; Lyrics.Wake(); }
-			});
-		Button("lyrics-placement", new RectangleF(877, 511, 347, 51),
-			Settings.Wrist == 0 ? L.T("Activer la montre", "Enable the watch") : L.T("Configurer le cadran", "Edit watch face"),
-			() => Navigate(WatchTab, Settings.Wrist == 0 ? 0 : 5), glyph: "sliders", restRadius: 26, persist: false);
+		Card(new RectangleF(853,123,395,484),Theme.Surface,36);
+		if(lyricOptions){DrawLyricOptions(track,set);return;}
+		bool playing=track?.Playing==true;
+		AdvanceControl(ref playbackShape,playing?1:0,MotionTokens.DesktopSpatialDefault);
+		DrawCoverTile(new Rectangle(955,143,190,190));
+		Text(track?.Title??L.T("Aucune lecture","Nothing playing"),new RectangleF(875,339,351,38),27,Theme.Text,true,StringAlignment.Center);
+		Text(track?.Artist??"",new RectangleF(875,376,351,28),18,Theme.Muted,false,StringAlignment.Center);
+		Button("words-prev",new RectangleF(890,421,85,66),"",()=>Transport("prev"),glyph:"prev",
+			enabled:track?.CanPrevious==true,restRadius:33,joinRight:true,persist:false);
+		Button("words-play",new RectangleF(981,421,139,66),"",()=>Transport("play"),glyph:playing?"pause":"play",
+			enabled:track?.CanToggle==true,filled:true,restRadius:33-14*playbackShape.Value,persist:false);
+		Button("words-next",new RectangleF(1126,421,85,66),"",()=>Transport("next"),glyph:"next",
+			enabled:track?.CanNext==true,restRadius:33,joinLeft:true,persist:false);
+		var layout=Settings.Layout;
+		Button("lyrics-on-watch",new RectangleF(875,522,168,58),L.T("Poignet","Wrist"),
+			()=>{if(Settings.Wrist==0)Navigate(WatchTab,0);else layout.Lyrics=!layout.Lyrics;},
+			glyph:"watch",selected:layout.Lyrics && Settings.Wrist!=0,restRadius:29);
+		Button("lyrics-sources",new RectangleF(1049,522,176,58),"Sources",()=>lyricOptions=true,glyph:"sliders",restRadius:29,persist:false);
 	}
 
 	private LyricsSet LyricsForTrack(NowPlaying track)
@@ -264,6 +315,7 @@ internal sealed partial class Panel
 			: track == null ? L.T("Lance un morceau", "Play a track")
 			: set?.State == LyricsSet.Instrumental ? L.T("Morceau instrumental", "Instrumental track")
 			: set?.State == LyricsSet.Failed ? L.T("Paroles indisponibles", "Lyrics unavailable")
+			: set?.State == LyricsSet.NotFound && !Settings.LyricsOnline ? L.T("Importe un fichier dans Sources", "Import a file under Sources")
 			: set?.State == LyricsSet.NotFound ? L.T("Aucune parole trouvée", "No lyrics found")
 			: L.T("Recherche des paroles…", "Looking up lyrics…");
 		Card(new RectangleF(56, 218, 754, 363), Theme.Surface, 26);
@@ -275,7 +327,7 @@ internal sealed partial class Panel
 	private static int LyricsWordProgress(LyricsSet set, double time, int line)
 	{
 		if (line < 0 || MotionPreferences.Reduced) return 0;
-		return (int)(128 * set.WordProgress(line, set.WordAt(line, time), time));
+		return (int)(128 * set.WordProgress(line, set.VisualWord(line,time,false), time));
 	}
 
 	private void DrawTimedLyrics(LyricsSet set, double time, bool playing)
@@ -295,39 +347,58 @@ internal sealed partial class Panel
 		lastLyricFrame = frameTime;
 		lastLyricPosition = time;
 
-		int word = set.WordAt(current, time);
+		int word = set.VisualWord(current,time,reduced);
 		float phase = reduced ? 1 : set.WordProgress(current, word, time);
 		controlsMoving |= lyricScroll.IsActive || (playing && !reduced && word >= 0 && phase < 1);
 
-		const float middle = 399, stride = 105;
-		var viewport = new RectangleF(56, 217, 754, 364);
-		Card(viewport, Theme.Surface, 27);
-		Card(new RectangleF(66, middle - 52, 734, 104), Theme.PrimaryContainer, 24);
-		GraphicsState clip = g.Save();
-		g.SetClip(viewport, CombineMode.Intersect);
-		float center = lyricScroll.Value;
-		int first = Math.Max(-1, (int)Math.Floor(center) - 2);
-		int lastLine = Math.Min(set.Lines.Length - 1, (int)Math.Ceiling(center) + 2);
-		for (int i = first; i <= lastLine; i++)
+		var t=Settings.IslandColors ? media.CoverPalette??Theme : Theme;
+		var viewport=new RectangleF(32,123,802,484);
+		using var outline=MaterialPaint.Round(viewport,40);
+		using var sky=new LinearGradientBrush(viewport,ExpressiveTheme.Blend(t.Background,t.Accent,.34f),
+			ExpressiveTheme.Blend(t.Background,t.PrimaryContainer,.32f),54f);
+		g.FillPath(sky,outline);
+		bool estimated=current>=0 && set.Lines[current].Estimated;
+		string caption=set.Source;
+		if(estimated && !reduced && Settings.LyricFlow)caption+=L.T("  ·  Rythme estimé","  ·  Estimated timing");
+		Glyph(g,"music",80,166,23,t.Alternate);
+		Text(caption,new RectangleF(103,146,540,40),17,t.Text,true);
+		Text(Time(time)+"   /   "+Time(media.Now?.Duration??0),new RectangleF(642,146,150,40),17,t.Text,true,StringAlignment.Far);
+		const float middle=377,stride=133;
+		var clip=g.Save();
+		g.SetClip(new RectangleF(58,193,750,361),CombineMode.Intersect);
+		float center=lyricScroll.Value;
+		int first=Math.Max(-1,(int)Math.Floor(center)-2);
+		int lastLine=Math.Min(set.Lines.Length-1,(int)Math.Ceiling(center)+2);
+		for(int i=first;i<=lastLine;i++)
 		{
-			float offset = i - center;
-			float proximity = Clamp(1 - Math.Abs(offset) * 1.15f);
-			if (Math.Abs(offset) > 1.68f) continue;
-			var area = new RectangleF(92, middle + offset * stride - 44, 680, 88);
-			float distance = Math.Abs(offset);
-			float visibility = .77f * Clamp((1.68f - distance) / .68f);
-			Color context = ExpressiveTheme.Blend(Theme.Surface, Theme.Muted, visibility);
-			Color ink = ExpressiveTheme.Blend(context, Theme.OnPrimaryContainer, proximity);
-			LyricLine line = i < 0 ? null : set.Lines[i];
-			if (string.IsNullOrWhiteSpace(line?.Text))
+			float d=i-center, distance=Math.Abs(d);
+			if(distance>=1.55f)continue;
+			float focus=Clamp(1-distance);
+			focus*=focus*(3-2*focus);
+			var line=i<0?null:set.Lines[i];
+			if(string.IsNullOrWhiteSpace(line?.Text))
 			{
-				if (i == current) Glyph(g, "music", area.X + 21, area.Y + area.Height / 2, 35, ink);
+				if(i==current)Glyph(g,"music",92,middle,35,t.Alternate);
 				continue;
 			}
-			lyricHighlight.Draw(g, line, i == current ? word : -1, phase, area, GetFont(34, 2),
-				ink, ExpressiveTheme.Blend(ink, Theme.Alternate, .90f * proximity), LyricFormat, scale);
+			float visibility=Clamp((1.55f-distance)/.55f)*(d<0?.42f:.58f);
+			var context=ExpressiveTheme.Blend(t.Surface,t.Text,visibility);
+			bool timed=line.Animate(reduced);
+			Color bright=ExpressiveTheme.Blend(t.Text,t.Alternate,.36f);
+			var ink=ExpressiveTheme.Blend(context,timed && i==current?ExpressiveTheme.Blend(t.Surface,t.Text,.54f):bright,focus);
+			var row=g.Save();
+			float zoom=.74f+.26f*focus;
+			g.TranslateTransform(75,middle+d*stride);
+			g.ScaleTransform(zoom,zoom);
+			int size=lyricHighlight.Fit(g,line,712,130,44,22,LyricFormat,scale);
+			lyricHighlight.Draw(g,line,i==current?word:-1,phase,new RectangleF(0,-65,712,130),GetFont(size,2),
+				ink,ExpressiveTheme.Blend(ink,bright,focus),LyricFormat,scale,expressive:!reduced);
+			g.Restore(row);
 		}
 		g.Restore(clip);
+		float ratio=Clamp((float)(time/Math.Max(1,media.Now?.Duration??1)));
+		MaterialPaint.Fill(g,new RectangleF(76,572,713,5),2.5f,Color.FromArgb(52,t.Text));
+		if(ratio>.008f)MaterialPaint.Fill(g,new RectangleF(76,572,713*ratio,5),2.5f,t.Alternate);
 	}
 
 	private void DrawPlainLyrics(LyricsSet set)

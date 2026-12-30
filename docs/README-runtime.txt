@@ -9,6 +9,16 @@ Extract this folder somewhere permanent, then run MixMic.exe.
 4. In Player, turn Send music on.
 5. In Watch > Placement, choose Left or Right. Use Free for manual placement.
 
+Mixer > Dynamics controls Smart Ducking 2.0 and optional Smart Gain.
+Smart Gain adjusts the incoming music before the music fader. The limiter
+protects the final mix. Direct Steam Link uses mic peak levels for ducking.
+Lyrics > Sources accepts locally supplied timed TTML and LRC files.
+Local imports take priority. Disable online lookup for local files only.
+Online lookup can send track metadata to LRCLIB. The playback clock comes
+from Windows. Paste a Spotify track link in Sources to try AMLL on GitHub.
+For line-only timing, Estimated timing animates the words approximately.
+You can disable this under Lyrics > Sources without affecting real timings.
+
 For an avatar already equipped with a compatible Auto profile, enable OSC
 in VRChat and OSC connection under Watch > Placement.
 Stereo calibration requires a compatible avatar with OSC markers.
@@ -26,6 +36,8 @@ Watch > Filters also controls message grouping and Smart DND.
 Smart Island 3.0 groups bursts into one banner with a count and one sound.
 Optional Signal VR checks new arrivals against a signed hourly list on this PC.
 The headset banner lasts six seconds. Test it under Watch > Filters > Signal VR.
+This page also lists recent arrivals, alerts and trusted profiles. The wrist
+can open a report form on the PC. Verify the profile before submitting.
 Targeted hiding is separate and off by default. Keep MixMic open when exiting
 VRChat so it can apply changes for the next session. Use Hide Avatar in VRChat
 for an immediate effect. Manual visibility preferences take priority.

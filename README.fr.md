@@ -77,7 +77,7 @@ Pendant une session SteamVR, MixMic passe de la priorité normale à la priorit�
 
 ![Montre MixMic](docs/screenshots/fr/poignet.png)
 
-Le cadran vertical affiche l’heure locale, le morceau, l’artiste, la progression et les paroles. Il donne accès aux commandes du lecteur, au micro et à l’envoi de musique. Dans **Paroles › Lecteur au poignet**, choisissez **Gauche** ou **Droite**, puis tournez le poignet vers vous. Menu SteamVR fermé, visez le cadran avec la manette opposée. Quand le point apparaît sur la commande, appuyez sur la gâchette puis relâchez-la avant le clic suivant. MixMic ne bloque pas la gâchette dans VRChat. Pour éviter une action simultanée en jeu ou si la gâchette est indisponible, touchez le bouton directement avec la manette.
+Le cadran vertical affiche l’heure locale, le morceau, l’artiste, la progression et les paroles. Il donne accès aux commandes du lecteur, au micro et à l’envoi de musique. Dans **Montre › Placement**, choisissez **Gauche** ou **Droite**, puis tournez le poignet vers vous. Menu SteamVR fermé, visez le cadran avec la manette opposée. Quand le point apparaît sur la commande, appuyez sur la gâchette puis relâchez-la avant le clic suivant. MixMic ne bloque pas la gâchette dans VRChat. Pour éviter une action simultanée en jeu ou si la gâchette est indisponible, touchez le bouton directement avec la manette.
 
 Pour affiner la visée, ouvrez le tableau de bord SteamVR, visez la montre avec la manette opposée et stabilisez les deux mains un instant. MixMic compare les positions reçues du laser à la [pose de visée de la manette](https://github.com/ValveSoftware/openvr/wiki/Input-Profiles) et conserve la correction pour la session. Si le pilote ne fournit pas cette pose, MixMic part de l’axe de la manette. La précision dépend du suivi et du pilote.
 
@@ -99,7 +99,13 @@ Touchez les quatre points à côté de la date pour ouvrir **Outils**.
 
 [Voir les batteries](docs/screenshots/fr/poignet-batteries.png) · [Voir le recalage](docs/screenshots/fr/poignet-recalage.png) · [Voir les couleurs](docs/screenshots/fr/apparence.png)
 
-Les paroles défilent au rythme des lignes. Le surlignage progresse dans le mot chanté lorsque la piste contient un minutage par mot. Sans minutage, l’onglet **Paroles** affiche le texte à parcourir manuellement. La recherche est facultative et transmet à LRCLIB le titre, l’artiste, l’album et la durée du morceau. [Documentation LRCLIB](https://lrclib.net/docs)
+Dans **Paroles › Sources**, importez un fichier TTML ou LRC pour le morceau en cours. Cet import, enregistré dans `%APPDATA%\MixMic\lyrics`, reste prioritaire jusqu’à son retrait. Les mots ou syllabes se colorent selon le minutage disponible. Sans minutage, le texte fourni par LRCLIB se parcourt sur PC. Réduire les animations désactive le balayage.
+
+MixMic suit la lecture avec les commandes multimédias de Windows. Pour une piste minutée uniquement par ligne, le balayage mot par mot reste une estimation. Désactivez **Paroles › Sources › Rythme estimé** pour ne conserver que les minutages fournis. En ligne, MixMic transmet le titre, l’artiste, l’album et la durée à [LRCLIB](https://lrclib.net/docs). Le bouton **Coller un lien** lit un lien Spotify dans le presse-papiers et recherche ce morceau dans [AMLL](https://github.com/amll-dev/amll-ttml-db) sur GitHub en utilisant seulement son identifiant. Désactivez la recherche pour utiliser uniquement vos fichiers.
+
+Dans **Mixage › Dynamique**, Smart Ducking 2.0 baisse la musique envoyée quand vous parlez. Réglez la sensibilité, l’atténuation et le temps de retour après une courte pause. Le micro Steam Link direct ne fournit que ses crêtes. Smart Gain est facultatif et ajuste la musique avant le réglage de volume, de −12 à +6 dB au maximum. Le limiteur reste actif sur le mix final.
+
+**Montre › Filtres › Signal VR** permet de revoir les 32 dernières arrivées de l’instance, les 24 dernières alertes de la session et les profils de confiance enregistrés sur le PC. Désactiver Signal VR efface les arrivées et les alertes en mémoire. Sur la montre, ouvrez **Outils › Alertes** puis choisissez un profil et confirmez pour préparer le formulaire sur PC. L’envoi reste manuel. Les actions nominatives sont limitées en mode streamer.
 
 ## Installation
 

@@ -155,7 +155,7 @@ internal sealed partial class Panel : IDisposable
 
 	private static int Group(int tab) => tab switch
 	{
-		1 or 2 => 1,
+		1 or 2 or 3 => 1,
 		8 => 2,
 		4 or 5 or 10 => 3,
 		WatchTab => 4,
@@ -167,6 +167,8 @@ internal sealed partial class Panel : IDisposable
 	{
 		if (page == target && settingsPage == section) return;
 		LeaveSection();
+		lyricOptions=false;
+		lyricImportStatus="";linkRequestKey=null;
 		long now = Stopwatch.GetTimestamp();
 		BeginMotion(now, delayMixer: target == 0);
 		Move(ref railMotion, Group(target), MotionTokens.DesktopSpatialDefault, now);
@@ -279,12 +281,14 @@ internal sealed partial class Panel : IDisposable
 			else
 			{
 				LyricsSet set = LyricsForTrack(track);
+				Mix(media.Cover);
+				Mix(Settings.LyricFlow);Mix(Settings.LyricsOnline);Mix(lyricOptions);Mix(lyricImportStatus);
 				Mix(set); Mix(Settings.Lyrics); Mix(Settings.Wrist); Mix(Settings.Layout.Lyrics);
 				if (set?.State == LyricsSet.Synced)
 				{
 					int line = set.LineAt(position);
 					Mix(line);
-					Mix(set.WordAt(line, position));
+					Mix(set.VisualWord(line, position, MotionPreferences.Reduced));
 					Mix(LyricsWordProgress(set, position, line));
 				}
 			}
@@ -296,6 +300,11 @@ internal sealed partial class Panel : IDisposable
 		case 2:
 			Mix(engine.Eq.Enabled); Mix((int)(engine.LimiterDb * 3));
 			foreach (float value in engine.Eq.Gains) Mix(value);
+			break;
+		case 3:
+			Mix(engine.Duck); Mix(engine.DuckAmount); Mix(engine.DuckSensitivity); Mix(engine.DuckRecovery);
+			Mix(engine.SmartGain); Mix(engine.GainStrength); Mix(engine.VoiceThroughApp); Mix(engine.VoiceMuted);
+			Mix((int)(engine.DuckReduction*100)); Mix((int)(engine.SmartGainDb*10)); Mix((int)(engine.LimiterDb*10));
 			break;
 		case 4:
 		case 5:
@@ -335,7 +344,7 @@ internal sealed partial class Panel : IDisposable
 			}
 			Mix(Auto); Mix(NoiseSuppression); Mix(StartWithWindows); Mix(Settings.CloseToTray); Mix(Settings.WristAmoled);
 			Mix(Settings.CustomColor); Mix(Settings.Updates); Mix(Settings.Wrist); Mix(Settings.Lyrics); Mix(Settings.Lang);
-			if(settingsPage==12){Mix(Settings.SignalAlerts);Mix(IslandServer?.Signals.Status);Mix(IslandServer?.GameAttached==true);Mix(Settings.HideProfile);Mix(IslandServer?.Hides.Status);Mix(IslandServer?.Hides.Profile);}
+			if(settingsPage==12){Mix(Settings.SignalAlerts);Mix(IslandServer?.Signals.Status);Mix(IslandServer?.GameAttached==true);Mix(Settings.HideProfile);Mix(IslandServer?.Hides.Status);Mix(IslandServer?.Hides.Profile);Mix(IslandServer?.Local.Revision??0);Mix(Settings.SignalTrusted);Mix(Settings.Streamer);Mix(signalTab);Mix(signalPage);Mix(signalFeedback);}
 			if (settingsPage >= 7 && settingsPage<=10)
 			{
 				Mix(Settings.IslandSize); Mix(Settings.SleepMode); Mix(Settings.LiveGlance); Mix(Settings.SmartGlance);
@@ -413,6 +422,7 @@ internal sealed partial class Panel : IDisposable
 		{
 		case 1: DrawSource(); break;
 		case 2: DrawEqualizer(); break;
+		case 3: DrawDynamics(); break;
 		case 4: DrawMicrophone(); break;
 		case 5: DrawLatency(); break;
 		case 10: DrawVoiceChanger(); break;
@@ -456,6 +466,7 @@ internal sealed partial class Panel : IDisposable
 		{
 			1 => L.T("Source audio", "Audio source"),
 			2 => L.T("Égaliseur", "Equalizer"),
+			3 => L.T("Dynamique", "Dynamics"),
 			4 => L.T("Microphone", "Microphone"),
 			10 => L.T("Voix", "Voice"),
 			5 => L.T("Routage et latence", "Routing and latency"),

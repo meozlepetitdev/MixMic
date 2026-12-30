@@ -32,6 +32,7 @@ internal class LocalNoticeSocket : IDisposable
     private bool AllowOrigin(string client,string[] origins)
     {
         if(equicordOnly && client!="Equicord")return false;
+        if(client=="MixMicPlayer")return false;
         if(origins==null)return true;
         if(origins.Length!=1 || client!="Equicord")return false;
         return origins[0]=="https://discord.com" || origins[0]=="https://ptb.discord.com" ||
@@ -110,16 +111,17 @@ internal class LocalNoticeSocket : IDisposable
         enabled=value;
         Failed=false;
         if(!value){Stop();return;}
-        var host=new HttpListener();
+        HttpListener host=null;
         try
         {
+            host=new HttpListener();
             host.Prefixes.Add("http://127.0.0.1:"+Port+"/");
             host.Start();
             listener=host;
             _=Listen(host);
         }
         catch(Exception e) when(e is HttpListenerException || e is InvalidOperationException || e is NotSupportedException)
-        {host.Close();Failed=true;}
+        {host?.Close();Failed=true;}
     }
 
     private async Task Listen(HttpListener host)

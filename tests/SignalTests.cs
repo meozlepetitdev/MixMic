@@ -38,6 +38,22 @@ internal static class SignalTests
         var bytes=Pack(now,now+3600);
         var list=SignalList.Parse(bytes,now,0,modulus);
         const string Owner="usr_00000000-0000-4000-8000-000000000003";
+        Check(SignalLocal.ParseProfile("https://vrchat.com/home/user/"+Id)==Id,"trusted profile link");
+        Check(SignalLocal.ParseProfile("https://example.invalid/"+Id)==null,"reject unknown host");
+        Check(SignalLocal.Normalize(Id+","+Owner+","+Id+",x")==Id+","+Owner,"normalized unique IDs");
+        Check(SignalLocal.ReportUrl(Id)==SignalFeed.Origin+"/#report="+Id && SignalLocal.ReportUrl("name")==null,"fragment only");
+        var records=new SignalLocal();
+        for(int i=1;i<=40;i++)
+        {
+            string userId="usr_00000000-0000-4000-8000-"+i.ToString("D12");
+            records.Arrived(userId,"Sample");records.Alerted(userId,"Sample");
+        }
+        Check(records.Entries(1).Length==32 && records.Entries(2).Length==24,"bounded history");
+        var candidate=records.Entries(1)[0];
+        records.Clear(roomOnly:true);
+        Check(!records.CanReport(candidate) && records.Entries(2).Length==24,"room-scoped selection");
+        records.ClearHistory();
+        Check(records.Entries(2).Length==0,"clear history");
         string login="2026.01.01 00:00:00 Debug      -  [Authentication - Test] Preforming post login checks for Name ("+Owner+")";
         Check(VrChatLog.LoginAccount(login)==Owner && VrChatLog.LoginAccount("chat "+login)==null,"anchored local account");
         string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
@@ -60,6 +76,13 @@ internal static class SignalTests
             Check(Run(true,now)==1 && File.ReadAllText(path)==manual,"defer until exit");
             Check(Run(false,now)==0 && File.ReadAllText(path)==manual+Id.PadRight(64)+"004\r\n","targeted hide only");
             Check(File.ReadAllText(ledger+".bak")==manual,"recoverable backup");
+            SignalLocal.Trust(Id,true);
+            Run(false,now);
+            Check(File.ReadAllText(path)==manual,"trust reverses automatic hide");
+            Run(false,now);
+            Check(File.ReadAllText(path)==manual,"trust suppresses hide");
+            SignalLocal.Trust(Id,false);
+            Run(false,now);
             Run(false,now+121);
             Check(File.ReadAllText(path)==manual,"expired alert removed");
             foreach(string code in new[]{"004","005"})
@@ -144,6 +167,14 @@ internal static class SignalTests
         typeof(SignalFeed).GetField("current",Hidden).SetValue(server.Signals,list);
         Pump();Flush();
         Check(shown=="Pixel","cold start arrival checked after signature verification");
+        Check(server.Local.Entries(2).Length==1,"one alert in session");
+        SignalLocal.Trust(Id,true);
+        shown=null;
+        Event("Entering Room: Trusted");
+        Event($"OnPlayerJoined Pixel ({Id})");
+        Flush();
+        Check(shown==null && server.Local.Entries(2).Length==1,"trusted user has no alert");
+        SignalLocal.Trust(Id,false);
         shown=null;
         Event("Entering Room: Trial2");
         Event($"OnPlayerJoined Pixel ({Id})");
@@ -158,6 +189,7 @@ internal static class SignalTests
         Settings.SignalAlerts=false;
         Flush();
         Check(shown==null,"cancel on opt out");
+        Check(server.Local.Entries(1).Length==0 && server.Local.Entries(2).Length==0,"clear private memory on opt out");
         string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"SignalPreview");
         Directory.CreateDirectory(dir);
         using(var card=Vr.SignalCard("Pixel",false))card.Save(Path.Combine(dir,"alerte.png"),ImageFormat.Png);
@@ -168,6 +200,26 @@ internal static class SignalTests
         typeof(Panel).GetMethod("Navigate",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(panel,new object[]{11,12});
         do{panel.Update();}while(panel.Busy);
         panel.Image.Save(Path.Combine(dir,"options.png"),ImageFormat.Png);
+        Settings.SignalAlerts=true;
+        Settings.ReduceMotion=true;
+        server.Local.Arrived(Id,"Pixel");
+        server.Local.Arrived(Owner,"Astra");
+        typeof(Panel).GetMethod("SelectSignal",Hidden).Invoke(panel,new object[]{1});
+        do{panel.Update();}while(panel.Busy);
+        panel.Image.Save(Path.Combine(dir,"arrivals.png"),ImageFormat.Png);
+        using var watch=new WristView(engine,media){SignalPeople=server.Local};
+        watch.PreviewScreen("alerts");
+        watch.Render();
+        watch.Click("signal-report");
+        watch.Render();
+        watch.Image.Save(Path.Combine(dir,"signal-watch.png"),ImageFormat.Png);
+        watch.Click("report-0");
+        watch.Render();
+        watch.Image.Save(Path.Combine(dir,"signal-confirm.png"),ImageFormat.Png);
+        Check(watch.At(new System.Drawing.PointF(210,551))=="report-open","confirmation on wrist");
+        Settings.Streamer=true;
+        watch.Render();
+        Check(watch.At(new System.Drawing.PointF(210,551))!="report-open","streamer prevents reporting");
         if(args.Length>0)
         {
             SignalList.Parse(File.ReadAllBytes(args[0]),now);

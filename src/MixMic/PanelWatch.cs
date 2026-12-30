@@ -255,8 +255,8 @@ internal sealed partial class Panel
         if (layout.Lyrics)
         {
             SettingsToggleRow("face-lyrics", new RectangleF(390,358,835,106), 0, 1,
-                L.T("Paroles en ligne", "Online lyrics"),
-                L.T("Recherche des paroles sur LRCLIB. Touche la phrase pour l’agrandir.", "Look up lyrics on LRCLIB. Tap a synced line to expand it."),
+                L.T("Paroles", "Lyrics"),
+                L.T("Règle les sources dans le lecteur. Touche une ligne pour l’agrandir.", "Choose sources in the player. Tap a synced line to expand it."),
                 Settings.Lyrics, () => {
                     Settings.Lyrics = !Settings.Lyrics;
                     if (Lyrics != null) { Lyrics.Enabled = Settings.Lyrics; Lyrics.Wake(); }

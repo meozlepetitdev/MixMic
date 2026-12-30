@@ -70,7 +70,8 @@ internal sealed partial class WristView : IDisposable
 	private static readonly StringFormat Right = Format(StringAlignment.Far);
 	private static readonly StringFormat Center = Format(StringAlignment.Center);
 	internal Rectangle DirtyPixels { get; private set; } = new Rectangle(0,0,W,H);
-	private const int WordFadeSteps = 48;
+	// Match a 60 Hz sweep even when a long note lasts 1.6 seconds.
+	private const int WordFadeSteps = 100;
 
 	private static StringFormat Format(StringAlignment alignment) => new StringFormat(StringFormat.GenericTypographic)
 	{
@@ -111,6 +112,7 @@ internal sealed partial class WristView : IDisposable
 	private double previousLyricPosition;
 	private readonly LyricHighlight lyricHighlight = new LyricHighlight();
 	private bool sweepingWord;
+	private bool reducedLyrics, lastFlow;
 	private (long Minute, string Title, string Artist, string Source, float Playing, int Position,
 		int Duration, Bitmap Cover, int Controls, LyricsSet Lyrics, bool LyricsOn, int Line,
 		int Word, int WordBlend, bool MicFound, bool MicMuted, bool Sending, bool SourceFound, string Hover, string Pressed,
@@ -472,6 +474,7 @@ internal sealed partial class WristView : IDisposable
 
 	private void ChangeScreen(Screen next)
 	{
+		CloseReports();
 		EndSlide();
 		highlightedTracker=null;
 		screen = next;
@@ -588,7 +591,7 @@ internal sealed partial class WristView : IDisposable
 		if (screen == Screen.Words && (lyrics?.State != LyricsSet.Synced || lyrics.Lines.Length == 0))
 			ChangeScreen(Screen.Player);
 		bool showMedia = screen == Screen.Player && Settings.Face == WatchFace.Music;
-		Bitmap cover = (showMedia || Capsule || IslandShown) && track != null ? media.Cover : null;
+		Bitmap cover = (showMedia || screen==Screen.Words || Capsule || IslandShown) && track != null ? media.Cover : null;
 		// Windows may fall back to another media session when the selected app is idle.
 		string source=engine.SourceApp;
 		bool matches=source=="@cable" || string.IsNullOrEmpty(source) || string.IsNullOrEmpty(track?.AppId) ||
@@ -597,10 +600,11 @@ internal sealed partial class WristView : IDisposable
 		bool soundChanged=AdvanceMeter(tick,usesMeter && matches && (showMedia || Capsule) && track?.Playing==true, reduced);
 		bool songNotice = IslandShown && notice.Kind == IslandKind.Song;
 		bool showPosition = (showMedia && !compact) || songNotice;
-		double position = showPosition || lyrics != null ? samplePosition ?? track?.Current ?? 0 : 0;
+		double position = showPosition || lyrics != null ? samplePosition ??
+			(track?.Current ?? 0) : 0;
 		float songProgress = songNotice && track?.Duration > 0 ? Unit((float)(position / track.Duration)) : -1;
 		int line = lyrics?.State == LyricsSet.Synced ? lyrics.LineAt(position) : -1;
-		int word = line >= 0 ? lyrics.WordAt(line, position) : -1;
+		int word = line >= 0 ? lyrics.VisualWord(line, position, reduced) : -1;
 		UpdateLyricMotion(lyrics, line, position, tick, reduced);
 		int wordBlend = word < 0 || reduced ? WordFadeSteps :
 			(int)Math.Round(lyrics.WordProgress(line, word, position) * WordFadeSteps);
@@ -666,7 +670,36 @@ internal sealed partial class WristView : IDisposable
 		var layout = (Settings.Face, Settings.Layout.Code, Settings.Layout.HasSession ? minutes : -1, L.Code);
 		if(lastClockStyle!=Settings.ClockStyle){hasImage=false;lastClockStyle=Settings.ClockStyle;}
 		if (layout != lastLayout) { lastLayout = layout; hasImage = false; }
-		if (hasImage && lastVersion == UpdateVersion && lastPhoto == photo && !animating && !previouslyAnimating && tools == lastTools && lastCursor == CursorPoint && state.Equals(last))
+		bool settled = hasImage && lastVersion == UpdateVersion && lastPhoto == photo && !animating &&
+			!previouslyAnimating && tools == lastTools && lastCursor == CursorPoint;
+		if (settled && word >= 0 && !reduced && !soundChanged && !Capsule && !IslandShown &&
+			!CursorPoint.HasValue && holdStep == 0 && opticalMotion.Value >= .999f &&
+			(word != last.Word || wordBlend != last.WordBlend))
+		{
+			// A progressing syllable does not change the header, hardware
+			// indicators, or any of the buttons. Keep their pixels untouched.
+			var prior = last;
+			prior.Word = word;
+			prior.WordBlend = wordBlend;
+			if (state.Equals(prior))
+			{
+				bool expanded = screen == Screen.Words;
+				DirtyPixels = expanded ? new Rectangle(18, 243, 380, 130) : new Rectangle(18, 412, 380, 120);
+				using var g = Graphics.FromImage(Image);
+				g.SmoothingMode = SmoothingMode.AntiAlias;
+				g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+				g.SetClip(DirtyPixels);
+				using var erase = new SolidBrush(theme.Background);
+				g.FillRectangle(erase, DirtyPixels);
+				if (!night && !Settings.WristAmoled && Wallpaper.Active && Settings.WristImage)
+					Wallpaper.Current.Draw(g, theme, true);
+				if (expanded) DrawContext(g, theme, lyrics, line, word, wordBlend / (float)WordFadeSteps, true);
+				else DrawLyricsStrip(g, theme, lyrics, line, word, wordBlend / (float)WordFadeSteps);
+				last = state;
+				return true;
+			}
+		}
+		if (settled && state.Equals(last))
 		{
 			if (!soundChanged) return false;
 			// Meter-only frame. Keep the opaque player tile isolated from the rest of the dial.
@@ -699,7 +732,7 @@ internal sealed partial class WristView : IDisposable
 			else if (player)
 			{
 				bool words = screen == Screen.Words;
-				if (words) DrawPageTitle(g, theme, track.Title, L.T("Paroles", "Lyrics"), false, press);
+				if (words) DrawLyricHeader(g,theme,track,cover,lyrics,line,press);
 				else if (showMedia) DrawFace(g, theme, time);
 				else DrawClockHome(g, theme, time, press);
 				GraphicsState content = g.Save();
@@ -770,6 +803,8 @@ internal sealed partial class WristView : IDisposable
 
 	private void UpdateLyricMotion(LyricsSet lyrics, int line, double position, long tick, bool reduced)
 	{
+		reducedLyrics = reduced;
+		if(lastFlow!=Settings.LyricFlow){lastFlow=Settings.LyricFlow;hasImage=false;}
 		double seconds = (tick - lyricSample) / (double)Stopwatch.Frequency;
 		double advance = position - previousLyricPosition;
 		bool continuous = !reduced && line >= 0 && lyricSample != 0 && last.Lyrics == lyrics &&
@@ -888,33 +923,76 @@ internal sealed partial class WristView : IDisposable
 			canNext ? t.OnSecondaryContainer : inactive, JoinedCorner, press, OuterCorner);
 	}
 
-	private void DrawContext(Graphics g, ExpressiveTheme t, LyricsSet set, int line, int word, float progress)
+
+	private ExpressiveTheme LyricTheme(ExpressiveTheme t) =>
+		Settings.IslandColors && !night ? media.CoverPalette??t : t;
+
+	private void DrawLyricHeader(Graphics g, ExpressiveTheme theme, NowPlaying track, Bitmap cover, LyricsSet set, int line, float press)
+	{
+		var t=LyricTheme(theme);
+		var art=new Rectangle(28,36,64,64);
+		var crop=g.Save();
+		using var coverShape=MaterialPaint.Round(art,19);
+		g.SetClip(coverShape,CombineMode.Intersect);
+		bool rendered=cover!=null && media.DrawCover(g,art,cover);
+		g.Restore(crop);
+		if(!rendered)
+		{
+			Fill(g,art,20,t.PrimaryContainer);
+			Panel.Glyph(g,"music",60,68,31,t.Accent);
+		}
+		Label(g,track.Title,track.Title.Length>15?18:22,2,t.Text,new RectangleF(106,25,202,52),WrapText);
+		Label(g,track.Artist,18,1,t.Muted,new RectangleF(106,75,198,28),Left);
+		DrawIconButton(g,HeaderAction,"back","back",t.SecondaryContainer,t.OnSecondaryContainer,32,press);
+		bool estimated=line>=0 && set.Lines[line].Estimated && Settings.LyricFlow && !reducedLyrics;
+		string caption=set.Source+(estimated?L.T("  ·  Rythme estimé","  ·  Estimated timing"):"");
+		Label(g,caption,16,2,t.Alternate,new RectangleF(35,507,345,29),Left);
+	}
+
+	private void DrawContext(Graphics g, ExpressiveTheme t, LyricsSet set, int line, int word, float progress,
+		bool activeOnly = false)
 	{
 		float center = lyricMotion.Value;
-		float pulse = Math.Min(1, Math.Abs(lyricMotion.Velocity) / 8);
-		Fill(g, new RectangleF(20, 262 - 6 * pulse, 376, 128 + 12 * pulse), 26 + 14 * pulse, ExpressiveTheme.Blend(t.SurfaceHigh, t.Background, .76f * pulse));
+		t=LyricTheme(t);
+		bool black=night || Settings.WristAmoled;
+		Color surface=black?Color.Black:ExpressiveTheme.Blend(t.Background,t.Accent,.16f);
+		var stage=new RectangleF(18,122,380,374);
+		if(!black)
+		{
+			using var backdrop=MaterialPaint.Round(stage,38);
+			using var shade=new LinearGradientBrush(stage,ExpressiveTheme.Blend(t.Background,t.Accent,.27f),
+				ExpressiveTheme.Blend(t.Background,t.Alternate,.08f),65f);
+			g.FillPath(shade,backdrop);
+		}
 		GraphicsState saved = g.Save();
-		g.SetClip(new RectangleF(26, 130, 364, 394), CombineMode.Intersect);
-		int first = Math.Max(0, (int)Math.Floor(center) - 2);
-		int lastRow = Math.Min(set.Lines.Length - 1, (int)Math.Ceiling(center) + 2);
+		g.SetClip(new RectangleF(26, 129, 364, 358), CombineMode.Intersect);
+		if (line < 0 || string.IsNullOrWhiteSpace(set.Lines[line].Text))
+			Panel.Glyph(g, "music", 208, 308, 35, t.Alternate);
+		int first = activeOnly ? Math.Max(0,line) : Math.Max(0, (int)Math.Floor(center) - 2);
+		int lastRow = activeOnly ? line : Math.Min(set.Lines.Length - 1, (int)Math.Ceiling(center) + 2);
 		for (int index = first; index <= lastRow; index++)
 		{
+			var lyric = set.Lines[index];
+			if (string.IsNullOrWhiteSpace(lyric.Text)) continue;
 			float distance = index - center;
 			float focus = Math.Max(0, 1 - Math.Abs(distance));
 			focus *= focus * (3 - 2 * focus);
-			float opacity = .77f * Math.Max(0, Math.Min(1, (1.63f - Math.Abs(distance)) / .63f));
+			float opacity = (distance < 0 ? .41f : .60f) * Math.Max(0, Math.Min(1, (1.63f - Math.Abs(distance)) / .63f));
 			if (opacity <= 0) continue;
-			Color ink = ExpressiveTheme.Blend(ExpressiveTheme.Blend(t.Background, t.Muted, opacity), t.Text, focus);
+			Color bright=ExpressiveTheme.Blend(t.Text,t.Alternate,.35f);
+			Color active = lyric.Animate(reducedLyrics) ? ExpressiveTheme.Blend(surface, t.Text, .51f) : bright;
+			Color ink = ExpressiveTheme.Blend(ExpressiveTheme.Blend(surface, t.Text, opacity), active, focus);
 			// Preserve the sung colour on the departing lyric while it recedes.
-			if (index == line - 1 && set.Lines[index].Words.Length > 0)
+			if (index == line - 1 && set.Lines[index].Animate(reducedLyrics))
 				ink = ExpressiveTheme.Blend(ink, t.Alternate, focus);
-			float zoom = .84f + .16f * focus;
+			int size = lyricHighlight.Fit(g,lyric,340,122,38,20,WrapText);
+			float zoom = .76f + .24f * focus;
 			GraphicsState row = g.Save();
-			g.TranslateTransform(35, 326 + distance * 126);
+			g.TranslateTransform(38, 308 + distance * 127);
 			g.ScaleTransform(zoom, zoom);
-			lyricHighlight.Draw(g, set.Lines[index], index == line ? word : -1, progress,
-				new RectangleF(0, -62, 346, 124), Panel.GetFont(30, 2), ink,
-				ExpressiveTheme.Blend(ink, t.Alternate, focus), WrapText);
+			lyricHighlight.Draw(g, lyric, index == line ? word : -1, progress,
+				new RectangleF(0, -61, 340, 122), Panel.GetFont(size, 2), ink,
+				ExpressiveTheme.Blend(ink, bright, focus), WrapText, expressive: !reducedLyrics);
 			g.Restore(row);
 		}
 		g.Restore(saved);
@@ -951,6 +1029,7 @@ internal sealed partial class WristView : IDisposable
 		}
 		if (lyrics?.State == LyricsSet.Synced && line >= 0 && line < lyrics.Lines.Length)
 		{
+			Color sung=LyricTheme(t).Alternate;
 			float phase = Math.Max(0, Math.Min(1, 1 + lyricMotion.Value - line));
 			GraphicsState clip = g.Save();
 			g.SetClip(new RectangleF(33, 418, 325, 106), CombineMode.Intersect);
@@ -958,17 +1037,19 @@ internal sealed partial class WristView : IDisposable
 			{
 				var leaving = CurrentLyric;
 				leaving.Offset(0, -phase * 68);
-				Color oldInk = lyrics.Lines[line - 1].Words.Length > 0 ? t.Alternate : t.Text;
+				Color oldInk = lyrics.Lines[line - 1].Animate(reducedLyrics) ? t.Alternate : t.Text;
 				Label(g, lyrics.Lines[line - 1].Text, 24, 2, ExpressiveTheme.Blend(oldInk, t.SurfaceLow, Math.Min(1, phase * 1.65f)), leaving, WrapText);
 			}
-			Color ink = ExpressiveTheme.Blend(t.Muted, t.Text, phase);
+			var lyric = lyrics.Lines[line];
+			Color active = lyric.Animate(reducedLyrics) ? ExpressiveTheme.Blend(t.SurfaceLow, t.Text, .50f) : t.Text;
+			Color ink = ExpressiveTheme.Blend(t.Muted, active, phase);
 			GraphicsState moving = g.Save();
 			float zoom = .84f + .16f * phase;
 			g.TranslateTransform(34, 453.5f + (1 - phase) * 51);
 			g.ScaleTransform(zoom, zoom);
 			lyricHighlight.Draw(g, lyrics.Lines[line], word, wordProgress,
-				new RectangleF(0, -34.5f, 322, 69), Panel.GetFont(24, 2), ink,
-				ExpressiveTheme.Blend(ink, t.Alternate, phase), WrapText);
+				new RectangleF(0, -34.5f, 322, 69), Panel.GetFont(lyricHighlight.Fit(g,lyric,322,69,26,16,WrapText), 2), ink,
+				ExpressiveTheme.Blend(ink, sung, phase), WrapText, expressive: !reducedLyrics);
 			g.Restore(moving);
 			if (line + 1 < lyrics.Lines.Length)
 			{
@@ -982,6 +1063,10 @@ internal sealed partial class WristView : IDisposable
 		else
 		{
 			string text = lyrics?.State == LyricsSet.Plain && lyrics.Lines.Length > 0 ? lyrics.Lines[0].Text :
+				lyrics?.State == LyricsSet.Synced && lyrics.Lines.Length > 0 ? lyrics.Lines[0].Text :
+				lyrics?.State == LyricsSet.Instrumental ? L.T("Instrumental", "Instrumental") :
+				lyrics?.State == LyricsSet.NotFound ? L.T("Paroles indisponibles", "Lyrics unavailable") :
+				lyrics?.State == LyricsSet.Failed ? L.T("Paroles hors ligne", "Lyrics offline") :
 				!Settings.Lyrics ? L.T("Paroles désactivées", "Lyrics off") : L.T("En attente des paroles", "Waiting for lyrics");
 			Panel.Glyph(g, "lyrics", 53, 471, 27, t.Text);
 			Label(g, text, 20, 1, t.Text, new RectangleF(76, 434, 294, 74), WrapText);

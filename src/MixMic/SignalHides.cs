@@ -44,7 +44,7 @@ internal sealed class SignalHides
     }
     internal void Remember(string owner,string uid)
     {
-        if(!Settings.SignalAlerts || owner!=Settings.HideProfile || owner==uid || !Valid(owner) || !Valid(uid))return;
+        if(!Settings.SignalAlerts || owner!=Settings.HideProfile || owner==uid || !Valid(owner) || !Valid(uid) || SignalLocal.Trusted(uid))return;
         lock(gate)
         {
             if(!queued.TryGetValue(owner,out var ids))queued.Add(owner,ids=new());
@@ -79,12 +79,13 @@ internal sealed class SignalHides
         }
         if(enabled && list!=null)
             foreach(string id in arrivals)
-                if(id!=owner && Valid(id) && list.Contains(id,now) && !state.ContainsKey(id))state[id]='Q';
+                if(id!=owner && Valid(id) && !SignalLocal.Trusted(id) && list.Contains(id,now) && !state.ContainsKey(id))state[id]='Q';
         if(state.Count==0)return 0;
         string Encode()=>string.Concat(state.Select(p=>p.Value+p.Key+"\n"));
         string queued=Encode();
         if(old!=queued)Save(ledger,queued);
-        if(enabled && list==null || running())return state.Values.Count(c=>c=='Q');
+        if(running())return state.Values.Count(c=>c=='Q');
+        if(enabled && list==null && !state.Keys.Any(SignalLocal.Trusted))return state.Values.Count(c=>c=='Q');
         var file=new FileInfo(target);
         if(!file.Exists || file.Length>8388608 || (file.Attributes&FileAttributes.ReparsePoint)!=0)
             throw new InvalidDataException();
@@ -105,7 +106,8 @@ internal sealed class SignalHides
         {
             visible.TryGetValue(id,out var prior);
             string hide=id.PadRight(64)+"004";
-            if(!enabled || !list.Contains(id,now))
+            if(enabled && list==null && !SignalLocal.Trusted(id))continue;
+            if(!enabled || SignalLocal.Trusted(id) || list?.Contains(id,now)!=true)
             {
                 if(state[id]=='M' && prior==hide){lines.Remove(hide);changed=true;}
                 state.Remove(id);
@@ -128,7 +130,7 @@ internal sealed class SignalHides
     }
 
     SignalList previousList;
-    string previousOwner,previousLogin;
+    string previousOwner,previousLogin,previousTrusted;
     bool previousAttached,previousAlerts;
     // Called on the presentation thread. Do not allocate a task or a closure
     // until a setting, session, signed feed, arrival or deadline actually changes.
@@ -139,9 +141,10 @@ internal sealed class SignalHides
         string owner=alerts?Settings.HideProfile:"";
         if(!alerts){login=null;list=null;attached=false;}
         if(previousList==list && previousAttached==attached && previousLogin==login &&
-           previousOwner==owner && previousAlerts==alerts && now<Interlocked.Read(ref next))return;
+           previousTrusted==Settings.SignalTrusted && previousOwner==owner && previousAlerts==alerts && now<Interlocked.Read(ref next))return;
         if(Interlocked.CompareExchange(ref busy,1,0)!=0)return;
         previousList=list;previousOwner=owner;previousAlerts=alerts;
+        previousTrusted=Settings.SignalTrusted;
         previousLogin=login;previousAttached=attached;
         Interlocked.Exchange(ref next,long.MaxValue);
         Schedule(list,alerts,owner,attached,login);
