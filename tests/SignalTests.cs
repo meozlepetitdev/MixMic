@@ -1,0 +1,178 @@
+using System;
+using System.Text;
+using System.Drawing.Imaging;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Web.Script.Serialization;
+
+namespace MixMic;
+
+internal static class SignalTests
+{
+    const string Id="usr_00000000-0000-4000-8000-000000000001";
+    static int checks;
+    static void Check(bool flag,string message)
+    {
+        if(!flag)throw new Exception(message);
+        checks++;
+    }
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        L.Set("fr");
+        long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        using var key=new RSACng(3072);
+        string modulus=Convert.ToBase64String(key.ExportParameters(false).Modulus);
+        var json=new JavaScriptSerializer();
+        byte[] Pack(long issued,long expires,bool damage=false)
+        {
+            var alerts=new[]{new{hash=SignalList.Hash(Id),until=now+120}};
+            var raw=Encoding.UTF8.GetBytes(json.Serialize(new {version=1,issued,expires,alerts}));
+            byte[] sig=key.SignData(raw,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+            if(damage)sig[0]^=1;
+            return Encoding.UTF8.GetBytes(json.Serialize(new{payload=Convert.ToBase64String(raw),signature=Convert.ToBase64String(sig)}));
+        }
+        var bytes=Pack(now,now+3600);
+        var list=SignalList.Parse(bytes,now,0,modulus);
+        const string Owner="usr_00000000-0000-4000-8000-000000000003";
+        string login="2026.01.01 00:00:00 Debug      -  [Authentication - Test] Preforming post login checks for Name ("+Owner+")";
+        Check(VrChatLog.LoginAccount(login)==Owner && VrChatLog.LoginAccount("chat "+login)==null,"anchored local account");
+        string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string journal=Path.Combine(root,"synthetic.log");
+            string secondLogin=login.Replace(Owner,Id);
+            File.WriteAllText(journal,login+"\r\n"+new string('x',16050)+"\n"+new string('z',60)+"\n"+secondLogin+"\r\n");
+            Check(VrChatLog.ReadAccount(journal)==Id,"last login spans a read boundary");
+            File.WriteAllText(journal,new string('x',32768)+login+"\n"+login);
+            Check(VrChatLog.ReadAccount(journal)==Owner,"skip long line and read final login");
+            File.WriteAllText(journal,new string('x',1048576)+"\n"+login);
+            Check(VrChatLog.ReadAccount(journal)==null,"bounded profile scan");
+            Check(SignalList.Hash(Id.Replace("001","ABC"))==SignalList.Hash(Id.Replace("001","abc")),"canonical ID");
+            string path=Path.Combine(root,"test.vrcset"),ledger=Path.Combine(root,"test.queue");
+            string manual=Owner.PadRight(64)+"005\r\n";
+            File.WriteAllText(path,manual);
+            int Run(bool game,long t,bool on=true)=>SignalHides.Reconcile(path,ledger,Owner,new[]{Id,Owner,"name"},list,t,on,()=>game);
+            Check(Run(true,now)==1 && File.ReadAllText(path)==manual,"defer until exit");
+            Check(Run(false,now)==0 && File.ReadAllText(path)==manual+Id.PadRight(64)+"004\r\n","targeted hide only");
+            Check(File.ReadAllText(ledger+".bak")==manual,"recoverable backup");
+            Run(false,now+121);
+            Check(File.ReadAllText(path)==manual,"expired alert removed");
+            foreach(string code in new[]{"004","005"})
+            {
+                string text=Id.PadRight(64)+code+"\r\n";
+                File.WriteAllText(path,text);
+                Run(false,now);Run(false,now,false);
+                Check(File.ReadAllText(path)==text,"preserve existing "+code);
+            }
+            File.WriteAllText(path,manual);
+            Run(false,now);Run(false,now,false);
+            Check(File.ReadAllText(path)==manual,"undo after disabling");
+            Run(false,now);
+            File.WriteAllText(path,manual);Run(false,now);
+            Check(File.ReadAllText(path)==manual,"manual change wins");
+            File.WriteAllText(path,"invalid");
+            try{Run(false,now);throw new Exception("malformed file accepted");}
+            catch(InvalidDataException){Check(File.ReadAllText(path)=="invalid","unknown format untouched");}
+        }
+        finally{Directory.Delete(root,true);}
+        Check(NotificationSound.Keys[NotificationSound.Signal]=="signal","dedicated sound");
+        Check(Settings.Option(new System.Collections.Generic.Dictionary<string,string>{{"mask","32768"}},"mask",65535)==32768,"16th mute bit");
+        Check(list.Contains(Id,now),"reported player");
+        Check(!list.Contains(Id,now+120),"expiry");
+        Check(!list.Contains(Id.Replace("001","002"),now) && !list.Contains("Pixel",now),"avoid aliases");
+        void Reject(byte[] data,long floor=0)
+        {
+            try{SignalList.Parse(data,now,floor,modulus);}
+            catch(InvalidDataException){checks++;return;}
+            throw new Exception("accepted invalid feed");
+        }
+        Reject(bytes,now+1);
+        Reject(Pack(now,now+180000));
+        Reject(Pack(now-200,now-1));
+        Reject(Pack(now+350,now+3600));
+        Reject(Pack(now,now+3600,true));
+        Reject(new byte[SignalList.Limit+1]);
+        int hits=0;
+        using var log=new VrChatLog((name,kind)=>{},new string[0]);
+        log.Joined=(id,name)=>{if(list.Contains(id,now))hits++;};
+        void Event(string line)=>log.Accept("2026.01.01 12:00:00 Log        -  [Behaviour] "+line,DateTime.UtcNow);
+        Event("Entering Room: Fiction");
+        Event($"OnPlayerJoined Pixel ({Id})");
+        Event($"OnPlayerJoined Pixel ({Id})");
+        Check(hits==1,"one alert for nonfriend on arrival");
+        Event($"OnPlayerLeft Pixel ({Id})");
+        Event($"OnPlayerJoined NewName ({Id})");
+        Check(hits==2,"return with changed name");
+        Settings.IslandSound=false;
+        Settings.Streamer=true;
+        Settings.SmartIsland=true;
+        var feed=new IslandFeed();
+        using var server=new IslandServer(feed);
+        string shown=null;
+        server.Alert=(name,demo)=>shown=name;
+        server.TestSignal();
+        Check(shown!=null && shown!="Pixel","streamer privacy");
+        var notice=feed.Take(Stopwatch.GetTimestamp());
+        Check(notice?.Warning==true && !notice.CanGroup && notice.Volume==0,"priority on wrist, no double sound");
+        Settings.SmartIsland=false;
+        shown=null;
+        server.TestSignal();
+        Check(shown!=null && feed.Waiting==0,"headset without wrist");
+        const BindingFlags Hidden=BindingFlags.NonPublic|BindingFlags.Instance;
+        Settings.Streamer=false;
+        Settings.SignalAlerts=true;
+        shown=null;
+        var type=typeof(IslandServer);
+        log.Joined=(id,name)=>type.GetMethod("Joined",Hidden).Invoke(server,new object[]{id,name});
+        log.Left=id=>type.GetMethod("Left",Hidden).Invoke(server,new object[]{id});
+        log.ResetRoom=()=>type.GetMethod("ResetRoom",Hidden).Invoke(server,null);
+        void Pump()=>type.GetMethod("PumpSignals",Hidden).Invoke(server,null);
+        void Flush()
+        {
+            type.GetField("showAfter",Hidden).SetValue(server,0L);
+            Pump();
+        }
+        Event("Entering Room: Trial");
+        Event($"OnPlayerJoined Pixel ({Id})");
+        Pump();
+        Check(shown==null,"no unverified alert");
+        typeof(SignalFeed).GetField("current",Hidden).SetValue(server.Signals,list);
+        Pump();Flush();
+        Check(shown=="Pixel","cold start arrival checked after signature verification");
+        shown=null;
+        Event("Entering Room: Trial2");
+        Event($"OnPlayerJoined Pixel ({Id})");
+        Event($"OnPlayerLeft Pixel ({Id})");
+        Flush();
+        Check(shown==null,"cancel on departure");
+        Event($"OnPlayerJoined Pixel ({Id})");
+        Event("Entering Room: Trial3");
+        Flush();
+        Check(shown==null,"cancel on room change");
+        Event($"OnPlayerJoined Pixel ({Id})");
+        Settings.SignalAlerts=false;
+        Flush();
+        Check(shown==null,"cancel on opt out");
+        string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"SignalPreview");
+        Directory.CreateDirectory(dir);
+        using(var card=Vr.SignalCard("Pixel",false))card.Save(Path.Combine(dir,"alerte.png"),ImageFormat.Png);
+        using var engine=new Engine("Spotify","Steam Streaming Microphone");
+        using var media=new Media();
+        using var perf=new Perf();
+        using var panel=new Panel(engine,new Vr(),media,perf){IslandServer=server};
+        typeof(Panel).GetMethod("Navigate",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(panel,new object[]{11,12});
+        do{panel.Update();}while(panel.Busy);
+        panel.Image.Save(Path.Combine(dir,"options.png"),ImageFormat.Png);
+        if(args.Length>0)
+        {
+            SignalList.Parse(File.ReadAllBytes(args[0]),now);
+            Console.WriteLine("Signature of the downloaded feed verified.");
+        }
+        Console.WriteLine(checks+" Signal VR checks passed.");
+    }
+}

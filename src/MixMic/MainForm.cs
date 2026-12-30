@@ -95,6 +95,11 @@ internal class MainForm : Form
 		wristView = new WristView(engine, media);
 		wristView.Inbox=new IslandFeed();
 		islandServer=new IslandServer(wristView.Inbox);
+		islandServer.Alert=(name,demo)=>{
+			if(!vr.ShowSignal(name,demo) && tray.Visible)
+				tray.ShowBalloonTip(6000,demo?"Signal VR · Test":L.T("Signal VR · Incident signalé","Signal VR · Reported incident"),
+					name+" · "+L.T("Vérifie l’avatar dans VRChat.","Check the avatar in VRChat."),ToolTipIcon.Warning);
+		};
 		panel.IslandServer=islandServer;
 		panel.DemoNotice=()=>wristView.Inbox.Post(new IslandNotice {
 			Kind=IslandKind.Message,Key="demo",Source="MixMic",Title=L.T("Montre connectée","Watch connected"),
@@ -615,6 +620,7 @@ internal class MainForm : Form
 		NotificationSound.CableTarget=engine.CableInName;
 		wristView.Inbox.BusyInVr=vr.Connected && perf.VrChatPid>0 && engine.Enabled;
 		islandServer.UpdateSources();
+		vr.TickSignal();
 		wristView.Inbox.Expire(Stopwatch.GetTimestamp());
 		int wristHand = wristView.Adjusting ? wristView.CalibrationHand : Settings.Wrist;
 		perf.WatchVrChat = vr.Connected && wristHand != 0;

@@ -23,10 +23,20 @@ internal sealed class IslandNotice
     internal long NotBefore;
     internal long Posted;
     internal int Count=1;
-    internal bool GroupsWith(IslandNotice other,long now) =>
-        Source=="Discord" && Tone==1 && !Call && other?.Source==Source && other.Tone==1 &&
-        !other.Call && !string.IsNullOrEmpty(Title) && other.Title==Title &&
-        now>=other.Posted && now-other.Posted<6*Stopwatch.Frequency;
+    internal long Burst;
+    internal bool Mixed, Chimed;
+    // Keep alerts, calls, connection state and the watch test independent.
+    // Invitations have their own priority and cannot be buried by chat.
+    internal bool CanGroup=>Kind==IslandKind.Message && !Warning && !Call &&
+        Key!="demo" && Tone!=11 && Tone!=10 && Key?.StartsWith("vrc:offline:",StringComparison.Ordinal)!=true;
+    internal bool GroupsWith(IslandNotice other,long now)
+    {
+        if(!CanGroup || other?.CanGroup!=true || (Tone==3)!=(other.Tone==3))return false;
+        bool sameThread=Tone==1 && other.Tone==1 && Source=="Discord" && other.Source==Source && Title==other.Title;
+        // The socket stamps a message before decoding its optional portrait.
+        // A simultaneous local VRChat event may reach the lock first.
+        return Math.Abs(now-other.Posted)<(sameThread?6:3)*Stopwatch.Frequency;
+    }
     internal bool Warning, Call, Predictive;
     internal int Tone=-1;
     internal string MaskedTitle,MaskedBody;
@@ -208,6 +218,10 @@ internal sealed class IslandNotice
 internal sealed class IslandFeed
 {
     private readonly List<IslandNotice> queue=new List<IslandNotice>(8);
+    private readonly Action<int,float> play;
+    private readonly long[] nextHardwareChime=new long[NotificationSound.Keys.Length];
+    internal IslandFeed():this((tone,volume)=>NotificationSound.Play(tone,volume)){}
+    internal IslandFeed(Action<int,float> play){this.play=play;}
     private readonly HashSet<string> low=new HashSet<string>();
     private readonly HashSet<string> predicted=new HashSet<string>();
     private VrDeviceStatus[] previous;
@@ -224,6 +238,7 @@ internal sealed class IslandFeed
     internal bool MuteHardware {get;set;}
     private readonly Dictionary<string,long> recent=new Dictionary<string,long>();
     private long nextPrune;
+    private long nextBurst,lastRefresh;
     internal void Expire(long now)
     {
         if(now<nextPrune)return;
@@ -296,43 +311,58 @@ internal sealed class IslandFeed
                 recent[item.Key]=now;
             }
             if(item.Control)ControlsPending=true;
-            if(Settings.GroupMessages && Until>now && item.GroupsWith(Current,now))
-                item.Count=Current.Count+1;
+            bool group=Settings.GroupMessages && item.CanGroup;
+            IslandNotice prior=group && Until>now && item.GroupsWith(Current,now)?Current:null;
             for(int i=queue.Count-1;i>=0;i--)
             {
                 var previous=queue[i];
-                bool merge=Settings.GroupMessages && previous.Expires>now && item.GroupsWith(previous,now);
-                if(merge)item.Count=Math.Max(item.Count,previous.Count+1);
-                if(merge || previous.Key==item.Key || previous.Expires<=now)
+                if(previous.Expires<=now)
+                {previous.DisposeAvatar();queue.RemoveAt(i);}
+                else if(group && item.GroupsWith(previous,now) && (prior==null || previous.Posted>=prior.Posted))
+                    prior=previous;
+                else if(previous.Key==item.Key)
                 {previous.DisposeAvatar();queue.RemoveAt(i);}
             }
+            if(prior!=null)
+            {
+                item.Posted=Math.Max(prior.Posted,item.Posted);
+                item.Burst=prior.Burst;
+                item.Count=prior.Count+1;
+                item.Mixed=prior.Mixed || item.Title!=prior.Title || item.Source!=prior.Source || item.Tone!=prior.Tone;
+                item.Chimed=prior.Chimed;
+                if(prior!=Current){queue.Remove(prior);prior.DisposeAvatar();}
+            }
+            else if(item.CanGroup)item.Burst=++nextBurst;
             int index=0;
             while(index<queue.Count && Priority(queue[index])>=Priority(item))index++;
             if(index>=8){item.DisposeAvatar();return;}
             if(queue.Count==8){queue[7].DisposeAvatar();queue.RemoveAt(7);}
             queue.Insert(index,item);
             if(item.Kind==IslandKind.Power)pendingPower=true;
+            else if(!item.Chimed)item.Chimed=Sound(item,now);
         }
-        if(item.Kind!=IslandKind.Power && item.Count==1)Sound(item);
     }
 
     // Swap only on the rendering thread. Workers never touch the displayed bitmap.
     internal IslandNotice RefreshGroup(long now)
     {
         bool music=Current?.Kind==IslandKind.Song;
-        if(!music && (Current?.Tone!=1 || !Settings.GroupMessages))return null;
+        if(!music && Current?.CanGroup!=true)return null;
         lock(queue)
         {
-            if(Until<=now)return null;
+            if(Current==null || Until<=now)return null;
+            // Coalesce rapid arrivals before repaginating text. A last update
+            // close to expiry must still get its full reading time.
+            if(!music && now-lastRefresh<Stopwatch.Frequency/3 && Until-now>Stopwatch.Frequency/3)return null;
             for(int i=0;i<queue.Count;i++)
             {
                 var next=queue[i];
                 if(next.Expires<=now || next.NotBefore>now)continue;
-                if(music ? next.Kind!=IslandKind.Song :
-                    next.Count<=Current.Count || next.Title!=Current.Title || next.Tone!=1)continue;
+                if(music ? next.Kind!=IslandKind.Song : next.Burst==0 || next.Burst!=Current.Burst)continue;
                 queue.RemoveAt(i);
                 Current.DisposeAvatar();
                 Current=next;
+                lastRefresh=now;
                 Until=now+(long)(next.Seconds*Stopwatch.Frequency);
                 return next;
             }
@@ -344,16 +374,25 @@ internal sealed class IslandFeed
     internal bool Quiet(IslandNotice item)=>(Sleeping || Settings.SmartDnd && BusyInVr) &&
         item.Kind<IslandKind.Battery && !item.Warning && !item.Call && item.Tone!=11;
 
-    void Sound(IslandNotice item)
+    bool Sound(IslandNotice item,long now)
     {
-        if(Quiet(item))return;
+        if(Quiet(item))return false;
         if(item.Tone>=0 && item.Volume>0 && !(MuteHardware && item.Kind>=IslandKind.Power) && NotificationSound.Enabled(item.Tone))
         {
-            NotificationSound.Play(item.Tone,item.Volume);
+            if(item.Kind>=IslandKind.Power)
+            {
+                // A rack of trackers may connect on the same frame. Keep the
+                // individual touch targets but chime once per event type.
+                if(now<nextHardwareChime[item.Tone])return false;
+                nextHardwareChime[item.Tone]=now+2*Stopwatch.Frequency;
+            }
+            play(item.Tone,item.Volume);
             // Percentage alerts already have a separate SteamVR haptic path.
             if(Settings.SoundPulse && (item.Kind!=IslandKind.Battery || item.Predictive))
                 System.Threading.Interlocked.Exchange(ref Pulse,1);
+            return true;
         }
+        return false;
     }
 
     private void Cancel(string key)
@@ -373,6 +412,7 @@ internal sealed class IslandFeed
             foreach(var item in queue)item.DisposeAvatar();
             queue.Clear();
             recent.Clear();
+            Array.Clear(nextHardwareChime,0,nextHardwareChime.Length);
             ControlsPending=false;
             pendingPower=false;
             Current?.DisposeAvatar();
@@ -550,7 +590,7 @@ internal sealed class IslandFeed
                 if(item.Kind==IslandKind.Power && item.Expires>now && item.Volume>0)
                 {
                     if(item.NotBefore>now){pendingPower=true;continue;}
-                    Sound(item);
+                    Sound(item,now);
                     item.Volume=0;
                 }
         }
@@ -579,7 +619,7 @@ internal sealed class IslandFeed
     internal static string Id(VrDeviceStatus d)=>!string.IsNullOrEmpty(d.Serial)?d.Serial:
         d.IsHeadset?"headset":d.Tracker?"tracker#"+d.Index:"controller#"+d.Index;
 
-    private static int Priority(IslandNotice n)=>n.Tone==11?7:n.Call ? (int)IslandKind.Battery : n.Tone==3?4:(int)n.Kind;
+    private static int Priority(IslandNotice n)=>n.Tone==NotificationSound.Signal?8:n.Tone==11?7:n.Call ? (int)IslandKind.Battery : n.Tone==3?4:(int)n.Kind;
 
     internal bool ShouldClose(long now)
     {
@@ -594,7 +634,7 @@ internal sealed class IslandFeed
             if(queue.Count<8 && Until-now>=Stopwatch.Frequency && Current.Expires>now &&
                 (Current.Kind==IslandKind.Song || Current.Key=="timer" ||
                  Current.Kind==IslandKind.Message && !Current.Call) &&
-                !queue.Exists(n=>n.Key==Current.Key || n.GroupsWith(Current,now)))
+                !queue.Exists(n=>n.Key==Current.Key || n.Burst!=0 && n.Burst==Current.Burst))
             {
                 var resume=Current.Resume((Until-now)/(double)Stopwatch.Frequency);
                 int index=0;
@@ -612,7 +652,7 @@ internal sealed class IslandFeed
         {queue[i].DisposeAvatar();queue.RemoveAt(i);}
     }
 
-    internal IslandNotice Take(long now)
+    internal IslandNotice Take(long now,bool sameSurface=false)
     {
         lock(queue)
         {
@@ -622,8 +662,17 @@ internal sealed class IslandFeed
             int i=0;
             while(i<queue.Count && queue[i].NotBefore>now)i++;
             if(i==queue.Count)return null;
+            if(sameSurface)
+            {
+                // A direct hand-off preserves the size and touch target. Live
+                // playback and timer surfaces have independent controls.
+                if(Current==null || !(Current.Kind==IslandKind.Message && queue[i].Kind==IslandKind.Message ||
+                                      Current.Kind>=IslandKind.Power && queue[i].Kind>=IslandKind.Power))return null;
+                Current.DisposeAvatar();
+            }
             Current=queue[i];
-            if(Current.Kind==IslandKind.Power && Current.Volume>0)Sound(Current);
+            lastRefresh=now;
+            if(Current.Kind==IslandKind.Power && Current.Volume>0)Sound(Current,now);
             queue.RemoveAt(i);
             Until=now+(long)(Current.Seconds*Stopwatch.Frequency);
             return Current;
@@ -635,5 +684,17 @@ internal sealed class IslandFeed
         lock(queue)if(Current!=null)Until=now+5*Stopwatch.Frequency;
     }
 
-    internal void Dismiss(){lock(queue){Current=null;Until=0;}}
+    internal void Dismiss(bool entireBurst=false)
+    {
+        lock(queue)
+        {
+            // A tap also acknowledges the pending replacement, which may be
+            // waiting for the next text refresh. Preserve unrelated alerts.
+            if(entireBurst && Current!=null && Current.Burst!=0)
+                for(int i=queue.Count-1;i>=0;i--)
+                    if(queue[i].Burst==Current.Burst){queue[i].DisposeAvatar();queue.RemoveAt(i);}
+            Current=null;
+            Until=0;
+        }
+    }
 }

@@ -820,6 +820,7 @@ internal partial class Vr
 			appliedPlacement = null;
 			Status = L.T("SteamVR arrêté", "SteamVR not running");
 			if (serverLost) wrist = 0;
+			ReleaseSignal(serverLost);
 			ReleaseWrist();
 			rawScratch = null;
 			if (!serverLost) destroy(main);

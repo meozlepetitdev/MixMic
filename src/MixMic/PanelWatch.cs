@@ -15,7 +15,7 @@ internal sealed partial class Panel
         (10,"Smart Island","Smart Island"), (7,"Alertes","Alerts"), (9,"Filtres","Filters"), (8,"Sons","Sounds")
     };
 
-    private int ParentPage => settingsPage switch { 11=>devParent, 4=>wallpaperParent, _=>0 };
+    private int ParentPage => settingsPage switch { 11=>devParent, 12=>9, 4=>wallpaperParent, _=>0 };
     private int wallpaperParent;
     private void LeaveSection()
     {
@@ -28,6 +28,7 @@ internal sealed partial class Panel
     {
         string watch = L.T("Montre", "Watch");
         if (settingsPage == 11) return watch + " · " + L.T("Diagnostic", "Diagnostics");
+        if (settingsPage == 12) return watch + " · Signal VR";
         if (settingsPage == 2) return watch + " · " + L.T("Réglage manuel", "Manual fit");
         foreach (var section in WatchSections)
             if (section.Section == settingsPage) return watch + " · " + L.T(section.Fr, section.En);
@@ -48,6 +49,7 @@ internal sealed partial class Panel
             return;
         }
         if (settingsPage == 11) { DrawDevCalibration(); return; }
+        if (settingsPage == 12) { DrawSignal(); return; }
         Card(new RectangleF(32, 124, 931, 53), Theme.SurfaceLow, 25);
         for (int i = 0; i < WatchSections.Length; i++)
         {
@@ -148,6 +150,7 @@ internal sealed partial class Panel
 
     private void DrawIslandOptions()
     {
+        Text("Smart Island 3.0",new RectangleF(980,124,260,52),21,Theme.Accent,true,StringAlignment.Center);
         Card(new RectangleF(44,190,1192,100),Theme.SurfaceLow,32);
         Slider("island-scale",new RectangleF(66,206,1146,68),L.T("Taille de la capsule","Island size"),
             (Settings.IslandSize-1)/.45f,v=>Settings.IslandSize=1+v*.45f,
@@ -172,6 +175,7 @@ internal sealed partial class Panel
 
     private void DrawWatchOptions()
     {
+        Button("signal",new RectangleF(980,124,258,53),"Signal VR",()=>SettingsPage(12),filled:true,persist:false,restRadius:27);
         SettingsToggleRow("island-streamer",new RectangleF(44,190,1192,96),0,3,
             L.T("Mode streamer","Streamer mode"),L.T("Masque une partie des pseudos et des mentions, et cache les avatars. Le texte des messages reste visible.",
             "Partially hides usernames and mentions, and hides avatars. Message text stays visible."),
@@ -182,9 +186,9 @@ internal sealed partial class Panel
             "While sending music in VR, only calls, errors, low battery and tracking losses can sound."),
             Settings.SmartDnd,()=>Settings.SmartDnd=!Settings.SmartDnd);
         SettingsToggleRow("group-messages",new RectangleF(44,390,1192,96),2,3,
-            L.T("Regrouper les messages Discord","Group Discord messages"),
-            L.T("Même expéditeur et même salon pendant six secondes. Une seule sonnerie, le compteur et le dernier message.",
-            "Same sender and channel within six seconds. One sound, a count and the latest message."),
+            L.T("Regrouper les notifications","Group notifications"),
+            L.T("Une seule ouverture et un son par rafale. Les appels et alertes urgentes restent prioritaires.",
+            "One opening and sound per burst. Calls and urgent alerts keep priority."),
             Settings.GroupMessages,()=>Settings.GroupMessages=!Settings.GroupMessages);
         Card(new RectangleF(44,512,1192,96),Theme.SurfaceLow,32);
         Text(L.T("Amis VRChat","VRChat friends")+(friendCount>0?" · "+friendCount:""),new RectangleF(68,522,700,34),23,Theme.Text,true);

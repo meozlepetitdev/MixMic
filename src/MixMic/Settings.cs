@@ -30,6 +30,8 @@ internal static class Settings
 	public static bool SmartGlance = true;
 	public static bool SmartIsland = true, IslandColors = true, IslandTrackers = true, IslandSocket = true;
 	public static bool IslandVrChat, IslandSound = true;
+	public static volatile bool SignalAlerts;
+	public static volatile string HideProfile="";
 	public static volatile bool SmartDnd, GroupMessages=true;
 	public static float WristBrightness=1f;
 	public static volatile bool Streamer, QuietNight=true, SoundPulse;
@@ -285,6 +287,8 @@ internal static class Settings
 		IslandTrackers = B(dictionary,"islandTrackers",true);
 		IslandSocket = B(dictionary,"islandSocket",true);
 		IslandVrChat = B(dictionary,"islandVrChat",false);
+		SignalAlerts = B(dictionary,"signalAlerts",false);
+		HideProfile = dictionary.TryGetValue("signalHideProfile",out var selected) && SignalList.IsId(selected) ? selected.ToLowerInvariant() : "";
 		IslandSound = B(dictionary,"islandSound",true);
 		SmartDnd=B(dictionary,"smartDnd",false);
 		GroupMessages=B(dictionary,"groupMessages",true);
@@ -309,8 +313,8 @@ internal static class Settings
 		IslandGain=F(dictionary,"islandGain",.6f);
 		if(float.IsNaN(IslandGain))IslandGain=.6f;
 		IslandGain=Math.Max(0,Math.Min(1,IslandGain));
-		SilentSounds=Option(dictionary,"silentSounds",32767);
-		CustomSounds=Option(dictionary,"customSounds",32767);
+		SilentSounds=Option(dictionary,"silentSounds",65535);
+		CustomSounds=Option(dictionary,"customSounds",65535);
 		ClockStyle=Option(dictionary,"clockStyle",3);
 		SoundDevice=dictionary.TryGetValue("soundDevice",out var deviceName)?deviceName:"";
 		Visual = dictionary.TryGetValue("watchVisual", out var vis) && int.TryParse(vis,out int v) && v >= 0 && v <= 3 ? (WatchVisual)v : WatchVisual.Wave;
@@ -398,6 +402,8 @@ internal static class Settings
 				"islandTrackers=" + (IslandTrackers ? 1 : 0),
 				"islandSocket=" + (IslandSocket ? 1 : 0),
 				"islandVrChat=" + (IslandVrChat ? 1 : 0),
+				"signalAlerts=" + (SignalAlerts ? 1 : 0),
+				"signalHideProfile="+HideProfile,
 				"islandSound=" + (IslandSound ? 1 : 0),
 				"smartDnd="+(SmartDnd?1:0),
 				"groupMessages="+(GroupMessages?1:0),

@@ -245,6 +245,99 @@ internal static class IslandTests
         Check(string.Join("|",events)=="join Renamed|leave Renamed","ID follows renamed friends only");
     }
 
+    static void CheckBursts(Engine e,Media m)
+    {
+        int sounds=0;
+        var feed=new IslandFeed((tone,volume)=>sounds++);
+        var time=new DateTime(2026,1,1,14,25,0);
+        long T(double sec)=>(long)((200+sec)*Stopwatch.Frequency);
+        IslandNotice Message(int n)=>new IslandNotice{Key=(n%2==0?"app:":"vrc:join:")+n,Kind=IslandKind.Message,
+            Tone=n%2==0?1:13,Source=n%2==0?"Discord":"VRChat",Title="Sender"+n,Body="Hello "+n,
+            Seconds=4,Volume=1};
+        Settings.IslandSound=true;
+        Settings.GroupMessages=true;
+        Settings.SmartGlance=Settings.SmartIsland=true;
+        using var watch=new WristView(e,m){Inbox=feed};
+        watch.SetExpanded(false,T(0),true);
+        feed.Post(Message(0),T(0));
+        watch.RenderFrame(time,T(0),false,0);
+        watch.RenderFrame(time,T(.85),false,0);
+        var box=watch.WatchBounds;
+        Check(box.Width==396 && box.Height==176,"burst banner open");
+        for(int i=1;i<=9;i++)
+        {
+            long now=T(.85+i*.045);
+            feed.Post(Message(i),now);
+            watch.RenderFrame(time,now,false,0);
+            Check(feed.Waiting<=1 && watch.WatchBounds==box,"stable burst silhouette");
+        }
+        watch.RenderFrame(time,T(1.7),false,0);
+        Check(feed.Current?.Count==10 && feed.Current.Title=="Sender9" && feed.Current.Mixed &&
+            feed.Waiting==0 && sounds==1,"one opening, one sound, latest of ten across sources");
+        Check(watch.WatchBounds==box && watch.Image.GetPixel(208,238).ToArgb()==Color.Black.ToArgb() &&
+            watch.At(new PointF(200,320))=="notice","AMOLED burst and hit area");
+        Settings.Streamer=true;
+        watch.RenderFrame(time,T(2.2),true,0);
+        Check(feed.Current.MaskedTitle!="Sender9" && !watch.IsAnimating,"streamer and reduced motion");
+        Settings.Streamer=false;
+        var urgent=Message(10);
+        urgent.Warning=true;urgent.Tone=11;
+        feed.Post(urgent,T(2.3));
+        watch.RenderFrame(time,T(2.31),false,0);
+        Check(feed.Current==urgent && sounds==2 && watch.WatchBounds==box,"priority interrupts without folding");
+        watch.RenderFrame(time,T(6.4),false,0);
+        Check(feed.Current?.Count==10 && watch.WatchBounds==box && sounds==2,"resume silently after priority");
+        feed.Clear();
+        feed.Post(Message(0),T(12));
+        for(int i=1;i<110;i++)feed.Post(Message(i),T(12));
+        Check(feed.Waiting==1 && feed.Take(T(12)).Count==110 && sounds==3,"hidden wrist burst stays bounded");
+        feed.Clear();
+        var silent=Message(0);silent.Volume=0;
+        feed.Post(silent,T(20));
+        feed.Post(Message(1),T(20.1));
+        feed.Post(Message(2),T(20.2));
+        Check(sounds==4,"first eligible chime only");
+        var call=Message(3);call.Call=true;call.Tone=4;
+        feed.Post(call,T(20.3));
+        Check(feed.Waiting==2 && feed.Take(T(20.4))==call && sounds==5,"calls remain separate");
+        feed.Clear();
+        feed.Post(Message(0),T(21));
+        feed.Take(T(21));
+        var pending=Message(1);
+        pending.Avatar=new Bitmap(4,4);
+        feed.Post(pending,T(21.1));
+        feed.Post(urgent,T(21.2));
+        feed.Dismiss(entireBurst:true);
+        Check(pending.Avatar==null && feed.Waiting==1 && feed.Take(T(21.3))==urgent,
+            "dismiss burst during refresh does not replay or discard a priority alert");
+        feed.Clear();
+        int before=sounds;
+        for(int i=0;i<5;i++)
+            feed.Post(new IslandNotice{Key="power:"+i,Kind=IslandKind.Power,Title="Tracker "+i,
+                DeviceId=i.ToString(),Glyph="charge",Seconds=3,NotBefore=T(23.5)},T(23));
+        Check(feed.Take(T(23.1))==null && sounds==before,"no chime before cable settles");
+        feed.Observe(null,Array.Empty<VrDeviceStatus>(),T(23.6));
+        Check(sounds==before+1 && feed.Waiting==5,"one hardware chime");
+        Check(feed.Take(T(24)).DeviceId=="0" && feed.Take(T(27),sameSurface:true).DeviceId=="1" &&
+            sounds==before+1,"distinct hardware targets in one shell without replay");
+        feed.Clear();
+        before=sounds;
+        Parallel.For(0,40,i=>feed.Post(Message(i),T(30+i*.001)));
+        Check(feed.Waiting==1 && feed.Take(T(30.1)).Count==40 && sounds==before+1,"concurrent mixed sources");
+        feed.Clear();
+        feed.Post(Message(0),T(31));
+        feed.Post(Message(1),T(34));
+        Check(feed.Waiting==2,"three seconds starts a new mixed burst");
+        feed.Clear();
+        var thread=Message(0);
+        feed.Post(thread,T(40));
+        var reply=Message(2);reply.Title=thread.Title;
+        feed.Post(reply,T(45.9));
+        Check(feed.Waiting==1 && feed.Take(T(46)).Count==2,"six-second Discord conversation window");
+        feed.Clear();
+        Settings.IslandSound=false;
+    }
+
     static void CheckEvents()
     {
         var received=new System.Collections.Generic.List<string>();
@@ -298,9 +391,11 @@ internal static class IslandTests
         var update=inbox.RefreshGroup(5*tick);
         Check(update?.Count==5 && update.Body=="Message 5" && inbox.Waiting==0 && !inbox.ShouldClose(7*tick),"live burst replaces text");
         Send("Mira (Studio, #chat)",6);
-        Check(inbox.RefreshGroup(6*tick)==null && inbox.Waiting==1,"keep channels separate");
+        var multi=inbox.RefreshGroup(6*tick);
+        Check(multi?.Count==6 && multi.Mixed && multi.Title=="Mira (Studio, #chat)" && inbox.Waiting==0,
+            "summarize the newest channel in place");
         Send("Mira",13);
-        Check(inbox.Take(13*tick)?.Count==1 && inbox.Take(13*tick)?.Count==1,"burst expires");
+        Check(inbox.Take(13*tick)?.Count==1 && inbox.Waiting==0,"burst expires");
         inbox.Clear();
         Settings.GroupMessages=false;
         Send("Mira",1);Send("Mira",2);
@@ -368,8 +463,10 @@ internal static class IslandTests
         Check(IslandNotice.Parse(new string('a',8193),"ignored")==null,"large message");
         var feed=new IslandFeed();
         long T(double sec)=>(long)((100+sec)*Stopwatch.Frequency);
+        Settings.GroupMessages=false;
         for(int i=0;i<20;i++)feed.Post(IslandNotice.Parse(Frame.Replace("Prêt","Prêt"+i),"x"),T(0));
         Check(feed.Waiting==8,"bounded");
+        Settings.GroupMessages=true;
         Check(feed.Take(T(25))==null,"expire hidden messages");
         var song=new NowPlaying{AppId="Spotify",Title="One",Playing=true,CanToggle=true};
         VrDeviceStatus[] Tracker(int battery,TrackerState state=TrackerState.Normal,bool charging=false)=>new[]{
@@ -469,6 +566,7 @@ internal static class IslandTests
         w.Click("notice");
         Draw(4.1,true);
         Check(w.At(new PointF(125,140))=="body","tracker deep link from tools");
+        CheckBursts(e,m);
         CheckBlackSurfaces(e,m);
         using(var live=new WristView(e,m){Inbox=new IslandFeed()})
         {

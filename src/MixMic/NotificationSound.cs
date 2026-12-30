@@ -9,9 +9,10 @@ namespace MixMic;
 
 internal static class NotificationSound
 {
-    internal static readonly string[] Keys={"notice","discord","boop","invite","call","low","charge","full","lost","back","world","network","unplug","join","leave"};
-    internal static readonly string[] Fr={"Notification","Message Discord","Boop VRChat","Invitation ou demande","Appel Discord","Batterie faible","En charge","Charge complète","Suivi perdu","Suivi rétabli","Nouveau monde","Déconnexion","Débranchement","Arrivée d’un ami","Départ d’un ami"};
-    internal static readonly string[] En={"Notification","Discord message","VRChat boop","Invitation or request","Discord call","Low battery","Charging","Fully charged","Tracking lost","Tracking restored","New world","Disconnected","Unplugged","Friend joined","Friend left"};
+    internal const int Signal=15;
+    internal static readonly string[] Keys={"notice","discord","boop","invite","call","low","charge","full","lost","back","world","network","unplug","join","leave","signal"};
+    internal static readonly string[] Fr={"Notification","Message Discord","Boop VRChat","Invitation ou demande","Appel Discord","Batterie faible","En charge","Charge complète","Suivi perdu","Suivi rétabli","Nouveau monde","Déconnexion","Débranchement","Arrivée d’un ami","Départ d’un ami","Signal VR"};
+    internal static readonly string[] En={"Notification","Discord message","VRChat boop","Invitation or request","Discord call","Low battery","Charging","Fully charged","Tracking lost","Tracking restored","New world","Disconnected","Unplugged","Friend joined","Friend left","Signal VR"};
     internal static string Name(int i)=>L.T(Fr[i],En[i]);
     internal static string Custom(int i)=>Path.Combine(Settings.Dir,"chimes",Keys[i]+".wav");
     internal static volatile string Status="";
@@ -113,7 +114,7 @@ internal static class NotificationSound
         if(gain<=0){if(preview)Status=L.T("Volume des alertes à zéro","Alert volume is zero");return;}
         lock(gate)
         {
-            if(waiting?.Index==4 && !preview)return;
+            if(waiting?.Index==Signal || waiting?.Index==4 && !preview && index!=Signal)return;
             int version=preview?Interlocked.Increment(ref previewVersion):0;
             waiting=(index,gain,version);
             if(busy)return;

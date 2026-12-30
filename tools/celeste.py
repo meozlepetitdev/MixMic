@@ -60,6 +60,11 @@ GROUPS = [
         ("world", "Nouveau monde", arrival + [
             (184, 76, .84, 183), (335, 83, .64, 210),
             (489, 85, .79, 267), (493, 76, .49, 244), (509, 69, .34, 294)]),
+        # Same first touch as a friend joining. Descend on the second beat
+        # so the warning is recognizable before the last note rings out.
+        ("signal", "Signal VR", arrival[:1] + [
+            (97, 67, .67, 131), (104, 55, .24, 161),
+            (252, 62, .64, 241), (260, 57, .29, 210)]),
     ]),
 ]
 
@@ -171,7 +176,8 @@ def main():
         groups.append([family, group])
     for short, long, ms in [("lost", "network", 338), ("charge", "full", 146),
                             ("notice", "discord", 136), ("discord", "call", 324),
-                            ("boop", "invite", 223), ("join", "world", 184)]:
+                            ("boop", "invite", 223), ("join", "world", 184),
+                            ("join", "signal", 97)]:
         n = ms * SR // 1000
         assert np.array_equal(clips[short][:n], clips[long][:n])
     (OUT / "Celeste.wav").write_bytes(series([clips[k] for k in ("lost","network","back")]))

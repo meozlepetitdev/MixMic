@@ -1,22 +1,36 @@
-# Smart Island 2.0
+# Smart Island 3.0
 
-Ouvre **Smart Island › Préférences › Smart Island 2.0** pour régler la taille au poignet de 100 à 145 % (118 % par défaut). **Activité en direct** montre en priorité le chronomètre en cours, puis la musique au réveil. Touche le bouton pour mettre en pause ou reprendre, ou le titre pour ouvrir le cadran.
+Ouvre **Montre › Smart Island** pour régler la taille au poignet de 100 à 145 % (118 % par défaut). **Activité en direct** montre en priorité le chronomètre en cours, puis la musique au réveil. Touche le bouton pour mettre en pause ou reprendre, ou le titre pour ouvrir le cadran.
 
 Le **mode sommeil**, désactivé par défaut, attend 45 secondes de forte inclinaison du casque avant de passer à une horloge noire. Les notifications ordinaires sont ignorées. Redresse la tête une seconde ou touche l’horloge pour quitter la veille.
 
+## Signal VR
+
+Dans **Montre › Filtres › Signal VR**, active les alertes pour recevoir une bannière dans le casque lorsqu’un profil associé à un incident examiné rejoint l’instance. **Tester l’alerte** affiche une démonstration avec un nom fictif, sans toucher aux avatars. La bannière reste six secondes et fonctionne même si la montre est éteinte. Hors SteamVR, MixMic utilise une notification Windows. Le son **Signal VR** reprend la première note de l’arrivée d’un ami puis descend doucement. Il se règle séparément dans **Sons › Présence › Signal VR**.
+
+**Activer pour ce compte** associe le masquage ciblé au dernier compte identifié dans le journal VRChat avec un fichier de préférences existant. En cas de changement de compte, désactive l’option puis réactive-la pour le compte souhaité. Le masquage vise les avatars de ce joueur, même s’il change de tenue. Il ne bloque ni le joueur ni ses messages.
+
+Laisse MixMic actif quelques secondes après avoir fermé VRChat. Il vérifie à nouveau les alertes et met à jour le [fichier local de visibilité](https://docs.vrchat.com/docs/local-vrchat-storage) pour la prochaine session. Les choix explicites existants sont préservés. Les ajouts de MixMic sont retirés hors jeu après expiration, retrait ou désactivation. La file et une sauvegarde de la dernière modification restent localement dans `%APPDATA%\MixMic\signal-local`. Pendant la session, utilise **Masquer l’avatar** dans VRChat pour un effet immédiat.
+
+Le service est facultatif. MixMic télécharge la liste signée au démarrage puis toutes les 60 à 65 minutes si nécessaire. Seules les arrivées du journal VRChat observées après l’activation sont prises en compte. Les comparaisons restent sur le PC. En cas de panne, la dernière liste valide reste utilisable jusqu’à son expiration, au plus 48 heures après sa signature.
+
+Un incident signalé ne prouve aucune intention et l’alerte ne bloque pas le chargement d’un avatar. Conserve les protections de VRChat. Utilise **Ouvrir Signal VR** pour déposer un signalement ou demander son réexamen.
+
 ## Préférences
 
-Dans **Smart Island › Préférences**, règle la luminosité de la montre de 20 à 100 %. Le réglage agit sur le cadran et sur les alertes, sans éclaircir le noir AMOLED. Wrist Lab reprend ce réglage.
+Dans **Montre › Affichage**, règle la luminosité de la montre de 20 à 100 %. Le réglage agit sur le cadran et sur les alertes, sans éclaircir le noir AMOLED.
 
-Le regroupement Discord est actif par défaut. Les messages rapprochés portant le même titre XSOverlay, généralement le pseudo et le salon, actualisent la bannière visible ou en attente pendant six secondes à partir du dernier message. Seul le dernier texte est conservé dans la bannière. Une alerte fermée termine le groupe. Les appels restent séparés.
+Le regroupement des notifications est activé par défaut dans **Montre › Filtres**. Si dix messages arrivent en rafale, la bannière s’ouvre une seule fois et indique le total sur la vignette du dernier message. Un seul son joue, celui de la première notification audible. Pour fermer le groupe, touche la dernière page du message.
 
-Le mode **Ne pas déranger en VRChat** est désactivé par défaut. Il s’applique quand SteamVR est connecté, que la montre est active, que VRChat tourne et que l’envoi de musique est activé. Les bannières restent visibles. Les appels, les erreurs, les batteries faibles et les pertes de suivi gardent leurs alertes selon tes réglages sonores. L’importation de la liste d’amis VRChat se trouve aussi dans **Préférences**.
+Les messages ordinaires Discord, VRChat et XSOverlay rejoignent la même bannière quand ils se suivent à moins de trois secondes d’intervalle. Ce délai passe à six secondes dans une même conversation Discord. Les invitations restent dans un groupe distinct. Les appels et alertes urgentes restent individuels et peuvent interrompre une bannière. Les événements simultanés de plusieurs trackers conservent leurs raccourcis vers l’appareil concerné, avec une seule sonnerie par type d’événement sur deux secondes.
+
+Le mode **Ne pas déranger dans VRChat** est désactivé par défaut. Il s’applique quand SteamVR est connecté, que la montre est active, que VRChat tourne et que l’envoi de musique est activé. Les bannières restent visibles. Les appels, les erreurs, les batteries faibles et les pertes de suivi gardent leurs alertes selon tes réglages sonores.
 
 Ouvrir `out/Smart-Island.html` dans un navigateur pour revoir les scènes. Les pochettes originales, les noms, les niveaux des trackers et le signal audio sont simulés. Les images proviennent du rendu C# de la montre. Le lecteur HTML fonctionne hors ligne, sans accès à SteamVR, au micro ou au serveur de notifications. Cliquer sur un événement pour le rejouer ou, en pause, afficher son état ouvert.
 
 ## Sur le poignet
 
-Dans **Réglages › Cadrans et widgets › Affichage et visualiseur**, choisir un poignet. Activer **Smart Glance** pour démarrer en capsule. Le bouton **Smart Island** ouvre les options de notifications, de couleurs et de trackers. Lorsque SteamVR est connecté, **Tester au poignet** envoie un exemple local.
+Dans **Montre › Placement**, choisis un poignet. Active **Smart Glance** dans **Montre › Smart Island** pour démarrer en capsule. Lorsque SteamVR est connecté, **Montre › Alertes › Tester au poignet** envoie un exemple local.
 
 - La capsule passe de 272 × 84 au repos à 396 × 206 pour la musique et le chrono dans la texture de 416 × 640. Sur un cadran déjà déployé, l’alerte occupe le haut de la montre. Les commandes de lecture restent accessibles.
 - Le fond de Smart Island reste toujours noir opaque `#000000`, au repos, en transition et dans les notifications du cadran ouvert. Le fond d’écran, la palette et le réglage AMOLED du cadran complet ne modifient jamais ce noir. Les angles extérieurs restent transparents.
@@ -61,7 +75,7 @@ socket.addEventListener('open', () => {
 
 Depuis **Smart Island › Sons et vibrations**, choisis une sortie physique, règle le volume et sélectionne une famille. Touche un événement pour l’écouter. Tu peux le couper ou importer un WAV PCM 16 bits mono ou stéréo, entre 8 et 48 kHz, de trois secondes maximum. Le mode **Nuit discrète** réduit le volume à 35 % en mode nuit.
 
-Les 15 sons de **Céleste** sont intégrés au programme. Les notifications d’une même famille partagent une courte mélodie. La perte de suivi donne les deux premières notes de la déconnexion. Une fermeture normale de VRChat reprend le motif neutre de départ. Avec Python et NumPy, la commande `python tools/celeste.py` régénère les WAV et le lecteur hors ligne `out/Celeste.html`. Le bouton **Comparer** joue une famille dans l’ordre.
+Les 16 sons de **Céleste** sont intégrés au programme. Les notifications d’une même famille partagent une courte mélodie. La perte de suivi donne les deux premières notes de la déconnexion. Une fermeture normale de VRChat reprend le motif neutre de départ. Avec Python et NumPy, la commande `python tools/celeste.py` régénère les WAV et le lecteur hors ligne `out/Celeste.html`. Le bouton **Comparer** joue une famille dans l’ordre.
 
 Le **mode streamer** abrège les pseudos et les mentions reconnues des notifications Discord et VRChat et cache les avatars. Le texte des messages reste visible. Aucun historique consultable n’est créé.
 

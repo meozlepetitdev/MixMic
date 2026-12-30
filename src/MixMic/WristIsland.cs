@@ -12,7 +12,7 @@ internal sealed partial class WristView
     internal IslandFeed Inbox;
     private IslandNotice notice;
     private bool observing;
-    private MotionSpring islandWidth, islandHeight, islandText, islandDetail, tint;
+    private MotionSpring islandWidth, islandHeight, islandText, islandDetail, islandSwap, tint;
     private string highlightedTracker;
     private int islandTitleSize;
     private string[] messagePages;
@@ -22,7 +22,7 @@ internal sealed partial class WristView
         {LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.LineLimit,Trimming=StringTrimming.None};
     private bool titleWasCompact;
     private ExpressiveTheme previousTint, targetTint, paintedTint;
-    private bool IslandMoving=>islandWidth.IsActive || islandHeight.IsActive || islandText.IsActive || islandDetail.IsActive || tint.IsActive || albumMorph.IsActive;
+    private bool IslandMoving=>islandWidth.IsActive || islandHeight.IsActive || islandText.IsActive || islandDetail.IsActive || islandSwap.IsActive || tint.IsActive || albumMorph.IsActive;
     private static readonly RectangleF Banner=new RectangleF(10,8,396,120);
     private const float BannerRadius=58;
     private bool IslandShown=>notice!=null && screen!=Screen.Placement && !Starting && !Waking && !Folding;
@@ -81,6 +81,7 @@ internal sealed partial class WristView
         islandWidth.Snap(0);
         islandText.Snap(0);
         islandDetail.Snap(0);
+        islandSwap.Snap(1);
         hasImage=false;
     }
 
@@ -120,7 +121,7 @@ internal sealed partial class WristView
         }
         else
         {
-            Inbox.Dismiss();
+            Inbox.Dismiss(entireBurst:true);
             if(Capsule)expandAt=-1;
         }
     }
@@ -161,18 +162,30 @@ internal sealed partial class WristView
             if(notice!=null)ClearNotice();
             return;
         }
-        if(notice!=null && islandWidth.Target!=0 && Inbox.RefreshGroup(now) is IslandNotice update)
+        if(notice!=null && islandWidth.Target!=0)
         {
-            notice=update;
-            messagePages=null;messagePage=0;islandTitleSize=0;hasImage=false;
-            if(!reduced && update.Kind!=IslandKind.Song)
+            var update=Inbox.RefreshGroup(now);
+            if(Inbox.ShouldClose(now))
             {
-                islandDetail.Snap(.55f);
-                islandDetail.Retarget(1,MotionTokens.WearEffectsDefault,now);
+                var sibling=Inbox.Take(now,sameSurface:true);
+                if(sibling==null)MorphNotice(false,now,reduced);
+                else update=sibling;
+            }
+            if(update!=null)
+            {
+                notice=update;
+                messagePages=null;messagePage=0;islandTitleSize=0;hasImage=false;
+                if(!reduced && update.Kind!=IslandKind.Song)
+                {
+                    // The silhouette and clock stay put. Only the new content
+                    // settles and the counter pulses, without flashing to black.
+                    islandSwap.Snap(0);
+                    islandSwap.Retarget(1,MotionTokens.WearSpatialFast,now);
+                }
             }
         }
-        if(notice!=null && Inbox.ShouldClose(now) && islandWidth.Target!=0)
-            MorphNotice(false,now,reduced);
+        if(reduced)islandSwap.Snap(1);
+        islandSwap.Advance(now);
         if(reduced && IslandMoving)MorphNotice(islandWidth.Target>0,now,true);
         islandWidth.Advance(now);
         islandHeight.Advance(now);
@@ -181,7 +194,10 @@ internal sealed partial class WristView
         if(notice!=null && islandWidth.Target==0 && !islandWidth.IsActive && !islandHeight.IsActive && !islandText.IsActive && !islandDetail.IsActive)
             ClearNotice();
         if(notice==null && (notice=Inbox.Take(now))!=null)
+        {
+            islandSwap.Snap(1);
             MorphNotice(true,now,reduced);
+        }
         if(notice!=null && expandAt>=0)expandAt=now+(long)(.7*Stopwatch.Frequency);
     }
 
@@ -289,7 +305,8 @@ internal sealed partial class WristView
     private void DrawIsland(Graphics g,ExpressiveTheme theme,DateTime local,Bitmap cover,bool compact,float progress)
     {
         var n=notice;
-        bool hide=masked && n.Social && n.Tone!=11 && n.Key?.StartsWith("vrc:offline:",StringComparison.Ordinal)!=true;
+        bool hide=masked && n.Social && !(n.Source=="VRChat" && n.Title=="VRChat" &&
+            (n.Tone==11 || n.Key?.StartsWith("vrc:offline:",StringComparison.Ordinal)==true));
         string title=hide?n.MaskedTitle:n.Title;
         string body=hide?n.MaskedBody:n.Body;
         float w=Unit(islandWidth.Value),h=Unit(islandHeight.Value);
@@ -399,6 +416,7 @@ internal sealed partial class WristView
                     {
                         using var edge=new Pen(Color.FromArgb((int)(190*alpha),accent),3);
                         g.DrawEllipse(edge,iconX-r,cy-r,r*2,r*2);
+                        if(n.Count>1)DrawBurstCount(g,n.Count,iconX+r*.62f,cy+r*.62f,accent,alpha);
                     }
                 }
                 else Panel.Glyph(g,n.Glyph??(n.Warning?"vibrate":"caption"),iconX,cy,r*1.16f,accent);
@@ -414,16 +432,16 @@ internal sealed partial class WristView
             Color Ink(Color c)=>Color.FromArgb((int)(255*alpha),c);
             Color Detail(Color c)=>Color.FromArgb((int)(255*detail),c);
             float left=compact?139:129;
-            float y=cy+14*(1-alpha)-2.5f*Pulse(alpha);
+            float y=cy+14*(1-alpha)-2.5f*Pulse(alpha)+6*(1-islandSwap.Value);
             string source=n.Source??(tracker?"TRACKER":"MIXMIC");
-            if(n.Count>1)source+=" ×"+(n.Count>99?"99+":n.Count.ToString());
+            if(n.Mixed)source=L.T("Dernier · ","Latest · ")+source;
             if(message)
             {
                 int size=compact?20:18;
                 float height=compact?56:48;
                 float width=366-left;
                 messagePages??=Paginate(g,body,size,width,height);
-                if(messagePages.Length>1)source+="  ·  "+(messagePage+1)+"/"+messagePages.Length;
+                if(messagePages.Length>1)source=n.Source+"  ·  "+(messagePage+1)+"/"+messagePages.Length;
                 Label(g,source,16,2,Ink(accent),new RectangleF(left,y-dy-12,294-left,24),Left);
                 Label(g,title,compact?25:22,2,Ink(theme.Text),new RectangleF(left,y-(compact?36:26),width+10,30),Left);
                 Label(g,messagePages[messagePage],size,1,Detail(theme.Text),
@@ -466,6 +484,21 @@ internal sealed partial class WristView
             else Label(g,n.Body,20,1,Detail(tracker?accent:theme.Muted),new RectangleF(left,bottom-16,textWidth,32),Left);
         }
         g.Restore(s);
+    }
+
+    private void DrawBurstCount(Graphics g,int count,float x,float y,Color accent,float alpha)
+    {
+        string text=count>99?"99+":count.ToString(CultureInfo.InvariantCulture);
+        float scale=(.8f+.2f*alpha)*(1+.12f*Pulse(Unit(islandSwap.Value)));
+        float width=(text.Length==1?32:text.Length==2?38:46)*scale;
+        float height=30*scale;
+        var bounds=new RectangleF(x-width/2,y-height/2,width,height);
+        using var pill=Panel.RoundPath(bounds,height/2);
+        using var paint=new SolidBrush(Color.FromArgb((int)(255*alpha),accent));
+        using var rim=new Pen(Color.Black,6);
+        g.DrawPath(rim,pill);
+        g.FillPath(paint,pill);
+        Label(g,text,17,2,Color.Black,bounds,Center);
     }
 
     private void DrawMiniBars(Graphics g,ExpressiveTheme theme,float alpha)

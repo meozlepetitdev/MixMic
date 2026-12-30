@@ -22,7 +22,13 @@ version also shares accent color and music level. Profiles are optional.
 In Watch > Filters, paste a complete VRCX friend export (CSV or JSON)
 for join and leave alerts, or load a CSV, JSON or TXT file.
 Reimport after changing your friends list. New VRCX imports store IDs only.
-Watch > Filters also controls Discord grouping and Smart DND.
+Watch > Filters also controls message grouping and Smart DND.
+Smart Island 3.0 groups bursts into one banner with a count and one sound.
+Optional Signal VR checks new arrivals against a signed hourly list on this PC.
+The headset banner lasts six seconds. Test it under Watch > Filters > Signal VR.
+Targeted hiding is separate and off by default. Keep MixMic open when exiting
+VRChat so it can apply changes for the next session. Use Hide Avatar in VRChat
+for an immediate effect. Manual visibility preferences take priority.
 Optional Smart DND quiets routine sounds while sending music in VRChat.
 XSOverlay filters messages in Discord. MixMic cannot read server mute settings.
 

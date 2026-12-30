@@ -8,7 +8,7 @@ namespace MixMic;
 internal sealed partial class Panel
 {
     // Keep the stable event IDs used by existing WAV imports and mute masks.
-    static readonly int[][] Families={new[]{8,11,9},new[]{6,7,12,5},new[]{0,1,4},new[]{2,3},new[]{13,14,10}};
+    static readonly int[][] Families={new[]{8,11,9},new[]{6,7,12,5},new[]{0,1,4},new[]{2,3},new[]{13,14,10,NotificationSound.Signal}};
     static readonly string[] FamilyFr={"Connexion","Énergie","Messages","Invitations","Présence"};
     static readonly string[] FamilyEn={"Connection","Power","Messages","Invites","Presence"};
     int family, tone=Families[0][0];

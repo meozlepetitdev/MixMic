@@ -23,13 +23,15 @@ Other players can see wake, mute, a message indicator and charging. The 10-bit v
 
 Aim at the watch with your other controller, hold the grip to move it and use the trigger while holding to resize. Save to keep the result for this controller model and wrist.
 
+**Signal VR** is optional. Under **Watch › Filters › Signal VR**, preview the headset banner and the Céleste alert. MixMic checks arrivals locally against a signed list. Targeted hiding takes effect next session if MixMic stays open while VRChat exits.
+
 Paste your VRCX friend export (CSV or JSON) under **Watch › Filters** for join and leave alerts. This page also controls Discord grouping and optional Smart DND while sending music in VRChat. The Discord client controls which messages reach XSOverlay. Server mute state is absent from the message payload. [Setup and limitations](dev/equicord/README.md)
 
 Under **Settings › Faces and widgets**, choose Music (default), Analog, Digital or Minimal. Each face remembers either lyrics or a pair of widgets. Choose from VR session, Trackers, Controllers and Track. Picking a widget already in use swaps their positions. [Preview all four faces](docs/screenshots/fr/cadrans.png)
 
 Tap **Trackers** to see remaining time and estimated local end time. Initial learning requires ten minutes, two drops and three percentage points of loss. MixMic stores separate charge and discharge rates per device serial in `%APPDATA%\MixMic\tracker-rates.txt`. Battery alerts can warn at about 20 minutes remaining. During charging, the watch estimates time to full when data is available. To reset learning, close MixMic and remove this file.
 
-Open **Smart Island › Preferences › Smart Island 2.0** to scale the island from 100 to 145%, show the running timer or music on wake, and enable the optional sleep clock after 45 seconds of sustained headset tilt. Tap the clock or sit upright to wake.
+Open **Smart Island › Preferences › Smart Island 3.0** to scale the island from 100 to 145%, show the running timer or music on wake, and enable the optional sleep clock after 45 seconds of sustained headset tilt. Tap the clock or sit upright to wake.
 
 Tap the tracking warning to locate the affected tracker. Disconnected devices remain visible briefly. Enable **Tools › Alerts › Tracking loss** for a vibration when tracking drops for two seconds after a stable signal.
 
@@ -144,7 +146,7 @@ Select a physical microphone or, for the Steam Link mic, enable VB-Cable output 
 - **VR batteries**: select the battery ring to see connected headsets, controllers, and trackers. A dash means SteamVR did not report a level.
 - Open **Wrist placement** from the top-right button on the watch or *Settings › Watch placement*. Select *Fit to wrist* and raise your hand as if checking the time. With the SteamVR dashboard closed, aim at the dial and hold the opposite grip to move it. Also hold the trigger to resize it. Release and save. [SteamVR placement guide](docs/WRIST-PLACEMENT.md)
 
-Choose one of four clock styles under **Watch faces and widgets**. In **Smart Island › Sounds and vibration**, select an output, preview the 15 built-in Céleste sounds across five families or replace individual cues with short PCM WAV files. Streamer mode partially hides usernames and mentions and hides avatars. Message text remains visible. [Smart Island and VRChat setup (French)](docs/SMART-ISLAND.md)
+Choose one of four clock styles under **Watch faces and widgets**. In **Smart Island › Sounds and vibration**, select an output, preview the 16 built-in Céleste sounds across five families or replace individual cues with short PCM WAV files. Streamer mode partially hides usernames and mentions and hides avatars. Message text remains visible. [Smart Island and VRChat setup (French)](docs/SMART-ISLAND.md)
 
 [Battery view](docs/screenshots/en/poignet-batteries.png) · [Wrist placement](docs/screenshots/en/poignet-recalage.png) · [Appearance](docs/screenshots/en/apparence.png)
 

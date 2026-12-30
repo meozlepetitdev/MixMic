@@ -20,6 +20,8 @@ Les autres joueurs peuvent voir le réveil, le micro coupé, un indicateur de me
 
 Visez le cadran avec l’autre main. Maintenez le grip pour le déplacer et ajoutez la gâchette pour le redimensionner. Enregistrez pour retrouver ce placement avec ce modèle de manette sur ce poignet.
 
+**Signal VR** est facultatif. Dans **Montre › Filtres › Signal VR**, testez la bannière du casque et le son Céleste. La comparaison des arrivées se fait localement avec une liste signée. Le masquage ciblé prend effet à la session suivante si MixMic reste ouvert à la fermeture de VRChat.
+
 Dans **Montre › Filtres**, collez votre export VRCX (CSV ou JSON) pour recevoir les alertes d’arrivée et de départ des amis. Cette page permet aussi de regrouper les messages Discord et de configurer le mode silencieux automatique. [Guide des notifications](docs/SMART-ISLAND.md) · [Filtrage des serveurs muets côté Discord](dev/equicord/README.md)
 
 ![Les quatre cadrans en mode AMOLED, avec des données de démonstration](docs/screenshots/fr/cadrans.png)
@@ -38,7 +40,7 @@ Le **réveil et la veille intelligents** utilisent la position du poignet et l�
 
 Au premier affichage dans VRChat, le logo se transforme en cadran puis laisse place aux commandes en **10 secondes**. Aux réveils suivants, **Smart Glance** affiche une capsule centrée. Touchez le titre ou laissez la capsule au repos face à vous pendant **0,7 s** pour ouvrir le cadran. Sur le cadran musical, touchez l’heure pour ouvrir les outils.
 
-Dans **Smart Island › Préférences › Smart Island 2.0**, ajustez la taille de la capsule de 100 à 145 %, choisissez si le chrono ou la musique s’affichent au réveil et activez le mode sommeil si vous le souhaitez.
+Dans **Smart Island › Préférences › Smart Island 3.0**, ajustez la taille de la capsule de 100 à 145 %, choisissez si le chrono ou la musique s’affichent au réveil et activez le mode sommeil si vous le souhaitez.
 
 ![Smart Glance et les trois visualiseurs](docs/screenshots/fr/smart-glance.png)
 

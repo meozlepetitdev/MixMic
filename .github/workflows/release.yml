@@ -30,6 +30,7 @@ jobs:
           .\tools\test-voice.ps1
           .\tools\test-update-recovery.ps1
           .\tools\test-island.ps1
+          .\tools\test-signal.ps1
           .\tools\build-wrist-lab.ps1 -Tests
           .\out\WristLabTests.exe .\out\MixMic\MixMic.exe
           if ($LASTEXITCODE -ne 0) { throw "Wrist Lab checks failed" }

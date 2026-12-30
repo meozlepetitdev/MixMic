@@ -14,6 +14,60 @@ internal sealed class VrChatLog : IDisposable
         @"^\d{4}\.\d\d\.\d\d \d\d:\d\d:\d\d\s+(?:Debug|Log)\s+-\s+Received Notification: <Notification from username:(?<name>.{1,100}?), sender user id:\s*usr_[\w-]+ to usr_[\w-]+ of type:\s*(?<type>\w+), id:\s*(?<id>[\w-]{1,80}),",
         RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(50));
     readonly Action<string,string> post;
+    internal Action<string,string> Joined;
+    internal volatile string Account;
+    static readonly Regex Login=new Regex(
+        @"^\d{4}\.\d\d\.\d\d \d\d:\d\d:\d\d\s+(?:Debug|Log)\s+-\s+\[Authentication[^\]]*\]\s+(?:Preforming|Performing) post login checks for .+ \((usr_[a-fA-F0-9-]{36})\)$",
+        RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(50));
+    internal static string LoginAccount(string text)
+    {
+        var m=Login.Match(text.TrimEnd('\r'));
+        if(!m.Success)return null;
+        string id=m.Groups[1].Value;
+        return Guid.TryParseExact(id.Substring(4),"D",out var guid) && guid!=Guid.Empty ? id.ToLowerInvariant():null;
+    }
+    internal static string ReadAccount(string path)
+    {
+        using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+        // Keep only the unfinished line between reads. Decode login records only,
+        // even in large logs. The last complete login wins after a switch.
+        var bytes=new byte[16384];
+        long remaining=Math.Min(1048576,stream.Length);
+        int carry=0;
+        bool skip=false;
+        string found=null;
+        while(remaining>0)
+        {
+            int n=stream.Read(bytes,carry,(int)Math.Min(remaining,bytes.Length-carry));
+            if(n==0)break;
+            remaining-=n;
+            int end=carry+n, start=0;
+            while(start<end)
+            {
+                int lf=Array.IndexOf(bytes,(byte)'\n',start,end-start);
+                if(lf<0)break;
+                if(!skip && lf-start<8192 && IsLogin(bytes,start,lf))
+                    found=LoginAccount(Encoding.UTF8.GetString(bytes,start,lf-start))??found;
+                skip=false;
+                start=lf+1;
+            }
+            carry=end-start;
+            if(carry>=8192)skip=true;
+            if(skip)carry=0;
+            else if(carry>0)Buffer.BlockCopy(bytes,start,bytes,0,carry);
+        }
+        if(carry>0 && stream.Position==stream.Length && IsLogin(bytes,0,carry))
+            found=LoginAccount(Encoding.UTF8.GetString(bytes,0,carry))??found;
+        return found;
+    }
+    static bool IsLogin(byte[] bytes,int start,int end)
+    {
+        int bracket=Array.IndexOf(bytes,(byte)'[',start,Math.Min(64,end-start));
+        return bracket>=0 && bracket+2<end && bytes[bracket+1]=='A' && bytes[bracket+2]=='u';
+    }
+    internal Action<string> Left;
+    internal Action ResetRoom;
+    readonly HashSet<string> arrivals=new(StringComparer.OrdinalIgnoreCase);
     readonly object gate=new object();
     Timer timer;
     FileStream file;
@@ -85,6 +139,8 @@ internal sealed class VrChatLog : IDisposable
     {
         disconnect=default;
         lastRoom="";
+        arrivals.Clear();
+        ResetRoom?.Invoke();
         present.Clear();
         if(disconnected)return;
         disconnected=true;
@@ -127,7 +183,11 @@ internal sealed class VrChatLog : IDisposable
                     {
                         file=new FileStream(latest,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
                         path=latest;
-                        if(initial && File.GetCreationTimeUtc(latest)<enabledAt)file.Seek(0,SeekOrigin.End);
+                        if(initial && File.GetCreationTimeUtc(latest)<enabledAt)
+                        {
+                            file.Seek(0,SeekOrigin.End);
+                            Account=ReadAccount(latest);
+                        }
                         Attached=true;
                     }
                 }
@@ -151,7 +211,20 @@ internal sealed class VrChatLog : IDisposable
                     if(value==10)
                     {
                         if(!overflow && line.Length>36 && line.GetBuffer()[0]=='2')
-                            Accept(Encoding.UTF8.GetString(line.GetBuffer(),0,(int)line.Length),DateTime.UtcNow);
+                        {
+                            var raw=line.GetBuffer();
+                            int len=(int)line.Length;
+                            // All supported entries begin with the timestamp and log level.
+                            // Skip unrelated diagnostics before allocating a managed string.
+                            int dash=Array.IndexOf(raw,(byte)'-',19,len-19);
+                            if(dash>=0)
+                            {
+                                int p=dash+1;
+                                while(p<len && (raw[p]==' ' || raw[p]=='\t'))p++;
+                                if(p+1<len && (raw[p]=='R' || raw[p]=='[' && (raw[p+1]=='A' || raw[p+1]=='B')))
+                                    Accept(Encoding.UTF8.GetString(raw,0,len),DateTime.UtcNow);
+                            }
+                        }
                         line.SetLength(0);
                         overflow=false;
                     }
@@ -172,6 +245,12 @@ internal sealed class VrChatLog : IDisposable
 
     internal void Accept(string text,DateTime now)
     {
+        if(text.Contains("[Authentication"))
+        {
+            string account=LoginAccount(text);
+            if(account!=null && Account!=account){Account=account;arrivals.Clear();ResetRoom?.Invoke();}
+            return;
+        }
         if(text.IndexOf("[Behaviour]",StringComparison.Ordinal)>=0)
         {
             var lineEvent=Behaviour.Match(text);
@@ -181,7 +260,7 @@ internal sealed class VrChatLog : IDisposable
             {
                 case "OnConnectedToMaster":disconnect=default;disconnected=false;break;
                 case "Entering Room":
-                    disconnect=default;disconnected=false;present.Clear();
+                    disconnect=default;disconnected=false;present.Clear();arrivals.Clear();ResetRoom?.Invoke();
                     arrival=now.AddSeconds(12);
                     if(arg!="" && arg!=lastRoom)post(arg.Length>80?arg.Substring(0,80):arg,"world");
                     lastRoom=arg;break;
@@ -189,8 +268,13 @@ internal sealed class VrChatLog : IDisposable
                     int split=arg.LastIndexOf(" (usr_",StringComparison.Ordinal);
                     if(split<1 || !arg.EndsWith(")",StringComparison.Ordinal))break;
                     string name=arg.Substring(0,split),user=arg.Substring(split+2,arg.Length-split-3);
-                    if(!friends.Contains(user) && !friends.Contains(name))break;
                     bool join=lineEvent.Groups["event"].Value=="OnPlayerJoined";
+                    // Incidents are independent of friendship and the quiet period on room entry.
+                    if(!join){if(arrivals.Remove(user))Left?.Invoke(user);}
+                    else if(Joined!=null && !disconnected && disconnect==default && arrivals.Count<1024 &&
+                        user.Length==40 && Guid.TryParseExact(user.Substring(4),"D",out _) && arrivals.Add(user))
+                        Joined(user,name);
+                    if(!friends.Contains(user) && !friends.Contains(name))break;
                     bool change=join?present.Add(user):present.Remove(user);
                     if(change && now>arrival && disconnect==default && !disconnected)post(name,join?"join":"leave");
                     break;
@@ -217,6 +301,7 @@ internal sealed class VrChatLog : IDisposable
     void CloseFile()
     {
         Attached=false;
+        Account=null;
         file?.Dispose();file=null;path=null;line.SetLength(0);overflow=false;
     }
     public void Dispose()
