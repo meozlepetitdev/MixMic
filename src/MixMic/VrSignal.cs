@@ -142,6 +142,12 @@ internal sealed partial class Panel
     private void DrawSignal()
     {
         DrawSettingsHeader("Signal VR 2.0");
+        var feed=IslandServer?.Signals;
+        int wait=feed?.Cooldown??0;
+        Button("signal-sync",new RectangleF(678,124,262,52),
+            feed?.Checking==true?L.T("Vérification…","Checking…"):
+            wait>0?L.F("Actualiser · {0} s","Refresh · {0} s",wait):L.T("Actualiser la liste","Refresh list"),
+            ()=>feed?.Update(true),enabled:feed?.CanRefresh==true,persist:false,restRadius:26);
         Button("signal-preview",new RectangleF(952,124,290,52),L.T("Tester l’alerte","Preview alert"),
             ()=>IslandServer?.TestSignal(),filled:true,persist:false,restRadius:26);
         var names=new[]{L.T("Protection","Protection"),L.T("Arrivées","Arrivals"),L.T("Alertes récentes","Recent alerts"),L.T("Confiance","Trusted")};

@@ -344,7 +344,7 @@ internal sealed partial class Panel : IDisposable
 			}
 			Mix(Auto); Mix(NoiseSuppression); Mix(StartWithWindows); Mix(Settings.CloseToTray); Mix(Settings.WristAmoled);
 			Mix(Settings.CustomColor); Mix(Settings.Updates); Mix(Settings.Wrist); Mix(Settings.Lyrics); Mix(Settings.Lang);
-			if(settingsPage==12){Mix(Settings.SignalAlerts);Mix(IslandServer?.Signals.Status);Mix(IslandServer?.GameAttached==true);Mix(Settings.HideProfile);Mix(IslandServer?.Hides.Status);Mix(IslandServer?.Hides.Profile);Mix(IslandServer?.Local.Revision??0);Mix(Settings.SignalTrusted);Mix(Settings.Streamer);Mix(signalTab);Mix(signalPage);Mix(signalFeedback);}
+			if(settingsPage==12){Mix(Settings.SignalAlerts);Mix(IslandServer?.Signals.Status);Mix(IslandServer?.Signals.Cooldown??0);Mix(IslandServer?.GameAttached==true);Mix(Settings.HideProfile);Mix(IslandServer?.Hides.Status);Mix(IslandServer?.Hides.Profile);Mix(IslandServer?.Local.Revision??0);Mix(Settings.SignalTrusted);Mix(Settings.Streamer);Mix(signalTab);Mix(signalPage);Mix(signalFeedback);}
 			if (settingsPage >= 7 && settingsPage<=10)
 			{
 				Mix(Settings.IslandSize); Mix(Settings.SleepMode); Mix(Settings.LiveGlance); Mix(Settings.SmartGlance);

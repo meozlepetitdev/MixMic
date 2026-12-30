@@ -47,7 +47,6 @@ internal sealed class IslandServer : LocalNoticeSocket
             if(Signals.Current!=null)
             {
                 if(Signals.Match(id))QueueAlert(id,now);
-                else arrivals.Remove(id);
             }
         }
     }
@@ -75,9 +74,9 @@ internal sealed class IslandServer : LocalNoticeSocket
                 checkedList=Signals.Current;
                 foreach(var id in new List<string>(arrivals.Keys))
                     if(now-arrivals[id].Joined<=60*Stopwatch.Frequency && Signals.Match(id))QueueAlert(id,now);
-                    else Left(id);
+                    else if(now-arrivals[id].Joined>60*Stopwatch.Frequency || pending.Contains(id))Left(id);
             }
-            if(checkedList==null && arrivals.Count>0 && now>=pruneAfter)
+            if(arrivals.Count>0 && now>=pruneAfter)
             {
                 pruneAfter=now+5*Stopwatch.Frequency;
                 foreach(var id in new List<string>(arrivals.Keys))

@@ -149,6 +149,33 @@ internal static class SignalTests
         const BindingFlags Hidden=BindingFlags.NonPublic|BindingFlags.Instance;
         Settings.Streamer=false;
         Settings.SignalAlerts=true;
+        var cached=new SignalFeed();
+        var feedType=typeof(SignalFeed);
+        var confirm=feedType.GetMethod("ConfirmCached",Hidden);
+        var cacheFile=Path.GetTempFileName();
+        try
+        {
+            File.SetLastWriteTimeUtc(cacheFile,DateTime.UtcNow.AddHours(-2));
+            void ExpectReject()
+            {
+                try{confirm.Invoke(cached,new object[]{cacheFile});}
+                catch(TargetInvocationException ex) when(ex.InnerException is InvalidDataException){checks++;return;}
+                throw new Exception("accepted 304 without valid cached list");
+            }
+            ExpectReject();
+            feedType.GetField("etag",Hidden).SetValue(cached,"test");
+            feedType.GetField("current",Hidden).SetValue(cached,SignalList.Parse(Pack(now-20,now-1),now-10,0,modulus));
+            ExpectReject();
+            feedType.GetField("current",Hidden).SetValue(cached,list);
+            feedType.GetField("failed",Hidden).SetValue(cached,true);
+            confirm.Invoke(cached,new object[]{cacheFile});
+            Check(cached.Current==list && cached.Current.Expires==now+3600 && cached.Match(Id),"304 retains signed expiry");
+            Check(cached.Status.StartsWith("Liste vérifiée") && File.GetLastWriteTimeUtc(cacheFile)>DateTime.UtcNow.AddMinutes(-1),"304 clears failure");
+            Check(cached.CanRefresh,"manual refresh available");
+            feedType.GetField("manualAfter",Hidden).SetValue(cached,now+60);
+            Check(!cached.CanRefresh && cached.Cooldown>0,"manual cooldown");
+        }
+        finally{File.Delete(cacheFile);}
         shown=null;
         var type=typeof(IslandServer);
         log.Joined=(id,name)=>type.GetMethod("Joined",Hidden).Invoke(server,new object[]{id,name});
@@ -168,12 +195,27 @@ internal static class SignalTests
         Pump();Flush();
         Check(shown=="Pixel","cold start arrival checked after signature verification");
         Check(server.Local.Entries(2).Length==1,"one alert in session");
+        shown=null;
+        Event("Entering Room: List refresh");
+        var earlier=SignalList.Parse(Pack(now-10,now+3600),now+130,0,modulus);
+        feedType.GetField("current",Hidden).SetValue(server.Signals,earlier);
+        Pump();
+        Event($"OnPlayerJoined Pixel ({Id})");
+        Flush();
+        Check(shown==null,"no match before refresh");
+        feedType.GetField("current",Hidden).SetValue(server.Signals,list);
+        Pump();Flush();
+        Check(shown=="Pixel","newly matched recent arrival");
+        shown=null;
+        feedType.GetField("current",Hidden).SetValue(server.Signals,SignalList.Parse(bytes,now,0,modulus));
+        Pump();Flush();
+        Check(shown==null,"no duplicate after refresh");
         SignalLocal.Trust(Id,true);
         shown=null;
         Event("Entering Room: Trusted");
         Event($"OnPlayerJoined Pixel ({Id})");
         Flush();
-        Check(shown==null && server.Local.Entries(2).Length==1,"trusted user has no alert");
+        Check(shown==null && server.Local.Entries(2).Length==2,"trusted user has no alert");
         SignalLocal.Trust(Id,false);
         shown=null;
         Event("Entering Room: Trial2");

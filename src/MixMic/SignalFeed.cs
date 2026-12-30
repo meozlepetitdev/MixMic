@@ -71,8 +71,12 @@ internal sealed class SignalFeed
     volatile SignalList current;
     internal SignalList Current=>current;
     volatile bool failed;
-    long next;
+    long next,manualAfter;
     int busy;
+    int failures;
+    internal bool Checking=>Volatile.Read(ref busy)!=0;
+    internal bool CanRefresh=>Settings.SignalAlerts && !Checking && Now>=Interlocked.Read(ref manualAfter);
+    internal int Cooldown=>Settings.SignalAlerts?(int)Math.Min(60,Math.Max(0,Interlocked.Read(ref manualAfter)-Now)):0;
     string etag;
     readonly Random random=new Random();
     internal bool Match(string id)=>Settings.SignalAlerts && !SignalLocal.Trusted(id) && current?.Contains(id,Now)==true;
@@ -82,23 +86,37 @@ internal sealed class SignalFeed
         {
             if(Origin=="")return L.T("Service non configuré","Service not configured");
             if(!Settings.SignalAlerts)return L.T("Désactivé","Off");
+            if(Checking)return L.T("Vérification…","Checking…");
             var list=current;
             if(list==null || list.Expires<=Now)return failed?L.T("Flux indisponible","Feed unavailable"):L.T("Vérification…","Checking…");
-            return (failed?L.T("Hors ligne · cache valide","Offline · cached list"):L.T("Liste vérifiée","Verified list"))+" · "+
+            return (failed?L.T("Échec de synchro · cache valide","Sync failed · cached list"):L.T("Liste vérifiée","Verified list"))+" · "+
                 DateTimeOffset.FromUnixTimeSeconds(list.Issued).LocalDateTime.ToString("dd/MM HH:mm");
         }
     }
-    internal void Update()
+    internal void Update(bool manual=false)
     {
-        if(!Settings.SignalAlerts || Origin=="" || Now<Interlocked.Read(ref next) ||
+        if(!Settings.SignalAlerts || Origin=="" || (manual?!CanRefresh:Now<Interlocked.Read(ref next)) ||
            Interlocked.CompareExchange(ref busy,1,0)!=0)return;
+        if(manual)Interlocked.Exchange(ref manualAfter,Now+60);
         _=Task.Run(()=>{
-            try{Refresh();}
-            catch(Exception){failed=true;}
-            finally{if(Interlocked.Read(ref next)<=Now)Interlocked.Exchange(ref next,Now+3600+random.Next(301));Interlocked.Exchange(ref busy,0);}
+            try
+            {
+                Refresh(manual);
+                failures=0;
+                if(manual || Interlocked.Read(ref next)<=Now)
+                    Interlocked.Exchange(ref next,Now+3600+random.Next(301));
+            }
+            catch(Exception)
+            {
+                failed=true;
+                failures=Math.Min(4,failures+1);
+                int delay=failures==1?300:failures==2?900:failures==3?1800:3600;
+                Interlocked.Exchange(ref next,Now+delay+random.Next(61));
+            }
+            finally{Interlocked.Exchange(ref busy,0);}
         });
     }
-    void Refresh()
+    void Refresh(bool manual)
     {
         var path=Path.Combine(Settings.Dir,"signal-v1.json");
         if(current==null && File.Exists(path) && new FileInfo(path).Length<=SignalList.Limit)
@@ -109,7 +127,7 @@ internal sealed class SignalFeed
                 using var sha=SHA256.Create();
                 etag="\""+BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()+"\"";
                 var age=DateTime.UtcNow-File.GetLastWriteTimeUtc(path);
-                if(age.TotalSeconds>=0 && age.TotalSeconds<3600 && current.Expires>Now+3900)
+                if(!manual && age.TotalSeconds>=0 && age.TotalSeconds<3600 && current.Expires>Now+3900)
                 {
                     Interlocked.Exchange(ref next,Now+3600-(long)age.TotalSeconds+random.Next(301));
                     return;
@@ -119,11 +137,14 @@ internal sealed class SignalFeed
         if(!Settings.SignalAlerts)return;
         var req=Net.Open(Origin+"/v1/alerts.json",12000);
         req.AllowAutoRedirect=false;
+        req.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
         req.Accept="application/json";
         if(etag!=null && current?.Expires>Now)req.Headers[HttpRequestHeader.IfNoneMatch]=etag;
         try
         {
             using var response=(HttpWebResponse)req.GetResponse();
+            // HttpWebRequest can deliver 304 directly when redirects are disabled.
+            if(response.StatusCode==HttpStatusCode.NotModified){ConfirmCached(path);return;}
             if(response.StatusCode!=HttpStatusCode.OK || response.ContentLength>SignalList.Limit)throw new InvalidDataException();
             using var input=response.GetResponseStream();
             using var output=new MemoryStream();
@@ -151,9 +172,17 @@ internal sealed class SignalFeed
         catch(WebException ex)
         {
             using var response=ex.Response as HttpWebResponse;
-            if(response?.StatusCode!=HttpStatusCode.NotModified || current==null || current.Expires<=Now)throw;
-            File.SetLastWriteTimeUtc(path,DateTime.UtcNow);
-            failed=false;
+            if(response?.StatusCode!=HttpStatusCode.NotModified)throw;
+            ConfirmCached(path);
         }
+    }
+    void ConfirmCached(string path)
+    {
+        if(etag==null || current==null || current.Expires<=Now || current.Issued>Now+300)
+            throw new InvalidDataException();
+        // Never extend signed validity. Only record when the server confirmed this copy.
+        if(File.Exists(path))File.SetLastWriteTimeUtc(path,DateTime.UtcNow);
+        else etag=null;
+        failed=false;
     }
 }
