@@ -48,8 +48,8 @@ internal sealed partial class WristView
     private static readonly Rectangle DialPower = new Rectangle(310, 27, 86, 88);
     private static readonly Rectangle DialAdjust = new Rectangle(315, 124, 76, 78);
     private static readonly Rectangle DialMenu = new Rectangle(315, 214, 76, 78);
-    private static readonly Rectangle LeftWidget = new Rectangle(20, 414, 185, 116);
-    private static readonly Rectangle RightWidget = new Rectangle(211, 414, 185, 116);
+    internal static readonly Rectangle LeftWidget = new Rectangle(20, 414, 185, 116);
+    internal static readonly Rectangle RightWidget = new Rectangle(211, 414, 185, 116);
     private static readonly int[] DateSlots = { 3, 9, 6, 0 };
 
     private string ClockHit(PointF p)

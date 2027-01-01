@@ -63,7 +63,7 @@ internal sealed partial class WristView
     private static readonly RectangleF Banner=new RectangleF(10,8,396,120);
     private const float BannerRadius=58;
     private bool IslandShown=>notice!=null && screen!=Screen.Placement && !Starting && !Waking && !Folding;
-    internal bool HasIslandSurface=>Capsule || IslandShown || Sleeping;
+    internal bool HasIslandSurface=>Capsule || IslandShown || Sleeping || Ambient || MiniPlayer;
     private bool controlsReady,wasMuted,wasSending,wasRunning;
     internal bool WristHidden;
     private bool AnnounceControls => Settings.SmartGlance && (WristHidden || shellHeight.Target==0);
@@ -192,7 +192,7 @@ internal sealed partial class WristView
             masked=Settings.Streamer;messagePages=null;messagePage=0;hasImage=false;
         }
         if(!AnnounceControls && Inbox.ControlsPending)Inbox.DropControls();
-        if(notice?.Key=="timer" && timerSecond!=(long)timer.Elapsed.TotalSeconds)
+        if((notice?.Key=="timer" || notice?.Kind==IslandKind.Song && timer.IsRunning) && timerSecond!=(long)timer.Elapsed.TotalSeconds)
         {
             timerSecond=(long)timer.Elapsed.TotalSeconds;
             hasImage=false;
@@ -446,7 +446,17 @@ internal sealed partial class WristView
                     else if(n.Glyph!=null)Panel.Glyph(g,n.Glyph,iconX,cy,r*1.12f,accent);
                     else DrawLocator(g,n.Slot,iconX,cy,r/48,accent,theme.Text);
                     if(n.Kind==IslandKind.Battery || n.Kind==IslandKind.Power)
-                        DrawIslandDial(g,iconX,cy,r,n.Battery*.01f*alpha,accent);
+                    {
+                        float charge=n.Glyph=="charge"?Smooth(Unit(chargeWave.Value)):1;
+                        DrawIslandDial(g,iconX,cy,r,n.Battery*.01f*alpha*charge,accent);
+                        if(charge>0 && charge<1)
+                        {
+                            double angle=(n.Battery*.01*alpha*charge-.25)*Math.PI*2;
+                            float size=3.5f*Pulse(charge);
+                            using var tip=new SolidBrush(accent);
+                            g.FillEllipse(tip,iconX+r*(float)Math.Cos(angle)-size,cy+r*(float)Math.Sin(angle)-size,2*size,2*size);
+                        }
+                    }
                     else
                     {
                         using var signal=new Pen(accent,4*u){StartCap=LineCap.Round,EndCap=LineCap.Round};

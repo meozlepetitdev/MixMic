@@ -54,6 +54,7 @@ internal sealed partial class WristView
         // Meter only when a corresponding visual is visible. No FFT on the audio thread.
         engine.WatchAudio.Request();
         int cap=Capsule && !Folding ? 15 : night ? 20 : 30;
+        if(RenderPressure>0)cap=Math.Min(cap,RenderPressure==1?15:10);
         // Keep the intended cadence even when a 33 ms UI tick lands just before 1/30 s.
         // After a stall, discard missed updates instead of replaying them.
         long period=Stopwatch.Frequency/cap;

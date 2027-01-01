@@ -39,6 +39,35 @@ internal static class FrameBudgetTests
 		Check(budget.Level==0 && budget.Read(now).Slow==1,"idle and hidden");
 		Check(budget.Read(now+31*Stopwatch.Frequency).Peak==0,"expiration");
 		Console.WriteLine("8 frame pacing checks passed.");
+		uint shown=100,missed=5,reprojected=10;
+		void Sample(uint loss=0,uint repeat=0)
+		{
+			shown+=90;missed+=loss;reprojected+=repeat;
+			budget.ObserveScene(7,shown,missed,reprojected);
+		}
+		Sample();
+		Check(!budget.VrSample,"first sample baseline");
+		Sample(10,45);
+		Check(budget.Level==0,"single VR spike");
+		Sample(10,45);
+		Check(budget.VrSample && budget.Level==1,"sustained VR load");
+		Sample(10,45);Sample(10,45);
+		Check(budget.Level==2 && budget.Interval(10,true)==10,"VR stress and interactive input");
+		for(int i=0;i<4;i++)Sample();
+		Check(budget.Level==2,"no oscillation");
+		Sample();
+		Check(budget.Level==1,"gradual recovery");
+		for(int i=0;i<5;i++)Sample();
+		Check(budget.Level==0,"return to normal");
+		Sample(0,39);Sample(0,39);
+		Check(budget.Level==1,"reprojection alone");
+		budget.ObserveScene(17,2,0,0);
+		Check(!budget.VrSample && budget.Level==0,"new scene");
+		budget.ObserveScene(17,1,0,0);
+		Check(!budget.VrSample,"counter reset");
+		budget.ObserveScene(0,0,0,0);
+		Check(!budget.VrSample && budget.Level==0,"disconnected");
+		Console.WriteLine("11 VR Guardian checks passed.");
 		using var monitor=new Perf();
 		monitor.Start();
 		monitor.Detailed=true;

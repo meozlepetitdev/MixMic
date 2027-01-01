@@ -19,6 +19,8 @@ internal sealed partial class Panel
     private int wallpaperParent;
     private void LeaveSection()
     {
+        if(held?.Widget!=null)CancelPointer();
+        editRight=false;
         if (page == WatchTab && settingsPage == 0 && vr.Stereo.Active) vr.CancelStereo();
         if (page == 7 && settingsPage != 4) wallpaperParent = settingsPage;
         forgetStereo = false;
@@ -101,7 +103,7 @@ internal sealed partial class Panel
         facePreview.Render(DateTime.Now);
         var saved = g.Save();
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.DrawImage(facePreview.Image, new Rectangle(62,205,259,398));
+        g.DrawImage(facePreview.Image, FaceBounds);
         g.Restore(saved);
     }
 
@@ -150,27 +152,41 @@ internal sealed partial class Panel
 
     private void DrawIslandOptions()
     {
-        Text("Smart Island 3.0",new RectangleF(980,124,260,52),21,Theme.Accent,true,StringAlignment.Center);
+        Text("Smart Island 5.0",new RectangleF(980,124,260,52),21,Theme.Accent,true,StringAlignment.Center);
         Card(new RectangleF(44,190,1192,100),Theme.SurfaceLow,32);
         Slider("island-scale",new RectangleF(66,206,1146,68),L.T("Taille de la capsule","Island size"),
             (Settings.IslandSize-1)/.45f,v=>Settings.IslandSize=1+v*.45f,
             display:Math.Round(Settings.IslandSize*100)+" %",step:1f/45);
-        SettingsToggleRow("glance-on",new RectangleF(44,298,1192,78),0,4,"Smart Glance",
-            L.T("Lève le poignet pour voir la capsule. Maintiens le regard pour ouvrir la montre.",
-            "Raise your wrist for the island. Keep looking to open the watch."),Settings.SmartGlance,()=>Settings.SmartGlance=!Settings.SmartGlance);
-        SettingsToggleRow("live-glance",new RectangleF(44,380,1192,78),1,4,L.T("Activité en direct","Live activity"),
-            L.T("Au réveil, affiche le chrono ou la musique. Touche le titre pour ouvrir la montre.",
-            "On wake, show the running timer or music. Tap the title to open the watch."),
+        SettingsToggleRow("glance-on",new RectangleF(44,298,590,77),0,4,"Smart Glance",
+            L.T("Lève le poignet, puis maintiens le regard pour ouvrir la montre.",
+            "Raise your wrist and keep looking to open the watch."),Settings.SmartGlance,()=>Settings.SmartGlance=!Settings.SmartGlance);
+        SettingsToggleRow("live-glance",new RectangleF(44,379,590,77),1,4,L.T("Activité en direct","Live activity"),
+            L.T("Chrono et musique au réveil. Maintiens la pochette pour piloter.",
+            "Timer and music on wake. Hold artwork for playback controls."),
             Settings.LiveGlance,()=>Settings.LiveGlance=!Settings.LiveGlance,Settings.SmartGlance && Settings.SmartIsland);
-        SettingsToggleRow("sleep-mode",new RectangleF(44,462,1192,78),2,4,L.T("Mode sommeil","Sleep mode"),
-            L.T("Casque incliné pendant 45 s, la montre passe en veille. Touche-la pour la réveiller.",
-            "After 45 seconds with the headset tilted, the watch sleeps. Tap to wake."),
-            Settings.SleepMode,()=>Settings.SleepMode=!Settings.SleepMode);
-        SettingsToggleRow("island-colors",new RectangleF(44,544,1192,78),3,4,
+        SettingsToggleRow("peek",new RectangleF(44,460,590,77),2,4,L.T("Coup d’œil","Smart Peek"),
+            Settings.SmartWrist?L.T("Affiche l’heure et l’activité quand tu inclines le poignet.",
+            "Show time and activity as you tilt your wrist."):L.T("Active le réveil intelligent dans Cadran.","Enable smart wake under Face."),
+            Settings.WristPeek,()=>Settings.WristPeek=!Settings.WristPeek,Settings.SmartWrist);
+        SettingsToggleRow("island-colors",new RectangleF(44,541,590,77),3,4,
             L.T("Couleurs de la pochette","Album colors"),
-            L.T("Les accents reprennent la pochette. Le fond de la capsule reste noir.",
+            L.T("Les accents suivent la pochette. Le fond reste noir.",
             "Artwork sets the accents. The island background stays black."),
             Settings.IslandColors,()=>Settings.IslandColors=!Settings.IslandColors);
+        SettingsToggleRow("sleep-mode",new RectangleF(646,298,590,77),0,3,L.T("Mode sommeil","Sleep mode"),
+            L.T("Veille après 45 s avec le casque incliné. Touche pour réveiller.",
+            "Sleep after 45 seconds with the headset tilted. Tap to wake."),
+            Settings.SleepMode,()=>Settings.SleepMode=!Settings.SleepMode);
+        SettingsToggleRow("wrist-always",new RectangleF(646,379,590,77),1,3,L.T("Écran de veille AMOLED","Always-on display"),
+            L.T("Garde l’heure sur fond noir quand tu détournes le poignet.",
+            "Keep the time on black when you turn your wrist away."),Settings.WristAlwaysOn,()=>Settings.WristAlwaysOn=!Settings.WristAlwaysOn);
+        SettingsToggleRow("wrist-gestures",new RectangleF(646,460,590,77),2,3,L.T("Gestes tactiles","Touch gestures"),
+            L.T("Glisse sur le titre ou l’horloge, hors du menu SteamVR.",
+            "Swipe on the title or clock outside the SteamVR dashboard."),Settings.WristGestures,()=>Settings.WristGestures=!Settings.WristGestures);
+        Text(L.T("Gauche / droite · Piste suivante / précédente",
+            "Left / right · Next / previous track"),new RectangleF(663,550,553,28),16,Theme.Text,true);
+        Text(L.T("Haut · Volume     Bas · Batteries     Droite en haut · Retour",
+            "Up · Volume     Down · Batteries     Swipe right at top · Back"),new RectangleF(663,577,553,29),16,Theme.Muted);
     }
 
     private void DrawWatchOptions()
@@ -264,19 +280,7 @@ internal sealed partial class Panel
         }
         else
         {
-            for (int row = 0; row < 2; row++)
-            {
-                bool left = row == 0;
-                int y = 357 + row * 60;
-                Text(left ? L.T("Gauche","Left") : L.T("Droite","Right"),new RectangleF(396,y,110,51),18,Theme.Muted,true);
-                for (int i = 0; i < 4; i++)
-                {
-                    WatchWidget widget = (WatchWidget)i;
-                    Button("widget-"+row+"-"+i,new RectangleF(511+180*i,y,174,51),WatchLayout.Name(widget),
-                        () => layout.Choose(left,widget), selected: (left ? layout.Left : layout.Right) == widget,
-                        joinLeft: i>0,joinRight:i<3,restRadius:26);
-                }
-            }
+            DrawWidgetEditor(layout);
         }
         Text(L.T("Horloge","Clock"),new RectangleF(397,481,146,53),21,Theme.Text,true);
         for(int i=0;i<4;i++)

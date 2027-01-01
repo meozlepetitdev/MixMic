@@ -21,8 +21,6 @@ internal sealed class LyricHighlight
 		}
 	}
 
-	// Palette motion follows the scroll spring. No idle animation or wallpaper copies.
-	internal static float Angle(float center,bool reduced)=>reduced?54:54+43*(float)Math.Sin(center*.83);
 	// Glide without rebound. Tighten the response for closely spaced lines.
 	internal static SpringSpec Scroll(LyricsSet set,int index)
 	{
@@ -119,12 +117,25 @@ internal sealed class LyricHighlight
 	}
 
 	public void Draw(Graphics g, LyricLine line, int word, float progress, RectangleF area, Font font,
-		Color ink, Color accent, StringFormat format, float scale = 1, bool expressive = false)
+		Color ink, Color accent, StringFormat format, float scale = 1, bool expressive = false,
+		float defocus=0,float pulse=0)
 	{
 		if (string.IsNullOrEmpty(line?.Text)) return;
 		if (!line.TryWordRange(word, out int start, out int length))
 		{
 			using var plain = new SolidBrush(ink);
+			if(expressive && defocus>.15f)
+			{
+				// Compact three-tap filter on secondary text only. No offscreen surface.
+				float blur=defocus*Math.Min(1.35f,font.Size*.038f);
+				plain.Color=Color.FromArgb((int)(86*defocus),ink);
+				var shifted=area;
+				shifted.Offset(-blur,-blur*.48f);
+				g.DrawString(line.Text,font,plain,shifted,format);
+				shifted.Offset(2*blur,blur*.96f);
+				g.DrawString(line.Text,font,plain,shifted,format);
+				plain.Color=Color.FromArgb(255-(int)(105*defocus),ink);
+			}
 			g.DrawString(line.Text, font, plain, area, format);
 			return;
 		}
@@ -168,7 +179,7 @@ internal sealed class LyricHighlight
 			progress = Math.Max(0, Math.Min(1, progress));
 			if (expressive && !reverse && completed.Length == 0 && spans.Length > 0 && width > 0)
 			{
-				DrawSweep(g, line.Text, font, format, layout, brush, accent, progress);
+				DrawSweep(g, line.Text, font, format, layout, brush, accent, progress,pulse);
 				return;
 			}
 			g.DrawString(line.Text, font, brush, layout, format);
@@ -193,7 +204,7 @@ internal sealed class LyricHighlight
 	}
 
 	private void DrawSweep(Graphics g, string text, Font font, StringFormat format, RectangleF area,
-		SolidBrush baseInk, Color accent, float progress)
+		SolidBrush baseInk, Color accent, float progress,float pulse)
 	{
 		// Traverse wrapped syllables in reading order. Never let the colour
 		// front sweep through text on a different row at the same x coordinate.
@@ -213,7 +224,7 @@ internal sealed class LyricHighlight
 		float sustain=Smooth((duration-.24f)/.66f);
 		float attack=Smooth(progress*(2.5f+3.5f*sustain));
 		float release=Smooth((1-progress)*(2.1f+2.6f*sustain));
-		float strength=attack*release*(.48f+.52f*sustain);
+		float strength=attack*release*Math.Min(1,.48f+.52f*sustain+.2f*pulse);
 		// Ease the illuminated edge all the way across the first and last glyph.
 		// Adjacent syllables share the same edge at their boundary.
 		if(lastWord==0 && row==0)x-=radius*(1-progress);
@@ -275,7 +286,7 @@ internal sealed class LyricHighlight
 			{
 				float phase=(progress-.5f*j/(letters-1))*2;
 				float wave=Smooth(phase*2)*Smooth((1-phase)*2);
-				float dy=Math.Min(5.5f,span.Height*.112f)*wave;
+				float dy=Math.Min(5.5f,span.Height*.112f)*wave*(1+.12f*pulse);
 				var saved=g.Save();
 				g.SetClip(RectangleF.FromLTRB(boundaries[j],top,boundaries[j+1],bottom),CombineMode.Intersect);
 				g.TranslateTransform(0,-dy);

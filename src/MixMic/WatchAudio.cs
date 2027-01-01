@@ -20,6 +20,16 @@ internal sealed class WatchAudio
     private int sequence, end, written, consumed;
     private long demand, received;
     private int lastTick;
+    private readonly BeatDetector beat=new BeatDetector();
+    private long beatDemand;
+    internal float ReadBeat()
+    {
+        var now=Stopwatch.GetTimestamp();
+        Interlocked.Exchange(ref beatDemand,now+Stopwatch.Frequency);
+        Request();
+        return beat.Pulse(now);
+    }
+    internal void ResetBeat()=>beat.Reset();
     internal WatchAudio()
     {
         for(int i=0;i<Size;i++) window[i]=.5f-.5f*(float)Math.Cos(i*Math.PI*2/(Size-1));
@@ -30,10 +40,16 @@ internal sealed class WatchAudio
     internal void Push(float[] source,int count)
     {
         if(!Requested || count<2)return;
-        Interlocked.Increment(ref sequence);
         int tick=Environment.TickCount;
-        if(unchecked((uint)(tick-lastTick))>150)written=0;
+        bool gap=unchecked((uint)(tick-lastTick))>150;
         lastTick=tick;
+        long now=Stopwatch.GetTimestamp();
+        if(gap)beat.Reset();
+        long until=Interlocked.Read(ref beatDemand);
+        if(now<until)beat.Push(source,count,now);
+        else if(until!=0 && Interlocked.CompareExchange(ref beatDemand,0,until)==until)beat.Reset();
+        Interlocked.Increment(ref sequence);
+        if(gap)written=0;
         int n=Math.Min(count,Size*2);
         int first=Math.Min(n,samples.Length-end);
         Array.Copy(source,count-n,samples,end,first);

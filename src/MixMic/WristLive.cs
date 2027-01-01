@@ -136,7 +136,13 @@ internal sealed partial class WristView
             320-66*rise,48-24*move,.28f+.47f*move+.22f*Pulse(move),t.Text,t.Alternate);
         if(alpha<=0)return;
         float top=240+14*(1-alpha)-3*Pulse(alpha);
-        Label(g,clock?L.T("CHRONO","TIMER"):notice.Source??"",16,2,Ink(t.Accent,alpha),new RectangleF(142,top,140,26),Left);
+        bool both=Settings.LiveGlance && timer.IsRunning && track?.Playing==true;
+        if(both)
+        {
+            Panel.Glyph(g,clock?"music":"timer",154,top+13,18,Ink(t.Accent,alpha));
+            Label(g,clock?track.Title:timer.Elapsed.ToString(@"hh\:mm\:ss"),16,2,Ink(t.Accent,alpha),new RectangleF(171,top,103,26),Left);
+        }
+        else Label(g,clock?L.T("CHRONO","TIMER"):notice.Source??"",16,2,Ink(t.Accent,alpha),new RectangleF(142,top,140,26),Left);
         SongLabel(g,clock?timer.Elapsed.ToString(@"hh\:mm\:ss"):notice.Title??"",clock?32:27,2,Ink(t.Text,alpha),
             new RectangleF(141,top+25,238,39),Left);
         SongLabel(g,clock?(playing?L.T("En cours","Running"):L.T("En pause","Paused")):notice.Body??"",

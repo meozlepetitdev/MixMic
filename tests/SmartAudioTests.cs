@@ -138,13 +138,13 @@ internal static class SmartAudioTests
         }
         Require(chunked.Speaking && chunked.Reduction>.59f,"irregular render sizes");
         var mic=new VoiceDynamics();
-        void Speech(int windows,float amplitude,int hz=300,bool level=true,bool clean=false)
+        void Speech(int windows,float amplitude,int hz=300,bool level=true,bool clean=false,bool gate=false)
         {
             for(int block=0;block<windows;block++)
             {
                 for(int i=0;i<N;i+=2)
                     voice[i]=voice[i+1]=(float)(amplitude*Math.Sin(2*Math.PI*hz*sample++/48000.0));
-                mic.Process(voice,N,level,clean);
+                mic.Process(voice,N,level,clean,gate);
             }
         }
         Speech(240,.025f);
@@ -190,21 +190,64 @@ internal static class SmartAudioTests
             }
         }
         Require(mic.GainDb==partialMic.GainDb,"voice dynamics independent of callback size");
+        mic.Reset();
+        Speech(70,.001f,12000,level:false,gate:true);
+        Require(mic.GateDb<-29,"ambient gate attenuates room noise");
+        Speech(6,.015f,level:false,gate:true);
+        Require(!mic.Attenuating,"quiet room allows soft speech");
+        Speech(8,0,level:false,gate:true);
+        Require(!mic.Attenuating,"adaptive hold between syllables");
+        Speech(200,.024f,12000,level:false,gate:true);
+        Speech(6,.015f,level:false,gate:true);
+        Require(mic.GateDb<-29,"louder room raises threshold");
+        Speech(8,.10f,level:false,gate:true);
+        Require(!mic.Attenuating && mic.GateDb==0,"voice opens gate in noisy room");
+        Speech(70,0,level:false,gate:true);
+        Speech(8,0,level:false);
+        Require(mic.GateDb==0,"gate bypass recovers unity");
+        mic.Reset();
+        Require(mic.GateDb==0 && !mic.Attenuating,"gate reset");
+
+        var beats=new BeatDetector();
+        long start=System.Diagnostics.Stopwatch.Frequency;
+        Array.Clear(music,0,N);
+        beats.Push(music,N,start);
+        Require(beats.Pulse(start)==0,"silent capture");
+        for(int i=0;i<N;i+=2)
+        {
+            music[i]=(float)(.2*Math.Sin(2*Math.PI*100*i/96000));
+            music[i+1]=-music[i];
+        }
+        beats.Push(music,N,start);
+        Require(beats.Pulse(start)==1 && music[101]==-music[100],"stereo onset, leaves capture unchanged");
+        Require(Math.Abs(beats.Pulse(start+start/10)-.25f)<.001f,"onset decay");
+        Require(beats.Pulse(start*2)==0,"capture pause expires");
+        for(int k=1;k<=50;k++)beats.Push(music,N,start+k*start/100);
+        Require(beats.Pulse(start+start/2)==0,"constant bass does not retrigger");
+        Array.Clear(music,0,N);
+        for(int k=1;k<=40;k++)beats.Push(music,N,start+start/2+k*start/100);
+        for(int i=0;i<N;i++)music[i]=.15f;
+        beats.Push(music,N/2,start*2);
+        beats.Push(music,N/2,start*2);
+        Require(beats.Pulse(start*2)==1,"capture block accumulation");
+        beats.Reset();
+        Require(beats.Pulse(start*2)==0,"source change resets pulse");
         using(var model=new Engine("Spotify",Engine.DefaultDevice))
         {
+            Require(model.BeatPulse==0 && !model.WatchAudio.Requested,"no idle meter when source absent");
             model.VoiceMuted=true;
             model.RememberMics=true;
             model.VoiceVolume=.38f;
             model.DuckSensitivity=.7f;
             model.Profiles.Select(model,"casque-A");
-            model.VoiceLevel=model.VoiceClean=model.Denoise=true;
+            model.VoiceLevel=model.VoiceClean=model.Denoise=model.SmartGate=true;
             model.VoiceVolume=.52f;
             model.Profiles.Select(model,"");
-            Require(model.VoiceVolume==.38f && !model.VoiceClean && model.VoiceMuted,"restore Steam Link preferences without unmuting");
+            Require(model.VoiceVolume==.38f && !model.VoiceClean && !model.SmartGate && model.VoiceMuted,"restore Steam Link preferences without unmuting");
             string data=model.Profiles.Save(model);
             model.Profiles.Load("not-base64,0,0,1;"+data);
             model.Profiles.Select(model,"casque-A");
-            Require(model.VoiceVolume==.52f && model.Denoise && model.VoiceLevel && model.VoiceClean && model.VoiceMuted,"reload mic profile");
+            Require(model.VoiceVolume==.52f && model.Denoise && model.VoiceLevel && model.VoiceClean && model.SmartGate && model.VoiceMuted,"reload mic profile");
             model.RememberMics=false;
             model.Profiles.Select(model,"");
             Require(model.VoiceVolume==.52f,"shared setup without profile recall");

@@ -75,7 +75,7 @@ internal class Engine : IDisposable
 	public volatile float DuckAmount = 0.6f;
 	public volatile float DuckSensitivity = .5f, DuckRecovery = .5f, GainStrength = .75f;
 	public volatile bool SmartGain;
-	internal volatile bool VoiceLevel, VoiceClean, RememberMics;
+	internal volatile bool VoiceLevel, VoiceClean, SmartGate, RememberMics;
 	internal readonly MicProfiles Profiles=new MicProfiles();
 	internal readonly VoiceDynamics VoiceDsp=new VoiceDynamics();
 	private readonly SmartMix dynamics = new SmartMix();
@@ -92,6 +92,7 @@ internal class Engine : IDisposable
 
 	public volatile float Peak;
 	internal readonly WatchAudio WatchAudio = new WatchAudio();
+	internal float BeatPulse => SourceFound && !SourceConflict ? WatchAudio.ReadBeat() : 0;
 
 	public volatile float VoicePeak;
 
@@ -631,6 +632,7 @@ internal class Engine : IDisposable
 			capture = null;
 		}
 		Peak = 0f;
+		WatchAudio.ResetBeat();
 		capturedSource = "";
 	}
 
@@ -853,7 +855,7 @@ internal class Engine : IDisposable
 			DuckSensitivity,DuckRecovery,enabled && SmartGain,GainStrength);
 		Ducking = dynamics.Speaking;
 		if(mute || direct)VoiceDsp.Reset();
-		else VoiceDsp.Process(voiceBuf,n,VoiceLevel,VoiceClean);
+		else VoiceDsp.Process(voiceBuf,n,VoiceLevel,VoiceClean,SmartGate);
 		float num = enabled ? Volume * micLinear : 0f;
 		float num2 = mute || direct ? 0f : VoiceVolume * micLinear;
 		float num3 = 0f;

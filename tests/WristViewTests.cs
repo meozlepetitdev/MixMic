@@ -211,6 +211,56 @@ internal static class WristViewTests
         media.Now = song;
         view.Render();
         var input = new WristPointer();
+        {
+            using var demo=new WristView(engine,media);
+            long hz=System.Diagnostics.Stopwatch.Frequency;
+            var oldFace=Settings.Face;
+            Settings.Face=WatchFace.Music;
+            Settings.WristAlwaysOn=true;
+            Settings.WristGestures=true;
+            var t=new DateTime(2026,1,1,5,20,0);
+            Check(demo.Peripheral(.2f,.25f,.6f,.2f) && demo.DrawAmbient(t) && !demo.DrawAmbient(t.AddSeconds(55)) &&
+                demo.DrawAmbient(t.AddMinutes(1)) && !demo.IsAnimating,"AMOLED idle clock updates once per minute");
+            Check(demo.At(new PointF(200,340))=="","idle display never accepts commands");
+            Settings.WristAlwaysOn=false;
+            Check(!demo.Peripheral(.2f,.25f,.6f,.2f),"disabled ambient mode");
+            Settings.WristPeek=true;
+            Check(demo.Peripheral(.46f,.75f,.6f,.2f) && demo.DrawAmbient(t) && !demo.DrawAmbient(t.AddMilliseconds(450)) &&
+                demo.DrawAmbient(t.AddSeconds(1)),"peek uses second timer");
+            demo.EndAmbient();
+            var touch=new WristPointer();
+            string Finger(int x,int y,int ms,float z=.062f)
+            {
+                var local=Pose.RotX(0,(x/416f-.5f)*WristView.WidthMeters,(.5f-y/640f)*WristView.HeightMeters,z);
+                return touch.Update(demo,1,local,1,true,default,out _,sample:ms*hz/1000);
+            }
+            Finger(250,190,0,.10f);
+            Check(Finger(250,190,50)=="" && Finger(212,192,140)=="" && Finger(100,190,220)=="next" &&
+                Finger(94,190,260)=="","track swipe once after deliberate movement");
+            Finger(80,185,300,.10f);
+            Check(Finger(80,185,340)=="" && Finger(83,188,600)=="" && Finger(81,185,910)=="mini-open","cover dwell opens player");
+            demo.Click("mini-open");
+            demo.Render();
+            Check(demo.MiniPlayer && demo.At(new PointF(209,370))=="mini-play","mini player hit target");
+            demo.Click("mini-close");
+            Check(!demo.MiniPlayer,"mini player closes");
+            Finger(80,185,920,.10f);
+            Check(Finger(80,185,930)=="" && Finger(80,185,1510)=="","stalled tracking cannot trigger a hold");
+            Finger(220,190,1540,.10f);
+            Check(Finger(220,190,1600)=="" && Finger(80,316,1820)=="","diagonal rejected");
+            Finger(220,190,1860,.1f);
+            Check(Finger(220,190,1900)=="" && Finger(220,320,2120)=="batteries","vertical gesture");
+            demo.Click("batteries");
+            Finger(77,65,2150,.10f);
+            Check(Finger(77,65,2220)=="" && Finger(202,65,2350)=="back","header returns");
+            demo.Click("back");
+            Settings.WristGestures=false;
+            Finger(245,190,2410,.10f);
+            Check(Finger(245,190,2470)=="" && Finger(60,190,2650)=="","gesture opt out");
+            Settings.WristGestures=true;
+            Settings.Face=oldFace;
+            Check(Vr.WristFeedback("back")<Vr.WristFeedback("next") && Vr.WristFeedback("send")>Vr.WristFeedback("play"),"haptic signatures");
+        }
         void Check(bool ok, string description)
         {
             if (!ok) throw new Exception(description);
@@ -718,12 +768,53 @@ internal static class WristViewTests
             Check(Settings.Face == WatchFace.Digital, "desktop face picker");
             TapPanel(951,380);
             Check(Settings.Layout.Left == WatchWidget.Controllers, "desktop widget picker");
+            void BeginWidgetDrag(int x,int y,int destX,int destY)
+            {
+                panel.Update();
+                panel.Pointer(new Point(x,y),true);
+                panel.Pointer(new Point(destX,destY),false);
+                panel.Update();
+            }
+            int beforeDrag=Settings.Layout.Code;
+            BeginWidgetDrag(482,380,251,493);
+            Check(Settings.Layout.Code==beforeDrag,"widget drag does not change live layout until dropped");
+            panel.Up();
+            Check(Settings.Layout.Right==WatchWidget.Session && Settings.Layout.Left==WatchWidget.Controllers,"drop onto preview");
+            BeginWidgetDrag(244,490,138,492);
+            panel.Up();
+            Check(Settings.Layout.Left==WatchWidget.Session && Settings.Layout.Right==WatchWidget.Controllers,"swap by dragging preview widgets");
+            beforeDrag=Settings.Layout.Code;
+            BeginWidgetDrag(681,380,140,498);
+            panel.Key(System.Windows.Forms.Keys.Escape,false);
+            panel.Up();
+            Check(Settings.Layout.Code==beforeDrag,"escape discards drag");
+            BeginWidgetDrag(681,380,699,307);
+            panel.Up();
+            Check(Settings.Layout.Code==beforeDrag,"drop outside both slots does nothing");
+            TapPanel(1168,441);
+            TapPanel(681,380);
+            Check(Settings.Layout.Right==WatchWidget.Trackers && Settings.Layout.Left==WatchWidget.Session,"keyboard-friendly right-side picker");
+            Settings.Load(engine);
+            Check(Settings.Layout.Right==WatchWidget.Trackers && Settings.Layout.Left==WatchWidget.Session,"persist dropped and picked widgets");
             TapPanel(850,316);
             Check(Settings.Layout.Lyrics, "desktop lyrics switch");
             TapPanel(1100,150);
             Check(!Settings.Layout.Lyrics && Settings.Layout.Left == WatchWidget.Song, "reset only this face");
             TapPanel(1190,580);
             Check(Settings.SmartWrist, "desktop smart wake");
+            TapPanel(490,151);
+            bool aod=Settings.WristAlwaysOn, gestures=Settings.WristGestures, peek=Settings.WristPeek;
+            TapPanel(1142,411);
+            TapPanel(1142,495);
+            TapPanel(492,493);
+            Check(Settings.WristAlwaysOn!=aod && Settings.WristGestures!=gestures &&
+                Settings.WristPeek!=peek,"island display and touch toggles");
+            Settings.Load(engine);
+            Check(Settings.WristAlwaysOn!=aod && Settings.WristGestures!=gestures &&
+                Settings.WristPeek!=peek,"persist island controls");
+            TapPanel(1142,411);
+            TapPanel(1142,495);
+            TapPanel(492,493);
             TapPanel(58,150);
             panel.Update();
             Settings.Load(engine);

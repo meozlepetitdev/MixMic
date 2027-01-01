@@ -623,6 +623,9 @@ internal partial class Vr
 				intProperty = Fn<DIntProperty>(intPtr2, 24);
 				readProperty = Fn<DReadProperty>(intPtr2, 28);
 				int optionalError = 0;
+				IntPtr compositor=dGeneric("FnTable:IVRCompositor_022",ref optionalError);
+				sceneStats=compositor==IntPtr.Zero || optionalError!=0 ? null : Fn<ReadSceneStats>(compositor,11);
+				optionalError=0;
 				IntPtr settings = dGeneric("FnTable:IVRSettings_002", ref optionalError);
 				readSetting = settings == IntPtr.Zero ? null : Fn<DReadSetting>(settings, 9);
 				optionalError = 0;
@@ -807,6 +810,8 @@ internal partial class Vr
 
 	public void Close(bool serverLost = false)
 	{
+		sceneStats=null;
+		nextSceneSample=0;
 		if (Connected)
 		{
 			Connected = false;
@@ -981,8 +986,17 @@ internal partial class Vr
 		lastContactTick = now;
 		view.Click(id);
 		view.Pressed = id;
-		if (id != "pulse") Feedback(device, 2500, now);
+		if (id != "pulse") Feedback(device, WristFeedback(id), now);
 	}
+
+	internal static ushort WristFeedback(string id) => id switch
+	{
+		"mini-open" or "run" or "session" => 3100,
+		"back" or "mini-close" or "gain" or "dev-slide" => 850,
+		"prev" or "next" or "mini-prev" or "mini-next" => 1650,
+		"send" or "mic" => 3500,
+		_ => 2500
+	};
 
 	private void UpdateWristVisibility(bool tracked, bool facing, long now, bool smart)
 	{
@@ -1304,22 +1318,31 @@ internal partial class Vr
 		bool tracked = solved && head != null && controller != null && wristDevice == device && wristHand == hand &&
 			!float.IsNaN(wristScale);
 		bool facing = false;
+		bool peripheral=false;
 		if (tracked)
 		{
 			float front = Pose.Facing(controller, head, wristTransform, out float distance, watchWorld);
 			float gaze = Pose.ViewingDirection(controller, head, wristTransform);
 			v.ReadingAngle(front,gaze);
 			facing = presence.InView(front, gaze, distance, head[7] - watchWorld[7], Settings.SmartWrist);
+			peripheral=!facing && v.Peripheral(front,gaze,distance,head[7]-watchWorld[7]);
 			if (v.Adjusting || v.Calibrating) facing = distance < 1.15f && gaze > -.2f;
 		}
 		bool wasFacing = wristFacing;
 		v.ReadingPose(tracked && facing, now);
 		UpdateWristVisibility(tracked, facing, now, Settings.SmartWrist && !v.Adjusting && !v.Calibrating);
+		// The ambient watch is already opaque. A second alpha ramp on wake
+		// would blank it for a frame before the dashboard transition starts.
+		if(v.Ambient && wristFacing && tracked)
+		{
+			wristVisibility.Snap(1);
+			wristAlpha=1;
+		}
 		if (wristFacing && tracked && !v.Sleeping && !v.Calibrating)
-			v.OnVisible(game, !wasFacing && !wristShown, now, MotionPreferences.Reduced);
-		v.WristHidden=!wristShown && !wristFacing;
+			v.OnVisible(game, !wasFacing && (!wristShown || v.Ambient), now, MotionPreferences.Reduced);
+		v.WristHidden=(!wristShown || v.Ambient) && !wristFacing;
 		if(Settings.SmartIsland)v.ObserveIsland(now);
-		bool wristInteractive = tracked && wristShown && wristFacing && facing && (!v.Starting || v.Calibrating);
+		bool wristInteractive = tracked && wristShown && wristFacing && facing && !v.Ambient && (!v.Starting || v.Calibrating);
 		bool dashboard = wristInteractive && dashboardVisible();
 		if (dashboardSlide && !dashboard) { v.EndSlide(); dashboardSlide = false; }
 		if (!dashboard) laserHover = "";
@@ -1425,6 +1448,16 @@ internal partial class Vr
 			v.Pressed = "";
 		}
 		v.Hover = dashboard ? laserHover : hover;
+		// Never submit a peripheral texture after a lost pose. Hold the last
+		// successful ambient frame during the brief attention debounce.
+		bool ambient=tracked && !wristFacing && (peripheral || facing && v.Ambient);
+		if (ambient)
+			wristAlpha=1;
+		else if(v.Ambient)
+		{
+			v.EndAmbient();
+			wristFramePending=true;
+		}
 		if (wristAlpha <= 0f)
 		{
 			if (!wristFacing) HideWrist();
@@ -1432,7 +1465,7 @@ internal partial class Vr
 		}
 		// Fade the last good texture. No layout or texture upload is needed
 		// while tracking is lost or the wrist is turning away.
-		if (!tracked || !wristFacing)
+		if (!tracked || (!wristFacing && !ambient))
 		{
 			if (wristShown) SubmitWristVisibility();
 			return;
@@ -1443,7 +1476,8 @@ internal partial class Vr
 			now - lastWristRawUpload < Stopwatch.Frequency * (v.CursorPoint.HasValue || v.Waking ? .065 : .12);
 		if (waitForUpload && !wristShown) return;
 		bool full = wristFramePending || view != v || !wristShown;
-		if (!waitForUpload) wristFramePending |= v.RenderFrame(DateTime.Now, now, MotionPreferences.Reduced) || view != v;
+		if (!waitForUpload) wristFramePending |= (ambient ? v.DrawAmbient(DateTime.Now) :
+			v.RenderFrame(DateTime.Now, now, MotionPreferences.Reduced)) || view != v;
 		if (!waitForUpload && wristFramePending && SubmitWristFrame(v, now, full))
 		{
 			view = v;

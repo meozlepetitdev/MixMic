@@ -55,7 +55,7 @@ internal sealed partial class Panel
 		Card(new RectangleF(32, 123, 754, 370), Wallpaper.Active ? Glass(Theme.Background) : paper, 46);
 		GraphicsState album = g.Save();
 		g.TranslateTransform(205, 279);
-		float zoom = .82f + .18f * trackEntry.Value;
+		float zoom = (.82f + .18f * trackEntry.Value)*(1+.018f*musicPulse);
 		g.ScaleTransform(zoom, zoom);
 		g.TranslateTransform(-205, -279);
 		DrawCoverTile(new Rectangle(66, 140, 278, 278));
@@ -233,7 +233,8 @@ internal sealed partial class Panel
 	}
 
 	private bool lyricSync;
-	private readonly ColorBlend lyricSky=new ColorBlend(3){Positions=new[]{0f,.53f,1f}};
+	private readonly LyricAmbience lyricSky=new LyricAmbience();
+	private float musicPulse;
 	private void DrawLyricOptions(NowPlaying track,LyricsSet set)
 	{
 		Text(L.T("Paroles","Lyrics"),new RectangleF(877,136,155,50),31,Theme.Text,true);
@@ -368,19 +369,16 @@ internal sealed partial class Panel
 		lastLyricPosition = time;
 
 		int word = set.VisualWord(current,time,reduced);
-		float phase = reduced ? 1 : set.WordProgress(current, word, time);
-		controlsMoving |= lyricScroll.IsActive || (playing && !reduced && (rest>=0 || word >= 0 && phase < 1));
+		bool stepped=reduced || perf.Frames.Level>=2;
+		float phase = stepped ? 1 : set.WordProgress(current, word, time);
+		controlsMoving |= lyricScroll.IsActive || (playing && !stepped && (rest>=0 || word >= 0 && phase < 1));
 
 		var t=Settings.IslandColors ? media.CoverPalette??Theme : Theme;
 		var viewport=new RectangleF(32,123,802,484);
 		using var outline=MaterialPaint.Round(viewport,40);
-		var colors=lyricSky.Colors;
-		colors[0]=ExpressiveTheme.Blend(t.Background,t.Accent,.36f);
-		colors[1]=t.Background;
-		colors[2]=ExpressiveTheme.Blend(t.Background,t.Alternate,.19f);
-		using var sky=new LinearGradientBrush(viewport,colors[0],colors[2],LyricHighlight.Angle(lyricScroll.Value,reduced))
-			{InterpolationColors=lyricSky};
-		g.FillPath(sky,outline);
+		bool light=perf.Frames.Level!=0;
+		lyricSky.Paint(g,outline,viewport,t,Settings.IslandColors?media.LyricsPalette:null,lyricScroll.Value,
+			playback,musicPulse,reduced || light);
 		bool estimated=current>=0 && set.Lines[current].Estimated;
 		string caption=set.Source;
 		if(estimated && !reduced && Settings.LyricFlow)caption+=L.T("  ·  Rythme estimé","  ·  Estimated timing");
@@ -404,7 +402,7 @@ internal sealed partial class Panel
 			var line=i<0?null:set.Lines[i];
 			if(i==current && rest>=0)
 			{
-				LyricHighlight.Dots(g,92,middle,12,rest,t.Alternate,reduced);
+				LyricHighlight.Dots(g,92,middle,12,rest,t.Alternate,stepped);
 				continue;
 			}
 			if(string.IsNullOrWhiteSpace(line?.Text))
@@ -425,7 +423,8 @@ internal sealed partial class Panel
 			var alignment=line.SecondVoice?LyricHighlight.ResponseFormat:LyricFormat;
 			int size=lyricHighlight.Fit(g,line,width,130,44,22,alignment,scale);
 			lyricHighlight.Draw(g,line,i==current?word:-1,phase,new RectangleF(0,-65,width,130),GetFont(size,2),
-				ink,ExpressiveTheme.Blend(ink,bright,i==current ? 1-(1-focus)*(1-focus) : focus),alignment,scale,expressive:!reduced);
+				ink,ExpressiveTheme.Blend(ink,bright,i==current ? 1-(1-focus)*(1-focus) : focus),alignment,scale,
+				expressive:!reduced && !light,defocus:i==current?0:1-focus,pulse:musicPulse);
 			g.Restore(row);
 		}
 		g.Restore(clip);

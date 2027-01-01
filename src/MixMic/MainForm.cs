@@ -617,6 +617,8 @@ internal class MainForm : Form
 		}
 		media.App = engine.SourceIsCable ? "" : engine.SourceApp;
 		vr.Pump();
+		vr.SampleScene(perf.Frames,frameStart);
+		wristView.RenderPressure=perf.Frames.Level;
 		UpdateVrPriority(vr.Connected);
 		NotificationSound.MixTarget=engine.Device;
 		NotificationSound.CableTarget=engine.CableInName;
@@ -632,7 +634,7 @@ internal class MainForm : Form
 		bool isVisible = vr.IsVisible;
 		perf.Detailed = (flag || isVisible) && panel.Tab == 6;
 		// Limit the unfocused PC mirror independently of wrist input and rendering.
-		bool background = !isVisible && !ContainsFocus && !panel.Busy;
+		bool background = !isVisible && !ContainsFocus && !Capture && (!panel.Busy || vr.Connected);
 		long paintTime = Stopwatch.GetTimestamp();
 		if (isVisible || (flag && (!background || paintTime >= nextBackgroundPaint)))
 		{

@@ -22,6 +22,7 @@ internal sealed class MicProfiles
             e.Denoise=(Flags&1)!=0;
             e.VoiceLevel=(Flags&2)!=0;
             e.VoiceClean=(Flags&4)!=0;
+            e.SmartGate=(Flags&8)!=0;
         }
     }
 
@@ -34,7 +35,7 @@ internal sealed class MicProfiles
             if(enumerator.MoveNext())entries.Remove(enumerator.Current.Key);
         }
         entries[e.MicId]=new Entry {Volume=e.VoiceVolume,Sensitivity=e.DuckSensitivity,
-            Flags=(e.Denoise?1:0)|(e.VoiceLevel?2:0)|(e.VoiceClean?4:0)};
+            Flags=(e.Denoise?1:0)|(e.VoiceLevel?2:0)|(e.VoiceClean?4:0)|(e.SmartGate?8:0)};
     }
 
     internal void Select(Engine e,string id)
@@ -81,7 +82,7 @@ internal sealed class MicProfiles
                 string[] fields=record.Split(',');
                 if(fields.Length!=4 || fields[0].Length>1900 || !Unit(fields[1],out float volume)
                     || !Unit(fields[2],out float sensitivity) || !int.TryParse(fields[3],out int bits)
-                    || bits<0 || bits>7)continue;
+                    || bits<0 || bits>15)continue;
                 try
                 {
                     string key=Encoding.UTF8.GetString(Convert.FromBase64String(fields[0]));

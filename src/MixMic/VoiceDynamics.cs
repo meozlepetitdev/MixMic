@@ -9,6 +9,9 @@ internal sealed class VoiceDynamics
     int frames, speech, hold, quiet, overload;
     float rumble, mid, energy, speechEnergy, peak, average;
     float gain=1, target=1, gate=1, protect=1;
+    float noisePower=.000008f;
+    internal volatile float GateDb;
+    private bool adaptive;
     internal volatile float GainDb;
     internal volatile bool Overloaded;
     internal volatile bool Attenuating;
@@ -16,7 +19,9 @@ internal sealed class VoiceDynamics
     internal void Reset()
     {
         frames=speech=hold=quiet=overload=0;
-        rumble=mid=energy=speechEnergy=peak=average=GainDb=0;
+        rumble=mid=energy=speechEnergy=peak=average=GainDb=GateDb=0;
+        noisePower=.000008f;
+        adaptive=false;
         gain=target=gate=protect=1;
         Overloaded=Attenuating=false;
     }
@@ -25,7 +30,21 @@ internal sealed class VoiceDynamics
     {
         float power=energy/SmartMix.Window;
         // Exclude sub-bass, hiss and isolated high-crest keyboard impulses.
-        bool voiced=power>.00010f && speechEnergy>energy*.38f && peak*peak<power*32;
+        bool speechBand=speechEnergy>energy*.38f && peak*peak<power*32;
+        float threshold=.00010f;
+        if(adaptive)
+        {
+            // 10 ms power windows. Track the room, not speech, silence inserted
+            // by the driver, or isolated clicks. Require a stronger onset than
+            // continuation to avoid chopping soft word endings.
+            threshold=Math.Max(.000016f,noisePower*(hold>0?1.8f:3.6f));
+            if(power>1e-10f && peak*peak<power*32 && (!speechBand || power<threshold))
+            {
+                float measured=Math.Min(.0004f,power);
+                noisePower+=(measured-noisePower)*(measured<noisePower?.12f:.022f);
+            }
+        }
+        bool voiced=power>threshold && speechBand;
         speech=voiced?Math.Min(3,speech+1):0;
         if(speech>=2)hold=16;
         else if(hold>0)hold--;
@@ -45,9 +64,14 @@ internal sealed class VoiceDynamics
         frames=0; energy=speechEnergy=peak=0;
     }
 
-    internal void Process(float[] buffer,int count,bool level,bool clean)
+    internal void Process(float[] buffer,int count,bool level,bool clean,bool smartGate=false)
     {
-        bool analyze=level || clean;
+        if(smartGate!=adaptive)
+        {
+            adaptive=smartGate;
+            noisePower=.000008f;
+        }
+        bool analyze=level || clean || adaptive;
         if(!analyze)
         {
             frames=speech=hold=quiet=0;
@@ -74,8 +98,8 @@ internal sealed class VoiceDynamics
             gain+=(desired-gain)*(!level?.002f:desired<gain?.00085f:.000055f);
             // A gentle downward expander between phrases. Open on the first
             // plausible voiced window to retain consonants. No hard cuts.
-            float open=clean && hold==0 && speech==0?.22f:1;
-            gate+=(open-gate)*(open>gate?.012f:.00085f);
+            float open=hold==0 && speech==0 ? (adaptive?.032f:clean?.22f:1) : 1;
+            gate+=(open-gate)*(open>gate?.012f:adaptive?.00048f:.00085f);
             float scale=gain*gate;
             // Independent, stereo-linked voice ceiling before mixing. Do not
             // lower the music in response to a hot microphone transient.
@@ -92,6 +116,7 @@ internal sealed class VoiceDynamics
         }
         Overloaded=overload>0;
         Attenuating=gate<.65f;
+        GateDb=gate>.999f ? 0 : (float)(20*Math.Log10(gate));
         GainDb=gain==1 ? 0 : (float)(20*Math.Log10(gain));
     }
 }

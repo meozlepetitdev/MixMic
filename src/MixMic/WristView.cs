@@ -73,6 +73,10 @@ internal sealed partial class WristView : IDisposable
 	// Match a 60 Hz sweep even when a long note lasts 1.6 seconds.
 	private const int WordFadeSteps = 100;
 	private float lyricRest=-1;
+	internal int RenderPressure;
+	private int lastPressure;
+	private float lyricPulse;
+	private readonly LyricAmbience sky=new LyricAmbience();
 
 	private static StringFormat Format(StringAlignment alignment) => new StringFormat(StringFormat.GenericTypographic)
 	{
@@ -138,7 +142,7 @@ internal sealed partial class WristView : IDisposable
 	public WristAlignment Alignment { get; private set; }
 	public long AlignmentRequestedAt { get; private set; }
 	public bool RecenterRequested { get; private set; }
-	public bool IsAnimating => Starting || Waking || Folding || IslandMoving || previouslyAnimating || sweepingWord;
+	public bool IsAnimating => !Ambient && (MiniPlayer ? albumMorph.IsActive : Starting || Waking || Folding || IslandMoving || previouslyAnimating || sweepingWord);
 
 	public WristView(Engine engine, Media media)
 	{
@@ -168,8 +172,10 @@ internal sealed partial class WristView : IDisposable
 
 	public string At(PointF point)
 	{
+		if(Ambient)return "";
 		if (Calibrating) return CalibrationAt(point);
 		if (Starting || Grabbing) return "";
+		if(MiniPlayer)return MiniHit(point);
 		if (Sleeping && !IslandShown) return PillContains(SleepBounds,74,point) ? "wake" : "";
 		if(IslandShown && (Capsule || point.Y<Banner.Bottom))
 		{
@@ -239,6 +245,8 @@ internal sealed partial class WristView : IDisposable
 
 	public void Click(string id)
 	{
+		if(Ambient)return;
+		if(id=="mini-open" || MiniPlayer){MiniAction(id);return;}
 		if(id=="lyrics-red"){MixMic.Lyrics.OpenRed();return;}
 		if (Calibrating) { CalibrationClick(id); return; }
 		if (Starting || Grabbing) return;
@@ -478,6 +486,7 @@ internal sealed partial class WristView : IDisposable
 
 	private void ChangeScreen(Screen next)
 	{
+		miniUntil=0;
 		CloseReports();
 		EndSlide();
 		highlightedTracker=null;
@@ -558,6 +567,13 @@ internal sealed partial class WristView : IDisposable
 			hasImage=false;
 		}
 		StepIsland(tick,reduced);
+		if(MiniPlayer)
+		{
+			if(tick<miniUntil && media.Now!=null && !IslandShown && !Sleeping && !Starting && !Waking && !Grabbing && !Capsule && MusicPage)
+				return DrawMiniPlayer(time,theme);
+			miniUntil=0;
+			hasImage=false;
+		}
 		if (Sleeping && !IslandShown) return DrawSleeping(time);
 		sleepMinute = -1;
 		StepGlance(tick,reduced);
@@ -609,15 +625,19 @@ internal sealed partial class WristView : IDisposable
 			(track?.Current ?? 0) : 0;
 		float songProgress = songNotice && track?.Duration > 0 ? Unit((float)(position / track.Duration)) : -1;
 		double captionTime=LyricsSet.CaptionTime(position);
+		if(lastPressure!=RenderPressure){lastPressure=RenderPressure;hasImage=false;}
+		lyricPulse=!DisplaySample && lyrics?.State==LyricsSet.Synced && matches && track?.Playing==true &&
+			!reduced && RenderPressure==0 && !night ? engine.BeatPulse : 0;
 		int line = lyrics?.State == LyricsSet.Synced ? lyrics.LineAt(captionTime) : -1;
 		lyricRest=lyrics?.State==LyricsSet.Synced ? lyrics.Interlude(line,captionTime) : -1;
 		int word = line >= 0 && lyricRest<0 ? lyrics.VisualWord(line, captionTime, reduced) : -1;
 		UpdateLyricMotion(lyrics, line, captionTime, tick, reduced);
 		// Reserve negative blend values for the three interlude dots.
-		int wordBlend = lyricRest>=0 ? (reduced?-1:-1-(int)(lyricRest*100)) :
-			word < 0 || reduced ? WordFadeSteps :
+		bool stepped=reduced || RenderPressure>=2;
+		int wordBlend = lyricRest>=0 ? (stepped?-1:-1-(int)(lyricRest*100)) :
+			word < 0 || stepped ? WordFadeSteps :
 			(int)Math.Round(lyrics.WordProgress(line, word, captionTime) * WordFadeSteps);
-		sweepingWord = (word >= 0 || lyricRest>=0) && !reduced && track?.Playing == true && wordBlend < WordFadeSteps;
+		sweepingWord = (word >= 0 || lyricRest>=0) && !stepped && track?.Playing == true && wordBlend < WordFadeSteps;
 		int controls = player ? MediaControls(track) : 0;
 		batteryPage = Math.Min(batteryPage, LastBatteryPage);
 		if (lastPress != Pressed)
@@ -969,14 +989,14 @@ internal sealed partial class WristView : IDisposable
 		if(!black)
 		{
 			using var backdrop=MaterialPaint.Round(stage,38);
-			using var shade=new LinearGradientBrush(stage,ExpressiveTheme.Blend(t.Background,t.Accent,.27f),
-				ExpressiveTheme.Blend(t.Background,t.Alternate,.17f),LyricHighlight.Angle(center,reducedLyrics));
-			g.FillPath(shade,backdrop);
+			// Partial word repaints must use the same background as the rows above and below.
+			sky.Paint(g,backdrop,stage,t,Settings.IslandColors?media.LyricsPalette:null,center,0,0,
+				reducedLyrics || RenderPressure!=0);
 		}
 		GraphicsState saved = g.Save();
 		g.SetClip(new RectangleF(26, 129, 364, 358), CombineMode.Intersect);
 		if(lyricRest>=0)
-			LyricHighlight.Dots(g,54,308,10,lyricRest,t.Alternate,reducedLyrics);
+			LyricHighlight.Dots(g,54,308,10,lyricRest,t.Alternate,reducedLyrics || RenderPressure>=2);
 		else if (line < 0 || string.IsNullOrWhiteSpace(set.Lines[line].Text))
 			Panel.Glyph(g, "music", 208, 308, 35, t.Alternate);
 		int first = activeOnly ? Math.Max(0,line) : Math.Max(0, (int)Math.Floor(center) - 2);
@@ -1006,7 +1026,8 @@ internal sealed partial class WristView : IDisposable
 			g.ScaleTransform(zoom, zoom);
 			lyricHighlight.Draw(g, lyric, index == line ? word : -1, progress,
 				new RectangleF(0, -61, width, 122), Panel.GetFont(size, 2), ink,
-				ExpressiveTheme.Blend(ink, bright, index==line ? 1-(1-focus)*(1-focus) : focus), alignment, expressive: !reducedLyrics);
+				ExpressiveTheme.Blend(ink, bright, index==line ? 1-(1-focus)*(1-focus) : focus), alignment,
+				expressive: !reducedLyrics && RenderPressure==0,defocus:index==line?0:1-focus,pulse:lyricPulse);
 			g.Restore(row);
 		}
 		g.Restore(saved);
@@ -1042,7 +1063,7 @@ internal sealed partial class WristView : IDisposable
 			Panel.Glyph(g, "right", 373, 454, 27, t.Accent);
 			if(lyricRest>=0)
 			{
-				LyricHighlight.Dots(g,53,457,8,lyricRest,t.Alternate,reducedLyrics);
+				LyricHighlight.Dots(g,53,457,8,lyricRest,t.Alternate,reducedLyrics || RenderPressure>=2);
 				if(line+1<lyrics.Lines.Length)
 					Label(g,lyrics.Lines[line+1].Text,20,1,t.Muted,NextLyric,Left);
 				return;
@@ -1070,7 +1091,7 @@ internal sealed partial class WristView : IDisposable
 			g.ScaleTransform(zoom, zoom);
 			lyricHighlight.Draw(g, lyrics.Lines[line], word, wordProgress,
 				new RectangleF(0, -34.5f, 322, 69), Panel.GetFont(lyricHighlight.Fit(g,lyric,322,69,26,16,WrapText), 2), ink,
-				ExpressiveTheme.Blend(ink, sung, phase), WrapText, expressive: !reducedLyrics);
+				ExpressiveTheme.Blend(ink, sung, phase), WrapText, expressive: !reducedLyrics && RenderPressure==0,pulse:lyricPulse);
 			g.Restore(moving);
 			if (line + 1 < lyrics.Lines.Length)
 			{

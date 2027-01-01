@@ -108,6 +108,21 @@ internal static class WristLyricsPreview
         words.RenderFrame(now,end,false,82.17);
         if(words.IsAnimating || words.RenderFrame(now,end+1,false,82.17))
             throw new Exception("Paused lyrics should not keep rendering.");
+        m.Now.Playing=true;
+        foreach(int level in new[]{0,1,2})
+        {
+            words.RenderPressure=level;
+            end+=Stopwatch.Frequency;
+            int painted=0;
+            long start=Stopwatch.GetTimestamp();
+            for(int i=0;i<100;i++)
+                if(words.RenderFrame(now,end+i*Stopwatch.Frequency/100,false,87.23+i*.01))painted++;
+            double elapsed=(Stopwatch.GetTimestamp()-start)*1000.0/Stopwatch.Frequency;
+            Console.WriteLine($"Guardian {level}, sustained word: {painted} repaints/100, {elapsed:F1} ms total");
+            if(level==2 && (painted>3 || words.IsAnimating))throw new Exception("Guardian should step between words under pressure");
+        }
+        if(!words.RenderFrame(now,end+Stopwatch.Frequency*11/10,false,88.36))
+            throw new Exception("Guardian must retain the next word");
         Console.WriteLine($"160 frames, {partial} partial lyric redraws, {1000.0*renderTicks/Stopwatch.Frequency/160:F2} ms per pair.");
     }
 }

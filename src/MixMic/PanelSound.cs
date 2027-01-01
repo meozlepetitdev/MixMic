@@ -200,26 +200,32 @@ internal sealed partial class Panel
 		bool route=engine.CanChangeVoice;
 		var dsp=engine.VoiceDsp;
 		string direct=L.T("Steam Link direct • Active VB-Cable","Direct Steam Link • Enable VB-Cable");
-		SettingsToggleRow("micAutoGain",new RectangleF(736,274,488,76),0,3,
+		SettingsToggleRow("micAutoGain",new RectangleF(736,270,488,62),0,4,
 			L.T("Smart Gain vocal","Smart voice gain"),
 			route?L.T("Stabilise le niveau de ta voix","Balances your speaking level"):direct,
 			route && engine.VoiceLevel,()=>engine.VoiceLevel=!engine.VoiceLevel,route);
-		SettingsToggleRow("micClean",new RectangleF(736,354,488,76),1,3,
+		SettingsToggleRow("micClean",new RectangleF(736,336,488,62),1,4,
 			L.T("Souffle et clavier","Breath and keyboard"),
-			route?L.T("Atténue le bruit entre les phrases","Quiets noise between phrases"):direct,
-			route && engine.VoiceClean,()=>engine.VoiceClean=!engine.VoiceClean,route);
-		SettingsToggleRow("micProfiles",new RectangleF(736,434,488,76),2,3,
+			!route?direct:engine.SmartGate?L.T("Inclus dans Smart Noise Gate","Included in Smart Noise Gate"):
+			L.T("Atténue le bruit entre les phrases","Quiets noise between phrases"),
+			route && (engine.VoiceClean || engine.SmartGate),()=>engine.VoiceClean=!engine.VoiceClean,route && !engine.SmartGate);
+		SettingsToggleRow("micGate",new RectangleF(736,402,488,62),2,4,
+			"Smart Noise Gate",
+			route?L.T("Adapte le seuil au bruit ambiant","Adapts the threshold to room noise"):direct,
+			route && engine.SmartGate,()=>engine.SmartGate=!engine.SmartGate,route);
+		SettingsToggleRow("micProfiles",new RectangleF(736,468,488,62),3,4,
 			L.T("Profils par micro","Per-mic profiles"),
 			L.T("Retient volume, sensibilité et filtres","Remember volume, sensitivity and filters"),
 			engine.RememberMics,()=>engine.RememberMics=!engine.RememberMics);
-		Card(new RectangleF(736,522,488,76),Theme.TertiaryContainer,24);
+		Card(new RectangleF(736,539,488,59),Theme.TertiaryContainer,24);
 		bool live=route && engine.VoiceThroughApp && !engine.VoiceMuted && engine.VoiceVolume>0 && engine.MicFound;
+		bool gating=live && engine.SmartGate && dsp.Attenuating && !dsp.Overloaded;
 		Text(!route?L.T("Trajet direct","Direct path"):!live?L.T("Micro en attente","Microphone idle"):
 			dsp.Overloaded?L.T("Crête limitée","Peak limited"):dsp.Attenuating?
 			L.T("Bruit atténué","Noise reduced"):L.T("Limiteur actif","Limiter active"),
-			new RectangleF(754,536,300,46),21,Theme.OnTertiaryContainer,true);
-		Text(live && engine.VoiceLevel?dsp.GainDb.ToString("+0.0;-0.0;0.0")+" dB":"—",
-			new RectangleF(1058,536,148,46),23,Theme.OnTertiaryContainer,true,StringAlignment.Far);
+			new RectangleF(754,545,300,46),21,Theme.OnTertiaryContainer,true);
+		Text(gating?dsp.GateDb.ToString("0")+" dB":live && engine.VoiceLevel?dsp.GainDb.ToString("+0.0;-0.0;0.0")+" dB":"—",
+			new RectangleF(1058,545,148,46),23,Theme.OnTertiaryContainer,true,StringAlignment.Far);
 	}
 
 	private void DrawLatency()
@@ -322,7 +328,9 @@ internal sealed partial class Panel
 		Text(L.T("Cycles ≥ 33 ms","Cycles ≥ 33 ms")+"  "+stats.Slow,new RectangleF(296,570,230,42),18,Theme.Muted);
 		Text(L.T("Pic","Peak")+"  "+(stats.Peak>0 ? stats.Peak.ToString("0.0")+" ms  ·  "+stage : "—"),
 			new RectangleF(540,570,382,42),18,Theme.Text);
-		Text(perf.Frames.Level==0 ? L.T("Cadence normale","Normal cadence") : L.T("Cadence réduite","Reduced cadence"),
+		Text(perf.Frames.VrLevel>0 ? "VR Guardian · "+perf.Frames.VrLevel+"/2" :
+			perf.Frames.Level>0 ? L.T("Cadence réduite","Reduced cadence") :
+			perf.Frames.VrSample ? L.T("VR Guardian · stable","VR Guardian · stable") : L.T("Cadence normale","Normal cadence"),
 			new RectangleF(932,570,288,42),18,Theme.Accent,true,StringAlignment.Far);
 	}
 }

@@ -28,6 +28,9 @@ internal static class Settings
 	public static bool MatchImage = true;
 	public static bool WristImage = true;
 	public static bool WristAmoled;
+	public static bool WristAlwaysOn;
+	public static bool WristGestures=true;
+	public static bool WristPeek=true;
 	public static bool SmartWrist = true;
 	public static bool SmartGlance = true;
 	public static bool SmartIsland = true, IslandColors = true, IslandTrackers = true, IslandSocket = true;
@@ -271,6 +274,7 @@ internal static class Settings
 		e.Denoise = B(dictionary, "denoise", def: false);
 		e.VoiceLevel = B(dictionary,"voiceLevel",false);
 		e.VoiceClean = B(dictionary,"voiceClean",false);
+		e.SmartGate = B(dictionary,"smartGate",false);
 		e.RememberMics = B(dictionary,"rememberMics",false);
 		e.Profiles.Load(dictionary.TryGetValue("micProfiles",out var micProfiles)?micProfiles:null);
 		e.VoiceChange = B(dictionary, "voiceChange", false);
@@ -296,6 +300,9 @@ internal static class Settings
 		MatchImage = B(dictionary, "matchImage", true);
 		WristImage = B(dictionary, "wristImage", true);
 		WristAmoled = B(dictionary, "wristAmoled", false);
+		WristAlwaysOn = B(dictionary, "wristAlwaysOn", false);
+		WristGestures = B(dictionary, "wristGestures", true);
+		WristPeek = B(dictionary, "wristPeek", true);
 		SmartWrist = B(dictionary, "smartWrist", true);
 		SmartGlance = B(dictionary, "smartGlance", true);
 		SmartIsland = B(dictionary,"smartIsland",true);
@@ -403,6 +410,7 @@ internal static class Settings
 				"denoise=" + (e.Denoise ? 1 : 0),
 				"voiceLevel=" + (e.VoiceLevel ? 1 : 0),
 				"voiceClean=" + (e.VoiceClean ? 1 : 0),
+				"smartGate=" + (e.SmartGate ? 1 : 0),
 				"rememberMics=" + (e.RememberMics ? 1 : 0),
 				"micProfiles=" + e.Profiles.Save(e),
 				"voiceChange=" + (e.VoiceChange ? 1 : 0),
@@ -423,6 +431,9 @@ internal static class Settings
 				"matchImage=" + (MatchImage ? 1 : 0),
 				"wristImage=" + (WristImage ? 1 : 0),
 				"wristAmoled=" + (WristAmoled ? 1 : 0),
+				"wristAlwaysOn=" + (WristAlwaysOn ? 1 : 0),
+				"wristGestures=" + (WristGestures ? 1 : 0),
+				"wristPeek=" + (WristPeek ? 1 : 0),
 				"smartWrist=" + (SmartWrist ? 1 : 0),
 				"smartGlance=" + (SmartGlance ? 1 : 0),
 				"smartIsland=" + (SmartIsland ? 1 : 0),

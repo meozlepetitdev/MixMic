@@ -41,6 +41,7 @@ internal sealed partial class Panel : IDisposable
 		public bool Persist;
 		public float TrackLeft;
 		public float TrackRight;
+		public WatchWidget? Widget;
 	}
 
 	private readonly Engine engine;
@@ -271,6 +272,9 @@ internal sealed partial class Panel : IDisposable
 			NowPlaying track = media.Now;
 			Mix(track?.Title); Mix(track?.Artist); Mix(track?.Playing); Mix(track?.Duration);
 			double position = track?.Current ?? 0;
+			musicPulse=!MotionPreferences.Reduced && perf.Frames.Level==0 && LyricAmbience.Matches(engine,track)
+				&& (page==0 || Settings.Lyrics && Lyrics?.Current?.State==LyricsSet.Synced) ? engine.BeatPulse : 0;
+			Mix((int)(musicPulse*10));Mix(perf.Frames.Level);
 			Mix((int)(position * (page == 0 ? 3 : 1)));
 			Mix(track?.CanPrevious); Mix(track?.CanNext); Mix(track?.CanToggle); Mix(track?.CanSeek);
 			if (page == 0)
@@ -293,7 +297,7 @@ internal sealed partial class Panel : IDisposable
 					Mix(set.Interlude(line,position)>=0);
 					Mix(line);
 					Mix(set.VisualWord(line, position, MotionPreferences.Reduced));
-					Mix(LyricsWordProgress(set, position, line));
+					if(perf.Frames.Level<2)Mix(LyricsWordProgress(set, position, line));
 				}
 			}
 			break;
@@ -313,8 +317,10 @@ internal sealed partial class Panel : IDisposable
 		case 4:
 		case 5:
 			Mix(micStudio);Mix(engine.VoiceLevel);Mix(engine.VoiceClean);Mix(engine.RememberMics);
+			Mix(engine.SmartGate);
 			if(micStudio)
 			{
+				if(engine.SmartGate)Mix((int)engine.VoiceDsp.GateDb);
 				Mix(engine.VoiceDsp.Attenuating);Mix(engine.VoiceDsp.Overloaded);
 				Mix((int)(engine.VoiceDsp.GainDb*10));Mix(engine.VoiceThroughApp);
 			}
@@ -330,6 +336,7 @@ internal sealed partial class Panel : IDisposable
 			if (!MotionPreferences.Reduced) Mix((int)(engine.VoicePeak * 18));
 			break;
 		case 6:
+			Mix(perf.Frames.VrSample);Mix(perf.Frames.Level);Mix(perf.Frames.VrLevel);
 			Mix(perf.Version);
 			break;
 		case 7:
@@ -358,6 +365,7 @@ internal sealed partial class Panel : IDisposable
 			if (settingsPage >= 7 && settingsPage<=10)
 			{
 				Mix(Settings.IslandSize); Mix(Settings.SleepMode); Mix(Settings.LiveGlance); Mix(Settings.SmartGlance);
+				Mix(Settings.WristAlwaysOn); Mix(Settings.WristGestures); Mix(Settings.WristPeek); Mix(Settings.SmartWrist);
 				Mix(Settings.WristBrightness);Mix(Settings.SmartDnd);Mix(Settings.GroupMessages);
 				Mix(Settings.Streamer); Mix(Settings.SoundDevice); Mix(Settings.SilentSounds); Mix(Settings.CustomSounds); Mix(friendResult); Mix(friendCount);
 				Mix(Settings.SoundPulse); Mix(Settings.QuietNight); Mix(Settings.IslandGain); Mix(NotificationSound.Status); Mix(tone);
@@ -368,7 +376,7 @@ internal sealed partial class Panel : IDisposable
 			if (settingsPage == 5 || settingsPage == 6)
 			{
 				Mix(Settings.Visual); Mix(Settings.Light); Mix(Settings.WristBrightness);
-				Mix(Settings.Face); Mix(Settings.Layout.Code); Mix(Settings.SmartWrist); Mix(Settings.ClockStyle);
+				Mix(Settings.Face); Mix(Settings.Layout.Code); Mix(Settings.SmartWrist); Mix(Settings.ClockStyle); Mix(editRight);
 				Mix(vr.Devices); Mix(DateTime.Now.Ticks / TimeSpan.TicksPerMinute);
 				var preview = media.Now;
 				Mix(preview?.Title); Mix(preview?.Artist); Mix(preview?.Playing);
@@ -453,6 +461,7 @@ internal sealed partial class Panel : IDisposable
 			g.DrawImage(outgoing, Content, 0, 0, outgoing.Width, outgoing.Height, GraphicsUnit.Pixel, fadeAttributes);
 		}
 		DrawNavigation();
+		if (!AskStartup && draggingWidget && held?.Widget!=null && pointerInside) DrawWidgetGhost(held.Widget.Value);
 		if (AskStartup) DrawStartup();
 		g = null;
 	}
@@ -569,7 +578,16 @@ internal sealed partial class Panel : IDisposable
 			BeginPress(target.Id);
 			invalid = true;
 			if (target.Change != null) drag = target;
-			else held = target;
+			else
+			{
+				held = target;
+				if (held.Widget.HasValue) widgetOrigin=point;
+			}
+		}
+		if (held?.Widget!=null && !down)
+		{
+			if(Math.Abs(point.X-widgetOrigin.X)>=6 || Math.Abs(point.Y-widgetOrigin.Y)>=6) draggingWidget=true;
+			if(draggingWidget) invalid=true;
 		}
 		if (held != null)
 			Move(ref pressMotion, held.Area.Contains(point) ? 1 : 0, MotionTokens.DesktopSpatialFast, Stopwatch.GetTimestamp());
@@ -588,7 +606,13 @@ internal sealed partial class Panel : IDisposable
 		Target clicked = held;
 		held = null;
 		ReleasePress();
-		if (released != null)
+		if (draggingWidget)
+		{
+			draggingWidget=false;
+			if(!AskStartup && clicked?.Widget!=null && pointerInside && WidgetDropSide(pointer) is bool right)
+				PlaceWidget(clicked.Widget.Value,right);
+		}
+		else if (released != null)
 		{
 			released.Finish?.Invoke();
 			if (released.Persist) Persist();
@@ -601,6 +625,7 @@ internal sealed partial class Panel : IDisposable
 	public void Leave()
 	{
 		pointerInside = false;
+		if (draggingWidget) invalid=true;
 		if (held != null)
 			Move(ref pressMotion, 0, MotionTokens.DesktopSpatialDefault, Stopwatch.GetTimestamp());
 		hover = "";
@@ -609,6 +634,7 @@ internal sealed partial class Panel : IDisposable
 
 	public void CancelPointer()
 	{
+		draggingWidget=false;
 		if (drag == null && held == null) return;
 		if (drag != null)
 		{

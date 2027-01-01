@@ -20,6 +20,7 @@ internal class Media : IDisposable
 
 	public Bitmap Cover { get; private set; }
 	internal volatile ExpressiveTheme CoverPalette;
+	internal volatile LyricPalette LyricsPalette;
 
 	public volatile string Error = "";
 
@@ -110,11 +111,13 @@ internal class Media : IDisposable
 	{
 		// Once per cover on the metadata thread, never per frame on the wrist.
 		var palette=value==null?null:ExpressiveTheme.FromCover(Wallpaper.Dominant(value,true));
+		var accents=value==null?null:new LyricPalette(value);
 		lock (coverLock)
 		{
 			Bitmap previous = Cover;
 			Cover = value;
 			CoverPalette=palette;
+			LyricsPalette=accents;
 			previous?.Dispose();
 		}
 	}
