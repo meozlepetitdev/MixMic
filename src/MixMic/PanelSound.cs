@@ -9,6 +9,7 @@ internal sealed partial class Panel
 {
 	private int soundSourcePage;
 	private int soundMicPage;
+	private bool micStudio;
 
 	private static string SoundPercent(float value) => Math.Round(Math.Max(0, Math.Min(100, value))) + " %";
 
@@ -168,11 +169,15 @@ internal sealed partial class Panel
 			SettingsListRow("soundMic" + index, new RectangleF(56, 250 + i * 69, 616, 65), i, rows,
 				mic.Title ?? mic.Id, string.IsNullOrWhiteSpace(mic.Detail) ? null : mic.Detail,
 				mic.Id == "" ? "headset" : "mic",
-				() => { engine.MicId = mic.Id; engine.Dirty = true; }, choice: true, selected: mic.Id == engine.MicId);
+				() => engine.Profiles.Select(engine,mic.Id), choice: true, selected: mic.Id == engine.MicId);
 		}
 		SoundPager("soundMics", soundMicPage, pages, 558, () => soundMicPage--, () => soundMicPage++);
-		Text(L.T("Niveau et traitement", "Level and processing"), new RectangleF(736, 195, 480, 44), 31, Theme.Text, true);
+		Button("micLevelPage",new RectangleF(736,194,242,46),L.T("Niveau","Level"),
+			()=>micStudio=false,selected:!micStudio,joinRight:true,restRadius:23,persist:false);
+		Button("micStudioPage",new RectangleF(982,194,242,46),L.T("Studio micro","Mic studio"),
+			()=>micStudio=true,selected:micStudio,joinLeft:true,restRadius:23,persist:false);
 		Bar(new RectangleF(736, 249, 480, 12), engine.VoicePeak, Theme.Alternate);
+		if(micStudio){DrawMicStudio();return;}
 		Slider("soundVoiceVolume", new RectangleF(736, 272, 480, 66), L.T("Volume du micro", "Mic volume"),
 			engine.VoiceVolume, v => engine.VoiceVolume = v);
 		SettingsToggleRow("soundMute", new RectangleF(736, 341, 488, 78), 0, 3, L.T("Couper le micro", "Mute microphone"),
@@ -188,6 +193,33 @@ internal sealed partial class Panel
 			engine.CablePresent ? L.T("Choisir CABLE Output dans VRChat", "Choose CABLE Output in VRChat")
 				: L.T("VB-Cable absent", "VB-Cable missing"),
 			engine.Cable, () => { engine.Cable = !engine.Cable; engine.Dirty = true; }, engine.CablePresent);
+	}
+
+	private void DrawMicStudio()
+	{
+		bool route=engine.CanChangeVoice;
+		var dsp=engine.VoiceDsp;
+		string direct=L.T("Steam Link direct • Active VB-Cable","Direct Steam Link • Enable VB-Cable");
+		SettingsToggleRow("micAutoGain",new RectangleF(736,274,488,76),0,3,
+			L.T("Smart Gain vocal","Smart voice gain"),
+			route?L.T("Stabilise le niveau de ta voix","Balances your speaking level"):direct,
+			route && engine.VoiceLevel,()=>engine.VoiceLevel=!engine.VoiceLevel,route);
+		SettingsToggleRow("micClean",new RectangleF(736,354,488,76),1,3,
+			L.T("Souffle et clavier","Breath and keyboard"),
+			route?L.T("Atténue le bruit entre les phrases","Quiets noise between phrases"):direct,
+			route && engine.VoiceClean,()=>engine.VoiceClean=!engine.VoiceClean,route);
+		SettingsToggleRow("micProfiles",new RectangleF(736,434,488,76),2,3,
+			L.T("Profils par micro","Per-mic profiles"),
+			L.T("Retient volume, sensibilité et filtres","Remember volume, sensitivity and filters"),
+			engine.RememberMics,()=>engine.RememberMics=!engine.RememberMics);
+		Card(new RectangleF(736,522,488,76),Theme.TertiaryContainer,24);
+		bool live=route && engine.VoiceThroughApp && !engine.VoiceMuted && engine.VoiceVolume>0 && engine.MicFound;
+		Text(!route?L.T("Trajet direct","Direct path"):!live?L.T("Micro en attente","Microphone idle"):
+			dsp.Overloaded?L.T("Crête limitée","Peak limited"):dsp.Attenuating?
+			L.T("Bruit atténué","Noise reduced"):L.T("Limiteur actif","Limiter active"),
+			new RectangleF(754,536,300,46),21,Theme.OnTertiaryContainer,true);
+		Text(live && engine.VoiceLevel?dsp.GainDb.ToString("+0.0;-0.0;0.0")+" dB":"—",
+			new RectangleF(1058,536,148,46),23,Theme.OnTertiaryContainer,true,StringAlignment.Far);
 	}
 
 	private void DrawLatency()
@@ -255,29 +287,42 @@ internal sealed partial class Panel
 		Bar(new RectangleF(862, 293, 360, 12), perf.RamPct / 100, Theme.Accent);
 		Text("VRAM  " + perf.VramUsedGo.ToString("0.0") + " / " + perf.VramTotalGo.ToString("0.0") + L.T(" Go", " GB"),
 			new RectangleF(862, 312, 358, 42), 18, Theme.Muted);
-		Card(new RectangleF(32, 374, 594, 246), Theme.Container);
-		Card(new RectangleF(642, 374, 606, 246));
-		Text(L.T("Activité GPU", "GPU activity"), new RectangleF(56, 390, 548, 35), 24, Theme.Text, true);
+		Card(new RectangleF(32, 374, 594, 180), Theme.Container);
+		Card(new RectangleF(642, 374, 606, 180));
+		Text(L.T("Activité GPU", "GPU activity"), new RectangleF(56, 382, 548, 34), 22, Theme.Text, true);
 		string[] labels = { "3D", L.T("Encodage", "Encode"), L.T("Décodage", "Decode"), L.T("Copie", "Copy") };
 		float[] values = { perf.Gpu3D, perf.Encode, perf.Decode, perf.Copy };
 		for (int i = 0; i < labels.Length; i++)
 		{
-			float y = 434 + i * 43;
+			float y = 415 + i * 30;
 			Text(labels[i], new RectangleF(56, y, 160, 34), 18, Theme.Muted);
 			Bar(new RectangleF(228, y + 12, 270, 10), values[i] / 100, Theme.Alternate);
 			Text(SoundPercent(values[i]), new RectangleF(510, y, 90, 34), 18, Theme.Text, false, StringAlignment.Far);
 		}
-		Text(L.T("Applications", "Applications"), new RectangleF(666, 390, 554, 35), 24, Theme.Text, true);
-		ProcRow[] rows = perf.Rows ?? new ProcRow[0];
+		Text(L.T("Applications", "Applications"), new RectangleF(666, 382, 554, 34), 22, Theme.Text, true);
+		ProcRow[] rows = perf.Rows ?? Array.Empty<ProcRow>();
 		for (int i = 0; i < Math.Min(4, rows.Length); i++)
 		{
 			ProcRow row = rows[i];
-			float y = 434 + i * 43;
+			float y = 415 + i * 30;
 			Text(row.Name, new RectangleF(666, y, 180, 34), 18, row.Running ? Theme.Text : Theme.Muted);
 			Text(row.Running ? row.Cpu.ToString("0.0") + " %" : L.T("Fermé", "Closed"),
 				new RectangleF(850, y, 146, 34), 18, Theme.Muted, false, StringAlignment.Far);
 			Text(row.Running ? (row.RamMo >= 1024 ? (row.RamMo / 1024).ToString("0.0") + L.T(" Go", " GB") : row.RamMo.ToString("0") + L.T(" Mo", " MB")) : "—",
 				new RectangleF(1010, y, 210, 34), 18, Theme.Text, false, StringAlignment.Far);
 		}
+		var stats=perf.Frames.Read(frameTime);
+		string stage=stats.Bottleneck switch {
+			FrameBudget.Stage.Wrist=>L.T("Montre","Watch"),
+			FrameBudget.Stage.Panel=>L.T("Panneau","Panel"),
+			_=>L.T("Services","Services")
+		};
+		Card(new RectangleF(32,562,1216,58),Theme.Container);
+		Text(L.T("Interface MixMic · 30 s","MixMic UI · 30 s"),new RectangleF(54,570,232,42),18,Theme.Text,true);
+		Text(L.T("Cycles ≥ 33 ms","Cycles ≥ 33 ms")+"  "+stats.Slow,new RectangleF(296,570,230,42),18,Theme.Muted);
+		Text(L.T("Pic","Peak")+"  "+(stats.Peak>0 ? stats.Peak.ToString("0.0")+" ms  ·  "+stage : "—"),
+			new RectangleF(540,570,382,42),18,Theme.Text);
+		Text(perf.Frames.Level==0 ? L.T("Cadence normale","Normal cadence") : L.T("Cadence réduite","Reduced cadence"),
+			new RectangleF(932,570,288,42),18,Theme.Accent,true,StringAlignment.Far);
 	}
 }

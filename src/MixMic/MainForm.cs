@@ -580,6 +580,7 @@ internal class MainForm : Form
 
 	private void Tick(object s, EventArgs e)
 	{
+		long frameStart=Stopwatch.GetTimestamp();
 		if (appliedTheme != ExpressiveTheme.Current)
 		{
 			ApplyCaptionTheme();
@@ -625,22 +626,22 @@ internal class MainForm : Form
 		wristView.Inbox.Expire(Stopwatch.GetTimestamp());
 		int wristHand = wristView.Adjusting ? wristView.CalibrationHand : Settings.Wrist;
 		perf.WatchVrChat = vr.Connected && wristHand != 0;
+		long servicesDone=Stopwatch.GetTimestamp();
 		vr.UpdateWrist(wristHand, wristView, perf.VrChatPid);
 		bool flag = Visible && WindowState != FormWindowState.Minimized;
 		bool isVisible = vr.IsVisible;
 		perf.Detailed = (flag || isVisible) && panel.Tab == 6;
 		// Limit the unfocused PC mirror independently of wrist input and rendering.
-		bool background = vr.Connected && !isVisible && !ContainsFocus && !panel.Busy;
+		bool background = !isVisible && !ContainsFocus && !panel.Busy;
 		long paintTime = Stopwatch.GetTimestamp();
 		if (isVisible || (flag && (!background || paintTime >= nextBackgroundPaint)))
 		{
-			nextBackgroundPaint = paintTime + Stopwatch.Frequency / 10;
-			foreach (Rectangle item in panel.Update())
+			nextBackgroundPaint = paintTime + Stopwatch.Frequency / (perf.Frames.Level==0 ? 10 : 5);
+			var changes=panel.Update();
+			if(flag && changes.Count!=0)Invalidate();
+			for(int i=0;i<changes.Count;i++)
 			{
-				if (flag)
-				{
-					Invalidate();
-				}
+				var item=changes[i];
 				vrRect = (vrRect.IsEmpty ? item : Rectangle.Union(vrRect, item));
 			}
 		}
@@ -654,13 +655,15 @@ internal class MainForm : Form
 			vrRect = Full;
 		}
 		int num;
+		perf.Frames.Observe(frameStart,servicesDone,paintTime,Stopwatch.GetTimestamp(),
+			flag || isVisible || vr.WristShown);
 		if (!flag && !isVisible)
 		{
 			num = vr.Connected && wristHand > 0 ? (vr.WristShown ? 33 : 50) : 200;
 		}
 		else
 		{
-			num = panel.Busy ? 15 : background && wristHand == 0 ? 100 : 45;
+			num = panel.Busy ? 15 : background && (!vr.Connected || wristHand == 0) ? 100 : 45;
 		}
 		if (vr.WristAnimating || (vr.WristShown && (wristView.CursorPoint.HasValue || wristView.Grabbing)))
 			num = Math.Min(16, num);
@@ -673,6 +676,9 @@ internal class MainForm : Form
 			num = Math.Min(num, 12);
 		else if (vr.PrototypeA && vr.WristShown)
 			num = Math.Min(num, 10);
+		// Never trade input, calibration or pose acquisition for visual work.
+		num=perf.Frames.Interval(num,num<=12 || vr.WristAnimating ||
+			wristView.CursorPoint.HasValue || wristView.Grabbing || Capture || isVisible);
 		if (timer.Interval != num)
 		{
 			timer.Interval = num;

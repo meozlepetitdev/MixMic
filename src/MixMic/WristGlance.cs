@@ -117,6 +117,7 @@ internal sealed partial class WristView
             var art=new Rectangle((int)Math.Round(113-28*drift)-side/2,
                 (int)Math.Round(320-127*Smooth(p))-side/2,side,side);
             DrawCover(g,t,art,cover,1+(morphMotion.Value-1)*p);
+            if(!Folding)DrawVoiceDot(g,art.Right-6,art.Bottom-8,t.Alternate);
         }
         WristNumerals.Draw(g,local.ToString("HH':'mm",CultureInfo.InvariantCulture),
             208-(music?79:49)*drift,320-(music?265:179)*p,48+(music?22:20)*drift,.25f+.74f*p+.14f*Pulse(p),
@@ -184,15 +185,26 @@ internal sealed partial class WristView
             }
             if(progress<1 && albumPrevious!=null)
             {
-                g.DrawImage(albumPrevious,art);
+                // Both sleeves stay clipped to the same silhouette. The old
+                // sleeve recedes while the new sleeve unwinds into place.
+                var previous=art;
+                int push=(int)Math.Round(art.Width*.08f*progress);
+                previous.Inflate(push,push);
+                previous.Offset(-push,0);
+                g.DrawImage(albumPrevious,previous);
                 if(progress<.01f)return;
                 // A flower-shaped iris opens over the previous cover without a black frame.
-                float span=art.Width*1.22f*progress;
+                float span=art.Width*1.5f*Smooth(progress);
+                if(span<1)return;
                 float inset=(art.Width-span)*.5f;
                 using var iris=MaterialPaint.Rosette(new RectangleF(art.X+inset,art.Y+inset,span,span),1,introCurve);
                 g.SetClip(iris,CombineMode.Intersect);
-                int zoom=(int)Math.Round(art.Width*.11f*(1-progress));
-                art.Inflate(zoom,zoom);
+                float cx=art.X+art.Width*.5f,cy=art.Y+art.Height*.5f;
+                float zoom=1+.22f*(1-progress);
+                g.TranslateTransform(cx,cy);
+                g.RotateTransform(10*(1-progress));
+                g.ScaleTransform(zoom,zoom);
+                g.TranslateTransform(-cx,-cy);
             }
             g.DrawImage(albumCurrent,art);
         }

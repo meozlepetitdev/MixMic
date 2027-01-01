@@ -8,6 +8,42 @@ namespace MixMic;
 // front using just one DrawString for the common, single-row case.
 internal sealed class LyricHighlight
 {
+	internal static void Dots(Graphics g,float x,float y,float size,float progress,Color tint,bool reduced)
+	{
+		using var brush=new SolidBrush(tint);
+		for(int i=0;i<3;i++)
+		{
+			float fill=reduced?.7f:Smooth(progress*3-i);
+			float pulse=reduced?0:4*fill*(1-fill);
+			float radius=size*(.68f+.25f*fill+.24f*pulse);
+			brush.Color=Color.FromArgb((int)(96+159*fill),tint);
+			g.FillEllipse(brush,x+i*size*3-radius,y-radius-pulse*size*.48f,2*radius,2*radius);
+		}
+	}
+
+	// Palette motion follows the scroll spring. No idle animation or wallpaper copies.
+	internal static float Angle(float center,bool reduced)=>reduced?54:54+43*(float)Math.Sin(center*.83);
+	// Glide without rebound. Tighten the response for closely spaced lines.
+	internal static SpringSpec Scroll(LyricsSet set,int index)
+	{
+		double gap=index>=0 && index+1<set.Lines.Length ? set.Lines[index+1].Time-set.Lines[index].Time : 2;
+		float frequency=(float)Math.Max(14,Math.Min(30,8/Math.Max(.1,gap)));
+		return new SpringSpec(frequency*frequency,1);
+	}
+
+	// Stretch the gaps during a handoff, then settle back on the exact grid.
+	internal static float Offset(float distance,float center)
+	{
+		float p=center-(float)Math.Floor(center);
+		float pulse=4*p*(1-p);
+		return distance+Math.Max(-1,Math.Min(1,distance))*.14f*pulse*pulse;
+	}
+
+	private static float Smooth(float x)
+	{
+		x=Math.Max(0,Math.Min(1,x));
+		return x*x*(3-2*x);
+	}
 	private LyricLine lastLine;
 	private int lastWord;
 	private SizeF lastSize;
@@ -19,6 +55,48 @@ internal sealed class LyricHighlight
 	private readonly ColorBlend sweep = new ColorBlend(5);
 	private RectangleF[] completed = Array.Empty<RectangleF>();
 	private RectangleF[] spans = Array.Empty<RectangleF>();
+	private readonly float[] boundaries=new float[13];
+	private int letters;
+	internal static readonly StringFormat ResponseFormat=new StringFormat(StringFormat.GenericTypographic)
+	{
+		Alignment=StringAlignment.Far,LineAlignment=StringAlignment.Center,
+		Trimming=StringTrimming.EllipsisWord,FormatFlags=StringFormatFlags.LineLimit
+	};
+
+	// Use a single shaped line. Only split uncomplicated, sustained runs;
+	// ligatures, combining sequences and connected scripts keep their sweep.
+	private void MeasureLetters(Graphics g,LyricLine line,int word,int start,int length,
+		Font font,RectangleF layout,StringFormat format)
+	{
+		letters=0;
+		var cue=line.Words[word];
+		double end=cue.End>cue.Time?cue.End:word+1<line.Words.Length?line.Words[word+1].Time:line.End;
+		if(end-cue.Time<.52 || length<2 || length>12 || spans.Length!=1 ||
+			width<length*5 || start>0 && !char.IsWhiteSpace(line.Text[start-1]) ||
+			start+length<line.Text.Length && !char.IsWhiteSpace(line.Text[start+length]))return;
+		for(int j=0;j<length;j++)
+		{
+			char c=line.Text[start+j];
+			if(!char.IsLetter(c) || c>0x024f || c=='f' && j+1<length && "fil".IndexOf(line.Text[start+j+1])>=0)return;
+		}
+		var ranges=new CharacterRange[length];
+		for(int j=0;j<length;j++)ranges[j]=new CharacterRange(start+j,1);
+		using var measure=new StringFormat(format);
+		measure.SetMeasurableCharacterRanges(ranges);
+		var boxes=g.MeasureCharacterRanges(line.Text,font,layout,measure);
+		try
+		{
+			boundaries[0]=(float)Math.Round(spans[0].Left);
+			for(int j=0;j<length;j++)
+			{
+				var box=boxes[j].GetBounds(g);
+				boundaries[j+1]=(float)Math.Round(box.Right);
+				if(boundaries[j+1]-boundaries[j]<2 || Math.Abs(box.Left-boundaries[j])>1.5)return;
+			}
+			if(Math.Abs(boundaries[length]-spans[0].Right)<1)letters=length;
+		}
+		finally{foreach(var box in boxes)box.Dispose();}
+	}
 	private float width;
 	private readonly (LyricLine Line,int Width,int Height,float Scale,int Size)[] fitCache =
 		new (LyricLine,int,int,float,int)[10];
@@ -77,6 +155,8 @@ internal sealed class LyricHighlight
 				spans = region.GetRegionScans(identity);
 				width = 0;
 				foreach (RectangleF span in spans) width += span.Width;
+				letters=0;
+				if(expressive && !directional)MeasureLetters(g,line,word,start,length,font,layout,format);
 				lastLine = line;
 				lastWord = word;
 				lastSize = layout.Size;
@@ -124,11 +204,20 @@ internal sealed class LyricHighlight
 		RectangleF span = spans[row];
 		float top = Math.Max(0, (float)Math.Round(span.Top));
 		float bottom = Math.Min(area.Height, (float)Math.Round(span.Bottom));
-		float radius = Math.Min(19, Math.Max(4, span.Width * .29f));
+		float radius = Math.Min(span.Height*.56f, Math.Max(4, span.Width * .37f));
 		float x = Math.Max(0, Math.Min(area.Width, span.X + remaining));
-		float strength = 4 * progress * (1 - progress);
+		var cue=lastLine.Words[lastWord];
+		double end=cue.End>cue.Time ? cue.End :
+			lastWord+1<lastLine.Words.Length ? lastLine.Words[lastWord+1].Time : lastLine.End;
+		float duration=end>cue.Time?(float)(end-cue.Time):.32f;
+		float sustain=Smooth((duration-.24f)/.66f);
+		float attack=Smooth(progress*(2.5f+3.5f*sustain));
+		float release=Smooth((1-progress)*(2.1f+2.6f*sustain));
+		float strength=attack*release*(.48f+.52f*sustain);
 		// Ease the illuminated edge all the way across the first and last glyph.
-		x+=radius*(2*progress-1);
+		// Adjacent syllables share the same edge at their boundary.
+		if(lastWord==0 && row==0)x-=radius*(1-progress);
+		if(lastWord==lastLine.Words.Length-1 && row==spans.Length-1)x+=radius*progress;
 		float margin = radius*2 + 1;
 		float range = area.Width + 2 * margin;
 		var positions = sweep.Positions;
@@ -173,19 +262,52 @@ internal sealed class LyricHighlight
 			g.Restore(active);
 			return;
 		}
-		float lift=Math.Min(4,span.Height*.085f)*strength;
+		float lift=Math.Min(5,span.Height*.10f)*strength;
 		float edge=(float)Math.Round(span.Left),right=(float)Math.Round(span.Right);
 		var box=RectangleF.FromLTRB(edge,top,right,bottom);
 		g.SetClip(box,CombineMode.Exclude);
 		g.DrawString(text,font,gradient,area,format);
 		g.Restore(active);
-		g.TranslateTransform(0,-lift);
+		if(letters>1)
+		{
+			using var light=new SolidBrush(accent);
+			for(int j=0;j<letters;j++)
+			{
+				float phase=(progress-.5f*j/(letters-1))*2;
+				float wave=Smooth(phase*2)*Smooth((1-phase)*2);
+				float dy=Math.Min(5.5f,span.Height*.112f)*wave;
+				var saved=g.Save();
+				g.SetClip(RectangleF.FromLTRB(boundaries[j],top,boundaries[j+1],bottom),CombineMode.Intersect);
+				g.TranslateTransform(0,-dy);
+				if(wave>.08f)
+				{
+					light.Color=Color.FromArgb((int)(55*wave),accent);
+					var ghost=area;
+					ghost.Offset(0,1.8f);
+					g.DrawString(text,font,light,ghost,format);
+					ghost.Offset(0,-3.6f);
+					g.DrawString(text,font,light,ghost,format);
+				}
+				g.DrawString(text,font,gradient,area,format);
+				g.Restore(saved);
+			}
+			return;
+		}
+		float grow=1+.052f*strength*sustain;
+		float pivot=(top+bottom)*.5f;
+		g.TranslateTransform(0,pivot*(1-grow)-lift);
+		g.ScaleTransform(1,grow);
 		g.SetClip(box,CombineMode.Intersect);
 		// A soft, local halo. No full-frame blur pass or per-frame bitmap.
-		using var halo=new SolidBrush(Color.FromArgb((int)(51*strength),accent));
+		using var halo=new SolidBrush(Color.FromArgb((int)(39*strength),accent));
 		var shifted=area;
-		shifted.Offset(0,1.35f);
+		shifted.Offset(0,1.6f);
 		g.DrawString(text,font,halo,shifted,format);
+		if(sustain>.25f)
+		{
+			shifted.Offset(0,-3.2f);
+			g.DrawString(text,font,halo,shifted,format);
+		}
 		g.DrawString(text,font,gradient,area,format);
 	}
 }

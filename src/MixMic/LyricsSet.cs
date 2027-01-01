@@ -28,6 +28,26 @@ internal class LyricsSet
 
 	public LyricLine[] Lines = new LyricLine[0];
 
+	// Positive offsets advance only the captions, never the media clock.
+	internal static double CaptionTime(double seconds)=>seconds+Settings.LyricOffsetMs*.001;
+
+	internal float Interlude(int line,double time)
+	{
+		if(line< -1 || line+1>=Lines.Length || time<0)return -1;
+		double start=0;
+		if(line>=0)
+		{
+			var row=Lines[line];
+			start=row.End;
+			if(!row.Estimated && row.Words.Length>0)
+				start=Math.Max(start,row.Words[row.Words.Length-1].End);
+			if(start<=row.Time && !string.IsNullOrWhiteSpace(row.Text))return -1;
+			start=Math.Max(start,row.Time);
+		}
+		double gap=Lines[line+1].Time-start;
+		return gap>=3 && time>=start && time<start+gap ? (float)((time-start)/gap) : -1;
+	}
+
 	public string Error = "";
 
 	private static readonly Regex Stamp = new Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?\\]");

@@ -7,6 +7,10 @@ No mic switching, nothing injected into the game. Runs in the SteamVR dashboard 
 
 ![MixMic music panel](docs/screenshots/en/ecran0.png)
 
+**New in 1.18** — Lyrics › Sources › Timing adjusts caption timing on both displays by up to five seconds. Positive values advance the text. TTML voice tags distinguish singers. Three dots mark known instrumental gaps. Online lookup reuses up to 32 synchronized documents in `%APPDATA%\MixMic\lyrics-cache`, ignoring entries older than seven days and pruning on write. Local imports take priority.
+
+Smart Island animates art changes, grouped messages and charging. The microphone dot follows input level. Mic studio offers optional voice leveling, noise attenuation between phrases and per-input profiles. Processing needs a mic routed through MixMic. Performance shows slow MixMic cycles over the past 30 seconds.
+
 The desktop and SteamVR dashboard share a [Material 3 Expressive](https://m3.material.io/) interface with bottom navigation, shape-changing controls, and Roboto Flex typography. Choose a palette or reduce motion under **Settings › Appearance**. MixMic also follows the Windows animation setting. [Motion and spring settings](docs/MOTION.md)
 
 ## Watch faces and widgets
@@ -199,7 +203,7 @@ MixMic processes the sound of the app and the microphone you choose on your PC o
 
 Optional network features include the following.
 
-- **Lyrics**, off by default. Online lookup can send the title, artist, album and length to [LRCLIB](https://lrclib.net). Paste a Spotify track link in Sources to look up that ID on AMLL via GitHub. Disable online lookup for local imports only.
+- **Lyrics**, off by default. MixMic prefers LRCLIB word timings and can search [lrc.red](https://lrc.red/api) by title and artist when these are unavailable. Online lookup can send the title, artist, album and length to [LRCLIB](https://lrclib.net). Paste a Spotify track link in Sources to look up that ID on AMLL via GitHub. Disable online lookup for local imports only.
 - **Signal VR** fetches a signed feed about once an hour when enabled. The last 32 arrivals in the instance and 24 alerts in the session stay in memory. Trusted profiles are stored locally. The wrist can open a prefilled form on the PC. You review and submit it yourself.
 - **Update check**, on by default. Once a day, and when you click Check, MixMic reads the latest release of this repository from the GitHub API; when you click Install, it downloads the zip from GitHub. Turn off *Check automatically* in the About tab to stop it.
 

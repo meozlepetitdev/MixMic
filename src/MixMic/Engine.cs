@@ -75,6 +75,9 @@ internal class Engine : IDisposable
 	public volatile float DuckAmount = 0.6f;
 	public volatile float DuckSensitivity = .5f, DuckRecovery = .5f, GainStrength = .75f;
 	public volatile bool SmartGain;
+	internal volatile bool VoiceLevel, VoiceClean, RememberMics;
+	internal readonly MicProfiles Profiles=new MicProfiles();
+	internal readonly VoiceDynamics VoiceDsp=new VoiceDynamics();
 	private readonly SmartMix dynamics = new SmartMix();
 	private Ring activeMusic, activeVoice;
 	private volatile float directPeak;
@@ -838,6 +841,7 @@ internal class Engine : IDisposable
 		var speech = voiceRing;
 		if (activeMusic != music || activeVoice != speech)
 		{
+			if(activeVoice!=speech)VoiceDsp.Reset();
 			dynamics.Reset();
 			activeMusic = music;
 			activeVoice = speech;
@@ -848,6 +852,8 @@ internal class Engine : IDisposable
 		dynamics.Process(b,voiceBuf,n,enabled && Duck && !mute,direct,directPeak,DuckAmount,
 			DuckSensitivity,DuckRecovery,enabled && SmartGain,GainStrength);
 		Ducking = dynamics.Speaking;
+		if(mute || direct)VoiceDsp.Reset();
+		else VoiceDsp.Process(voiceBuf,n,VoiceLevel,VoiceClean);
 		float num = enabled ? Volume * micLinear : 0f;
 		float num2 = mute || direct ? 0f : VoiceVolume * micLinear;
 		float num3 = 0f;
@@ -892,6 +898,7 @@ internal class Engine : IDisposable
 			ring = Ring.Music();
 			voiceRing = Ring.Voice();
 			activeMusic = activeVoice = null;
+			VoiceDsp.Reset();
 			dynamics.Reset();
 			Ducking = false;
 			gain = (voiceGain = 0f);

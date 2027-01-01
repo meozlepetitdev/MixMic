@@ -18,6 +18,7 @@ internal static class WristLyricsPreview
         Settings.Visual = WatchVisual.Wave;
         Settings.Light = WatchLight.Day;
         Settings.ReduceMotion = false;
+        Settings.LyricFlow = false;
         using var e = new Engine("Spotify", "Steam Streaming Microphone");
         e.MicFound = e.Enabled = e.SourceFound = true;
         using var m = new Media();
@@ -44,10 +45,11 @@ internal static class WristLyricsPreview
         l.Current = new LyricsSet { Source="LRC", Key = Lyrics.TrackKey(m.Now), State = LyricsSet.Synced,
             Lines = LyricsSet.ParseLrc(@"[01:17.00]Au bout de la nuit
 [01:21.00]<01:21.00>On <01:21.30>quitte <01:21.65>le <01:21.87>der<01:22.12>nier <01:22.42>train
-[01:23.00]La ville respire sous nos pas
-[01:25.00]Et le vent ramène l’écho
-[01:27.00]Les lumières du quai
+[01:23.00]<01:23.00>La <01:23.20>ville <01:23.50>respire <01:24.06>sous <01:24.34>nos <01:24.55>pas<01:24.94>
+[01:25.00]<01:25.00>Et <01:25.19>le <01:25.32>vent <01:25.76>ramène <01:26.25>l’écho<01:26.95>
+[01:27.00]<01:27.00>Les <01:27.22>lumières <01:28.30>du <01:28.50>quai<01:28.98>
 [01:29.00]Au bout de la nuit") };
+        l.Current.Lines[2].SecondVoice=true;
         using var face = new WristView(e,m);
         using var words = new WristView(e,m);
         face.Lyrics = words.Lyrics = l;
@@ -84,6 +86,14 @@ internal static class WristLyricsPreview
                 .Invoke(panel,new object[]{8,0});
             do{panel.Update();}while(panel.Busy);
             panel.Image.Save("out/lyrics-pc.png",ImageFormat.Png);
+            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+            foreach(string field in new[]{"lyricOptions","lyricSync","micStudio"})
+            {
+                if(field=="micStudio")typeof(Panel).GetMethod("Navigate",flags).Invoke(panel,new object[]{4,0});
+                typeof(Panel).GetField(field,flags).SetValue(panel,true);
+                do{panel.Update();}while(panel.Busy);
+                panel.Image.Save("out/"+field+".png",ImageFormat.Png);
+            }
             m.Now.Playing=true;
         }
         long end = 9*Stopwatch.Frequency;

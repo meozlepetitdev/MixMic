@@ -233,10 +233,150 @@ internal class Lyrics : IDisposable
 		try
 		{
 			if(stop || pending!=request)return;
-			request.Result=TimedText.Community(request.Id,request.Key) ?? Fetch(track,request.Key);
+			bool useDisk=request.Id==null && ApiBase=="https://lrclib.net" && RedBase=="https://lrc.red/";
+			if(useDisk && Cached(request.Key) is LyricsSet saved){request.Result=saved;return;}
+			// A pasted Spotify link explicitly requests AMLL.
+			var result=TimedText.Community(request.Id,request.Key);
+			if(!Active(request))return;
+			if(result==null)
+			{
+				try { result=Fetch(track,request.Key); }
+				catch(Exception ex){ result=Fail(request.Key,ex.Message); }
+				if(!Active(request))return;
+				if(result.State!=LyricsSet.Instrumental &&
+				   !Array.Exists(result.Lines,l=>!l.Estimated && l.Words.Length>0))
+				{
+					var red=Red(track,request.Key);
+					if(red!=null && (result.State!=LyricsSet.Synced ||
+						Array.Exists(red.Lines,l=>!l.Estimated && l.Words.Length>0)))result=red;
+				}
+			}
+			if(Active(request))
+			{
+				request.Result=result;
+				if(useDisk && result.State==LyricsSet.Synced && result==downloaded)
+					CacheText(request.Key,downloadedText);
+			}
 		}
 		catch(Exception ex){request.Result=Fail(request.Key,ex.Message);}
-		finally{fetching=false;Wake();}
+		finally
+		{
+			// A quick off/on toggle can cancel the job between two worker ticks.
+			if(request.Result==null)Interlocked.CompareExchange(ref pending,null,request);
+			downloaded=null;downloadedText=null;
+			fetching=false;Wake();
+		}
+	}
+
+	private bool Active(Lookup request) => !stop && pending==request && Settings.LyricsOnline && Enabled;
+
+	internal static void OpenRed()
+	{
+		try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://lrc.red/"){UseShellExecute=true}); }
+		catch(System.ComponentModel.Win32Exception) {}
+	}
+
+	internal string RedBase="https://lrc.red/";
+	private DateTime redRetry;
+	private string RedGet(string path,int limit)
+	{
+		var data=Net.Get(RedBase+path,null,out int status,out int wait,2500,limit);
+		if(status==429)redRetry=DateTime.UtcNow.AddSeconds(Math.Max(60,wait));
+		return status==200 ? data : null;
+	}
+
+	internal static string RedMatch(NowPlaying track,string json)
+	{
+		if(!(Net.Json(json) is IDictionary<string,object> root) ||
+		   !root.TryGetValue("hits",out var hits) || !(hits is object[] rows))return null;
+		string best=null;
+		double score=double.PositiveInfinity;
+		foreach(var row in rows)
+		{
+			string code=Net.Str(row,"isrc")??"";
+			if(!Regex.IsMatch(code,@"\A[A-Z]{2}[A-Z0-9]{3}[0-9]{7}\z"))continue;
+			string title=Net.Str(row,"title")??"", artist=Net.Str(row,"artist")??"";
+			if(!string.Equals(CleanArtist(artist),CleanArtist(track.Artist),StringComparison.OrdinalIgnoreCase))continue;
+			bool exact=string.Equals(title,track.Title,StringComparison.OrdinalIgnoreCase);
+			if(!exact && !string.Equals(Feat.Replace(title,"").Trim(),Feat.Replace(track.Title,"").Trim(),StringComparison.OrdinalIgnoreCase))continue;
+			double delta=track.Duration>0 ? Math.Abs(Net.Num(row,"duration")-track.Duration) : 0;
+			if(!(delta<=4))continue;
+			double rank=delta+(exact?0:5)+(string.Equals(track.Album,Net.Str(row,"album"),StringComparison.OrdinalIgnoreCase)?0:1);
+			if(rank<score){score=rank;best=code;}
+		}
+		return best;
+	}
+
+	private LyricsSet Red(NowPlaying track,string key)
+	{
+		if(RedBase==null || DateTime.UtcNow<redRetry ||
+		   string.IsNullOrWhiteSpace(track.Artist) || string.IsNullOrWhiteSpace(track.Title))return null;
+		try
+		{
+			string q=track.Title+" "+CleanArtist(track.Artist);
+			if(q.Length>400)return null;
+			string json=RedGet("search.json?q="+Uri.EscapeDataString(q),131072);
+			if(string.IsNullOrEmpty(json) || stop || !Settings.LyricsOnline || pending?.Key!=key)return null;
+			string code=RedMatch(track,json);
+			if(code==null)return null;
+			string xml=RedGet("s/"+code+".ttml",TimedText.Limit);
+			if(string.IsNullOrEmpty(xml))return null;
+			var red=TimedText.Parse(xml.TrimStart('\uFEFF'),key,"lrc.red");
+			downloadedText="ttml\n"+xml;
+			return downloaded=red;
+		}
+		catch(Exception ex) when(ex is IOException || ex is InvalidDataException || ex is System.Xml.XmlException ||
+			ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is OverflowException)
+		{return null;}
+	}
+
+	// Only the single background lookup owns these references. Persist the
+	// selected source document, never the derived animation or a failed search.
+	private LyricsSet downloaded;
+	private string downloadedText;
+	private static string CacheFile(string key)=>Path.Combine(Settings.Dir,"lyrics-cache",Path.GetFileNameWithoutExtension(LocalPath(key))+".timed");
+	internal static LyricsSet Cached(string key)
+	{
+		try
+		{
+			var info=new FileInfo(CacheFile(key));
+			if(!info.Exists || info.Length>524288 || info.LastWriteTimeUtc<DateTime.UtcNow.AddDays(-7))return null;
+			string text=File.ReadAllText(info.FullName,new UTF8Encoding(false,true));
+			int split=text.IndexOf('\n');
+			if(split<0)return null;
+			string data=text.Substring(split+1);
+			switch(text.Substring(0,split))
+			{
+				case "ttml":return TimedText.Parse(data.TrimStart('\uFEFF'),key,"lrc.red");
+				case "yaml":return ReadLyricsFile(data,key);
+				case "lrc":
+					if(data.Length>MaxCachedLyricsCharacters)return null;
+					var lines=LyricsSet.ParseLrc(data);
+					return lines.Length==0?null:new LyricsSet{Key=key,Source="LRCLIB",State=LyricsSet.Synced,Lines=lines};
+			}
+		}
+		catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException ||
+			ex is System.Xml.XmlException || ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is OverflowException){}
+		return null;
+	}
+
+	internal static void CacheText(string key,string text)
+	{
+		if(string.IsNullOrEmpty(text) || Encoding.UTF8.GetByteCount(text)>524288)return;
+		try
+		{
+			string file=CacheFile(key);
+			var dir=Directory.CreateDirectory(Path.GetDirectoryName(file));
+			File.WriteAllText(file+".tmp",text);
+			if(File.Exists(file))File.Replace(file+".tmp",file,null);
+			else File.Move(file+".tmp",file);
+			var files=dir.GetFiles("*.timed");
+			Array.Sort(files,(a,b)=>b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+			for(int i=0;i<files.Length;i++)
+				if((i>=32 || files[i].LastWriteTimeUtc<DateTime.UtcNow.AddDays(-7)) &&
+					Regex.IsMatch(files[i].Name,@"\A[A-F0-9]{64}\.timed\z"))files[i].Delete();
+		}
+		catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException){}
 	}
 
 	private void Remember(string key, LyricsSet r)
@@ -282,7 +422,13 @@ internal class Lyrics : IDisposable
 		{
 			obj = Pick(Search("q=" + Uri.EscapeDataString((text3 ?? text) + " " + (text4 ?? text2))), duration, flag);
 		}
-		return Build(obj, key);
+		var result=Build(obj,key);
+		if(result.State==LyricsSet.Synced)
+		{
+			downloaded=result;
+			downloadedText=result.Source=="LRCLIB · Word Sync" ? "yaml\n"+Net.Str(obj,"lyricsfile") : "lrc\n"+Net.Str(obj,"syncedLyrics");
+		}
+		return result;
 	}
 
 	private object Get(string track, string artist, string album, double duration)
@@ -360,7 +506,7 @@ internal class Lyrics : IDisposable
 				}
 				else
 				{
-					num4 = 3;
+					num4 = Net.Bool(obj,"hasWordSync") ? 4 : 3;
 				}
 				if (num4 != 0 && (num4 > num || (num4 == num && num3 < num2)))
 				{
@@ -382,6 +528,8 @@ internal class Lyrics : IDisposable
 		{
 			return lyricsSet;
 		}
+		var timed=ReadLyricsFile(Net.Str(rec,"lyricsfile"),key);
+		if(timed!=null)return timed;
 		string text = Net.Str(rec, "syncedLyrics");
 		string text2 = Net.Str(rec, "plainLyrics");
 		if (!string.IsNullOrEmpty(text) && text.Length <= MaxCachedLyricsCharacters)
@@ -407,6 +555,100 @@ internal class Lyrics : IDisposable
 			lyricsSet.State = 3;
 		}
 		return lyricsSet;
+	}
+
+	// Bounded reader for LRCLIB block sequences. Never expand YAML aliases or tags.
+	// Unsupported documents fall back to syncedLyrics.
+	private sealed class Cue
+	{
+		internal string Text;
+		internal int Start=-1,End=-1;
+	}
+
+	internal static LyricsSet ReadLyricsFile(string yaml,string key)
+	{
+		if(string.IsNullOrEmpty(yaml) || yaml.Length>524288 || !yaml.Contains("words:"))return null;
+		var lines=new List<LyricLine>();
+		var words=new List<Cue>();
+		Cue line=null,word=null;
+		int indent=-1,section=-1,count=0;
+		bool found=false,inside=false;
+		bool Flush()
+		{
+			if(line==null)return true;
+			if(line.Start<0 && words.Count>0)line.Start=words[0].Start;
+			if(line.Start<0 || string.IsNullOrWhiteSpace(line.Text) || line.Text.Length>2048 ||
+				lines.Count>=2048 || lines.Count>0 && line.Start<lines[lines.Count-1].Time*1000-.01)return false;
+			var row=new LyricLine{Text=line.Text,Time=line.Start/1000d,End=Math.Max(0,line.End)/1000d};
+			int cursor=0;
+			var spans=new List<LyricWord>();
+			for(int i=0;i<words.Count;i++)
+			{
+				var w=words[i];
+				string token=w.Text?.Trim();
+				if(string.IsNullOrEmpty(token) || w.Start<0 || i>0 && w.Start<words[i-1].Start)return false;
+				int pos=line.Text.IndexOf(token,cursor,StringComparison.Ordinal);
+				if(pos<0)return false;
+				cursor=pos+token.Length;
+				int end=w.End>w.Start?w.End:i+1<words.Count?words[i+1].Start:line.End;
+				spans.Add(new LyricWord{Time=w.Start/1000d,End=Math.Max(0,end)/1000d,Start=pos,Length=token.Length});
+			}
+			row.Words=spans.ToArray();
+			found|=spans.Count>0;
+			lines.Add(row);
+			words.Clear();
+			return true;
+		}
+		using var reader=new StringReader(yaml);
+		string raw;
+		while((raw=reader.ReadLine())!=null)
+		{
+			if(raw.Length>4096)return null;
+			string s=raw.TrimStart(' ');
+			int depth=raw.Length-s.Length;
+			if(!inside){inside=depth==0 && s.TrimEnd()=="lines:";continue;}
+			if(s.Length==0 || s.StartsWith("#"))continue;
+			if(s.StartsWith("- ") || s=="-")
+			{
+				if(indent<0)indent=depth;
+				if(depth==indent)
+				{
+					if(!Flush())return null;
+					line=new Cue(); word=null;section=-1;
+				}
+				else if(section>=0 && depth>=section)
+				{
+					if(++count>16384 || words.Count>=512)return null;
+					words.Add(word=new Cue());
+				}
+				else return null;
+				s=s.Substring(1).TrimStart();depth+=2;
+			}
+			else if(depth<=indent)break;
+			else if(depth<=section){word=null;section=-1;}
+			if(line==null)return null;
+			if(s.TrimEnd()=="words:"){section=depth;continue;}
+			int colon=s.IndexOf(':');
+			if(colon<0)continue;
+			string field=s.Substring(0,colon),v=s.Substring(colon+1).Trim();
+			var target=word??line;
+			if(field=="text")
+			{
+				if(v.Length>=2 && v[0]=='\'' && v[v.Length-1]=='\'')v=v.Substring(1,v.Length-2).Replace("''","'");
+				else if(v.StartsWith("\""))
+				{
+					try{v=Net.Json(v) as string;}catch(ArgumentException){return null;}
+				}
+				target.Text=v;
+			}
+			else if(field=="start_ms" || field=="end_ms")
+			{
+				if(!int.TryParse(v,out int ms) || ms<0 || ms>86400000)return null;
+				if(field=="start_ms")target.Start=ms;else target.End=ms;
+			}
+		}
+		if(!Flush() || !found)return null;
+		return new LyricsSet{Key=key,Source="LRCLIB · Word Sync",State=LyricsSet.Synced,Lines=lines.ToArray()};
 	}
 
 	public static string CleanTitle(string t)

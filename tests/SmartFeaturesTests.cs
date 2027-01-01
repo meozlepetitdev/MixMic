@@ -25,7 +25,36 @@ internal static class SmartFeaturesTests
         "<span m:role='x-bg'>fond</span></p><p begin='00:00:02.30'>Azur</p></div></body></tt>";
     static void Words()
     {
+        const string yaml="version: '1.0'\nlines:\n  - text: 'Vert vert'\n    words:\n      - text: Vert\n        start_ms: 1000\n      - start_ms: 3000\n        text: vert\n    start_ms: 1000\n    end_ms: 4700\n  - start_ms: 5000\n    text: Suite";
+        var real=Lyrics.ReadLyricsFile(yaml,"fixture");
+        Check(real!=null && real.Lines.Length==2 && !real.Lines[0].Estimated,"native lyricsfile");
+        Check(real.VisualWord(0,2.95,false)==0 && real.VisualWord(0,3,false)==1,"word starts");
+        Check(real.Lines[0].Words[1].Start==5 && real.Lines[0].Words[1].End==4.7,"word range");
+        Check(real.Lines[1].Words.Length==0,"no simulated words");
+        Check(Lyrics.ReadLyricsFile(yaml.Replace("3000","500"),"bad")==null,"reject reversed timestamps");
+        var song=new NowPlaying{Title="Fixture",Artist="Mint",Duration=90};
+        const string hit="{\"title\":\"Fixture\",\"artist\":\"Mint\",\"duration\":90,\"isrc\":\"FRABC2600001\"}";
+        string search="{\"hits\":["+hit.Replace("90","125")+","+hit+"]}";
+        Check(Lyrics.RedMatch(song,search)=="FRABC2600001","lrc.red duration");
+        Check(Lyrics.RedMatch(song,search.Replace("Mint","Other"))==null,"lrc.red artist");
+        Check(Lyrics.RedMatch(song,search.Replace("FRABC2600001","../other"))==null,"lrc.red invalid ISRC");
+        Check(Lyrics.RedMatch(song,search.Replace("Fixture","Fixture - Live"))==null,"lrc.red alternate version");
         var set=TimedText.Parse(Body,"test","local");
+        var duet=TimedText.Parse("<tt xmlns:m='urn:test'><body><div m:agent='a'><p begin='4s' end='5s'>Bleu</p><p m:agent='b' begin='9s'>Vert</p><p begin='18s'>Ocre</p></div></body></tt>","fixture","local");
+        Check(!duet.Lines[0].SecondVoice && duet.Lines[1].SecondVoice && !duet.Lines[2].SecondVoice,"duet agent inheritance");
+        Check(duet.Interlude(-1,2)==.5f && duet.Interlude(0,7)==.5f,"known instrumental gaps");
+        Check(duet.Interlude(1,13)<0 && duet.Interlude(0,4.9)<0,"do not assume unknown note ends");
+        Settings.LyricOffsetMs=-250;
+        Check(LyricsSet.CaptionTime(3)==2.75,"caption delay");
+        Settings.LyricOffsetMs=250;
+        Check(LyricsSet.CaptionTime(3)==3.25,"caption advance");
+        Settings.LyricOffsetMs=0;
+        Lyrics.CacheText("fixture","yaml\n"+yaml);
+        Check(Lyrics.Cached("fixture")?.Lines[0].Words[1].Time==3,"persistent word cache");
+        Lyrics.CacheText("fixture","ttml\n"+Body);
+        Check(Lyrics.Cached("fixture")?.Source=="lrc.red","cache replacement");
+        Lyrics.CacheText("fixture","ttml\n<bad>");
+        Check(Lyrics.Cached("fixture")==null,"reject invalid cache");
         Check(set.Lines.Length==2 && set.Lines[0].Text=="Vert menthe","TTML spacing and roles");
         Check(set.Lines[0].Words[1].Start==5 && set.Lines[1].Time==2.3,"offsets");
         Check(Math.Abs(set.WordProgress(0,0,1.4)-.5)<.001 && set.WordProgress(0,0,1.61)==1,"explicit end");
@@ -38,6 +67,7 @@ internal static class SmartFeaturesTests
             catch(Exception e) when(e is InvalidDataException || e is System.Xml.XmlException){refused=true;}
             Check(refused,"invalid XML");
         }
+        Settings.LyricFlow=true;
         var simulated=LyricsSet.ParseLrc("[00:01.00]Une étoile filante\n[00:04.00]Azur");
         var demo=new LyricsSet{State=LyricsSet.Synced,Lines=simulated};
         Check(simulated[0].Estimated && simulated[0].Words.Length==3,"line-only fallback");
@@ -91,6 +121,19 @@ internal static class SmartFeaturesTests
 
     // Only synthetic responses on an ephemeral loopback port. A delayed response
     // must not hold up the local lyrics or replace them after the user imports.
+    static void Reply(TcpListener server,string prefix,string body)
+    {
+        Check(SpinWait.SpinUntil(server.Pending,4000),"expected "+prefix);
+        using var client=server.AcceptTcpClient();
+        using var stream=client.GetStream();
+        stream.ReadTimeout=2000;
+        using var reader=new StreamReader(stream);
+        Check(reader.ReadLine().StartsWith("GET "+prefix),"route "+prefix);
+        while(!string.IsNullOrEmpty(reader.ReadLine())){}
+        byte[] response=Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "+Encoding.UTF8.GetByteCount(body)+"\r\n\r\n"+body);
+        stream.Write(response,0,response.Length);
+    }
+
     static void SlowReply()
     {
         var listener=new TcpListener(IPAddress.Loopback,0);
@@ -101,7 +144,18 @@ internal static class SmartFeaturesTests
             using var m=new Media();
             m.Now=new NowPlaying{Title="Fixture",Artist="Test",Duration=100};
             Settings.LyricsOnline=true;
-            using var ly=new Lyrics(m){Enabled=true};
+            foreach(bool valid in new[]{true,false})
+            {
+                using var red=new Lyrics(m){Enabled=true,RedBase=Lyrics.ApiBase+"/"};
+                red.RemoveLocal(m.Now);
+                red.Start();
+                Reply(listener,"/api/",@"{""syncedLyrics"":""[00:01.20]Corail""}");
+                Reply(listener,"/search.json?q=Fixture%20Test",@"{""hits"":[{""title"":""Fixture"",""artist"":""Test"",""duration"":100,""isrc"":""FRABC2600001""}]}");
+                Reply(listener,"/s/FRABC2600001.ttml",valid?Body:"<bad>");
+                Check(SpinWait.SpinUntil(()=>red.Current?.State==LyricsSet.Synced,4000),"online sync");
+                Check(red.Current.Source==(valid?"lrc.red":"LRCLIB"),"provider priority and fallback");
+            }
+            using var ly=new Lyrics(m){Enabled=true,RedBase=null};
             ly.RemoveLocal(m.Now);
             ly.Start();
             Check(SpinWait.SpinUntil(listener.Pending,4000),"mock started");

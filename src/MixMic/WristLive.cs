@@ -122,7 +122,10 @@ internal sealed partial class WristView
         float x=113-36*move,y=320-30*rise;
         int side=(int)(58+36*rise);
         if(!clock || move<.45f)
+        {
             DrawCover(g,t,new Rectangle((int)x-side/2,(int)y-side/2,side,side),cover,1-.76f*rise);
+            if(!clock)DrawVoiceDot(g,x+side*.37f,y+side*.36f,t.Alternate);
+        }
         else
         {
             DrawIslandDial(g,x,y,side*.44f,(float)(timer.Elapsed.TotalSeconds%60/60),t.Accent);

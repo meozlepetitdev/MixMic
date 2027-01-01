@@ -168,6 +168,7 @@ internal sealed partial class Panel : IDisposable
 		if (page == target && settingsPage == section) return;
 		LeaveSection();
 		lyricOptions=false;
+		lyricSync=false;
 		lyricImportStatus="";linkRequestKey=null;
 		long now = Stopwatch.GetTimestamp();
 		BeginMotion(now, delayMixer: target == 0);
@@ -283,10 +284,13 @@ internal sealed partial class Panel : IDisposable
 				LyricsSet set = LyricsForTrack(track);
 				Mix(media.Cover);
 				Mix(Settings.LyricFlow);Mix(Settings.LyricsOnline);Mix(lyricOptions);Mix(lyricImportStatus);
+				Mix(lyricSync);Mix(Settings.LyricOffsetMs);Mix(Settings.IslandColors);
 				Mix(set); Mix(Settings.Lyrics); Mix(Settings.Wrist); Mix(Settings.Layout.Lyrics);
 				if (set?.State == LyricsSet.Synced)
 				{
+					position=LyricsSet.CaptionTime(position);
 					int line = set.LineAt(position);
+					Mix(set.Interlude(line,position)>=0);
 					Mix(line);
 					Mix(set.VisualWord(line, position, MotionPreferences.Reduced));
 					Mix(LyricsWordProgress(set, position, line));
@@ -308,6 +312,12 @@ internal sealed partial class Panel : IDisposable
 			break;
 		case 4:
 		case 5:
+			Mix(micStudio);Mix(engine.VoiceLevel);Mix(engine.VoiceClean);Mix(engine.RememberMics);
+			if(micStudio)
+			{
+				Mix(engine.VoiceDsp.Attenuating);Mix(engine.VoiceDsp.Overloaded);
+				Mix((int)(engine.VoiceDsp.GainDb*10));Mix(engine.VoiceThroughApp);
+			}
 			Mix(engine.VoiceEffectActive);
 			Mix(engine.Mics); Mix(engine.MicId); Mix(engine.HeadsetPresent); Mix(engine.DenoiseActive);
 			Mix(engine.DenoiseError); Mix(engine.Denoise); Mix(engine.VoiceVolume); Mix((int)(engine.VoicePeak * 18));

@@ -79,6 +79,7 @@ internal static class TimedText
         if(doc.DocumentElement?.LocalName!="tt")throw new InvalidDataException();
         var lines=new List<LyricLine>();
         int budget=16384;
+        string lead=null;
         foreach(XmlElement p in doc.GetElementsByTagName("p","*"))
         {
             var c=new Caption();
@@ -88,7 +89,13 @@ internal static class TimedText
             if(begin<0 && c.Words.Count>0)begin=c.Words[0].Time;
             if(begin<0)continue;
             if(c.Text.Length>2048 || lines.Count>=2048 || (budget-=c.Words.Count)<0)throw new InvalidDataException();
-            lines.Add(new LyricLine{Time=begin,End=Seconds(p.GetAttribute("end")),Text=c.Text.ToString(),Words=c.Words.ToArray()});
+            string agent=null;
+            for(XmlElement parent=p;parent!=null && agent==null;parent=parent.ParentNode as XmlElement)
+                foreach(XmlAttribute attr in parent.Attributes)
+                    if(attr.LocalName=="agent" && !string.IsNullOrWhiteSpace(attr.Value))agent=attr.Value.Trim();
+            lead??=agent;
+            lines.Add(new LyricLine{Time=begin,End=Seconds(p.GetAttribute("end")),Text=c.Text.ToString(),
+                SecondVoice=agent!=null && agent!=lead,Words=c.Words.ToArray()});
         }
         if(lines.Count==0)throw new InvalidDataException();
         lines.Sort((a,b)=>a.Time.CompareTo(b.Time));

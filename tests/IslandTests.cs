@@ -245,6 +245,51 @@ internal static class IslandTests
         Check(string.Join("|",events)=="join Renamed|leave Renamed","ID follows renamed friends only");
     }
 
+    static void CheckIslandMotion()
+    {
+        long T(double s)=>(long)((500+s)*Stopwatch.Frequency);
+        var local=new DateTime(2026,1,1,10,0,0);
+        using var engine=new Engine("Spotify",Engine.DefaultDevice){MicFound=true};
+        using var media=new Media{Now=new NowPlaying{Title="Fixture",Artist="MixMic",Duration=90}};
+        var feed=new IslandFeed((tone,volume)=>{});
+        Settings.SmartGlance=Settings.SmartIsland=true;
+        using var watch=new WristView(engine,media){Inbox=feed};
+        watch.SetExpanded(false,T(0),true);
+        void Sleeve(Color color)
+        {
+            var image=new Bitmap(160,160);
+            using(var g=Graphics.FromImage(image))g.Clear(color);
+            media.SetCover(image);
+        }
+        bool Draw(double s,bool reduced=false)=>watch.RenderFrame(local,T(s),reduced,1);
+        Sleeve(Color.Coral);
+        Draw(0,true);
+        int quiet=watch.Image.GetPixel(136,341).ToArgb();
+        engine.VoicePeak=.3f;
+        Draw(.1,true);
+        Check(quiet!=watch.Image.GetPixel(136,341).ToArgb() && !watch.IsAnimating,"voice indicator follows meter without a reduced-motion loop");
+        engine.VoiceMuted=true;
+        Draw(.101,true);
+        Check(quiet==watch.Image.GetPixel(136,341).ToArgb(),"mute removes activity immediately");
+        Sleeve(Color.Aqua);
+        Draw(.2);
+        Draw(.3);
+        Check(watch.IsAnimating && watch.Image.GetPixel(113,320).A==255,"solid artwork handoff");
+        Sleeve(Color.Gold);
+        Draw(.31);
+        Draw(2);
+        Draw(2.1);
+        Check(watch.Image.GetPixel(113,320).ToArgb()==Color.Gold.ToArgb() && !watch.IsAnimating,"latest artwork settles after rapid skip");
+        feed.Post(new IslandNotice{Key="charge",Kind=IslandKind.Power,Title="Tracker",Battery=46,
+            Glyph="charge",Minutes=90,Seconds=4},T(3));
+        Draw(3);
+        Draw(3.75);
+        Check(watch.IsAnimating && watch.WatchBounds.Height>=139,"charging pulse after unfolding");
+        Draw(5);
+        Draw(5.1);
+        Check(!Draw(5.2) && !watch.IsAnimating,"no permanent charging loop");
+    }
+
     static void CheckBursts(Engine e,Media m)
     {
         int sounds=0;
@@ -567,6 +612,7 @@ internal static class IslandTests
         Draw(4.1,true);
         Check(w.At(new PointF(125,140))=="body","tracker deep link from tools");
         CheckBursts(e,m);
+        CheckIslandMotion();
         CheckBlackSurfaces(e,m);
         using(var live=new WristView(e,m){Inbox=new IslandFeed()})
         {

@@ -68,13 +68,20 @@ internal class Perf : IDisposable
 
 	public volatile int Version;
 
-	public volatile bool Detailed;
+	internal readonly FrameBudget Frames = new FrameBudget();
+	private volatile bool detailed, watchVrChat, stopping;
+	public bool Detailed
+	{
+		get => detailed;
+		set { if(detailed!=value){ detailed=value; wake.Set(); } }
+	}
 
 	public double SampleMs;
 
 	private readonly Thread thread;
 
-	private readonly ManualResetEvent stop = new ManualResetEvent(initialState: false);
+	private readonly AutoResetEvent wake = new AutoResetEvent(false);
+	private readonly int selfId;
 
 	private readonly long[] idle = new long[Environment.ProcessorCount];
 
@@ -156,6 +163,7 @@ internal class Perf : IDisposable
 
 	public Perf()
 	{
+		using(var process=Process.GetCurrentProcess())selfId=process.Id;
 		thread = new Thread(Run);
 		thread.IsBackground = true;
 		thread.Priority = ThreadPriority.BelowNormal;
@@ -168,30 +176,31 @@ internal class Perf : IDisposable
 
 	public void Dispose()
 	{
-		stop.Set();
-		if (thread.IsAlive)
-		{
-			thread.Join(2000);
-		}
+		if(stopping)return;
+		stopping=true;
+		wake.Set();
+		if(!thread.IsAlive || thread.Join(2000))wake.Dispose();
 	}
 
-	public volatile bool WatchVrChat;
+	public bool WatchVrChat
+	{
+		get => watchVrChat;
+		set { if(watchVrChat!=value){ watchVrChat=value; wake.Set(); } }
+	}
 	public volatile int VrChatPid = -1;
 
 	private void Run()
 	{
-		stat = Marshal.AllocHGlobal(1024);
-		cpuBuf = Marshal.AllocHGlobal(48 * Cores.Length);
-		try
+		while(!stopping)
 		{
-			FindGpu();
-		}
-		catch (Exception)
-		{
-			nodeTime = null;
-		}
-		do
-		{
+			// Wake on a consumer transition. No periodic polling while both are off.
+			if(!WatchVrChat && !Detailed)
+			{
+				VrChatPid=-1;
+				ReleaseProcesses();
+				wake.WaitOne();
+				continue;
+			}
 			long timestamp = Stopwatch.GetTimestamp();
 			if (!WatchVrChat) VrChatPid = -1;
 			else
@@ -205,29 +214,40 @@ internal class Perf : IDisposable
 				catch (InvalidOperationException) { }
 				catch (System.ComponentModel.Win32Exception) { }
 			}
-			// Only the performance tab consumes the detailed GPU and CPU history.
-			// Run one last sample on close so Sample releases its process buffer.
-			if (!Detailed && procBuf == IntPtr.Zero) continue;
-			try
+			if(Detailed)
 			{
-				Sample();
+				if(stat==IntPtr.Zero)
+				{
+					stat = Marshal.AllocHGlobal(1024);
+					cpuBuf = Marshal.AllocHGlobal(48 * Cores.Length);
+					try { FindGpu(); }
+					catch (Exception) { nodeTime=null; }
+				}
+				try { Sample(); }
+				catch (Exception) { }
+				SampleMs = (double)(Stopwatch.GetTimestamp() - timestamp) * 1000.0 / Stopwatch.Frequency;
+				Version++;
 			}
-			catch (Exception)
-			{
-			}
-			SampleMs = (double)(Stopwatch.GetTimestamp() - timestamp) * 1000.0 / (double)Stopwatch.Frequency;
-			Version++;
+			else ReleaseProcesses();
+			wake.WaitOne(1000);
 		}
-		while (!stop.WaitOne(1000));
 		if (adapter != 0)
 		{
 			D3DKMTCloseAdapter(ref adapter);
 		}
 		Marshal.FreeHGlobal(stat);
 		Marshal.FreeHGlobal(cpuBuf);
+		ReleaseProcesses();
+	}
+
+	private void ReleaseProcesses()
+	{
 		if (procBuf != IntPtr.Zero)
 		{
 			Marshal.FreeHGlobal(procBuf);
+			procBuf = IntPtr.Zero;
+			procTime.Clear();
+			procTick = 0L;
 		}
 	}
 
@@ -458,13 +478,7 @@ internal class Perf : IDisposable
 		{
 			SampleProcesses(timestamp);
 		}
-		else if (procBuf != IntPtr.Zero)
-		{
-			Marshal.FreeHGlobal(procBuf);
-			procBuf = IntPtr.Zero;
-			procTime.Clear();
-			procTick = 0L;
-		}
+		else ReleaseProcesses();
 	}
 
 	private void SampleProcesses(long now)
@@ -486,7 +500,7 @@ internal class Perf : IDisposable
 		}
 		double num = ((procTick == 0) ? 0.0 : ((double)(now - procTick) * 1000.0 / (double)Stopwatch.Frequency));
 		procTick = now;
-		int id = Process.GetCurrentProcess().Id;
+		int id = selfId;
 		string[] groupNames = GroupNames;
 		ProcRow[] array = new ProcRow[groupNames.Length];
 		for (int i = 0; i < array.Length; i++)

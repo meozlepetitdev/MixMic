@@ -232,16 +232,33 @@ internal sealed partial class Panel
 		catch(Exception){lyricImportStatus=L.T("Fichier illisible ou sans minutage","Invalid file or missing timing");}
 	}
 
+	private bool lyricSync;
+	private readonly ColorBlend lyricSky=new ColorBlend(3){Positions=new[]{0f,.53f,1f}};
 	private void DrawLyricOptions(NowPlaying track,LyricsSet set)
 	{
-		Text(L.T("Paroles","Lyrics"),new RectangleF(877,136,319,50),31,Theme.Text,true);
+		Text(L.T("Paroles","Lyrics"),new RectangleF(877,136,155,50),31,Theme.Text,true);
+		if(lyricSync)
+		{
+			int ms=Settings.LyricOffsetMs;
+			Text(L.T("Synchronisation","Timing"),new RectangleF(878,198,345,40),24,Theme.Text,true);
+			Text(L.T("Valeur positive pour avancer les paroles sur le PC et la montre.","Positive values advance lyrics on PC and watch."),new RectangleF(878,238,340,65),17,Theme.Muted,wrap:true);
+			Slider("lyrics-ms",new RectangleF(878,308,340,65),L.T("Décalage","Offset"),
+				(ms+5000)/10000f,v=>Settings.LyricOffsetMs=(int)Math.Round(v*1000)*10-5000,
+				centered:true,display:ms.ToString("+0;-0;0")+" ms",step:.005f,cancel:()=>Settings.LyricOffsetMs=ms);
+			Button("lyric-minus",new RectangleF(878,399,103,54),"−50",()=>Settings.LyricOffsetMs=Math.Max(-5000,ms-50));
+			Button("lyric-zero",new RectangleF(987,399,122,54),"0 ms",()=>Settings.LyricOffsetMs=0);
+			Button("lyric-plus",new RectangleF(1115,399,103,54),"+50",()=>Settings.LyricOffsetMs=Math.Min(5000,ms+50));
+			Button("lyric-sync-back",new RectangleF(877,522,347,56),L.T("Retour","Back"),()=>lyricSync=false,persist:false);
+			return;
+		}
+		Button("lyric-sync",new RectangleF(1038,138,186,46),L.T("Synchro","Timing")+" · "+Settings.LyricOffsetMs+" ms",()=>lyricSync=true,persist:false);
 		SettingsToggleRow("lyrics-online",new RectangleF(873,192,355,66),0,3,L.T("Afficher les paroles","Show lyrics"),"",
 			Settings.Lyrics,()=>{Settings.Lyrics=!Settings.Lyrics;if(Lyrics!=null){Lyrics.Enabled=Settings.Lyrics;Lyrics.Wake();}});
 		SettingsToggleRow("lyrics-flow",new RectangleF(873,262,355,70),1,3,
-			L.T("Rythme estimé","Estimated timing"),L.T("Animer les lignes mot par mot","Animate lines word by word"),
+			L.T("Rythme estimé","Estimated timing"),L.T("Simuler les mots sans minutage","Simulate missing word timing"),
 			Settings.LyricFlow,()=>Settings.LyricFlow=!Settings.LyricFlow);
 		SettingsToggleRow("lyrics-fetch",new RectangleF(873,336,355,66),2,3,
-			L.T("Recherche en ligne","Online lookup"),"LRCLIB  ·  AMLL",
+			L.T("Recherche en ligne","Online lookup"),"LRCLIB  ·  lrc.red  ·  AMLL",
 			Settings.LyricsOnline,()=>{Settings.LyricsOnline=!Settings.LyricsOnline;Lyrics?.Wake();});
 		bool local=set?.Source.EndsWith(" · local",StringComparison.Ordinal)==true;
 		Button("lyrics-import",new RectangleF(875,416,164,50),
@@ -332,7 +349,10 @@ internal sealed partial class Panel
 
 	private void DrawTimedLyrics(LyricsSet set, double time, bool playing)
 	{
+		double playback=time;
+		time=LyricsSet.CaptionTime(time);
 		int current = set.LineAt(time);
+		float rest=set.Interlude(current,time);
 		bool reduced = MotionPreferences.Reduced;
 		double frameGap = (frameTime - lastLyricFrame) / (double)Stopwatch.Frequency;
 		double playbackGap = time - lastLyricPosition;
@@ -341,7 +361,7 @@ internal sealed partial class Panel
 		if (scrollingLyrics != set || reduced || (current != lyricScroll.Target && !adjacent))
 			lyricScroll.Snap(current);
 		else if (adjacent)
-			lyricScroll.Retarget(current, MotionTokens.DesktopSpatialFast, frameTime, .005f);
+			lyricScroll.Retarget(current, LyricHighlight.Scroll(set,current), frameTime, .005f);
 		lyricScroll.Advance(frameTime);
 		scrollingLyrics = set;
 		lastLyricFrame = frameTime;
@@ -349,20 +369,26 @@ internal sealed partial class Panel
 
 		int word = set.VisualWord(current,time,reduced);
 		float phase = reduced ? 1 : set.WordProgress(current, word, time);
-		controlsMoving |= lyricScroll.IsActive || (playing && !reduced && word >= 0 && phase < 1);
+		controlsMoving |= lyricScroll.IsActive || (playing && !reduced && (rest>=0 || word >= 0 && phase < 1));
 
 		var t=Settings.IslandColors ? media.CoverPalette??Theme : Theme;
 		var viewport=new RectangleF(32,123,802,484);
 		using var outline=MaterialPaint.Round(viewport,40);
-		using var sky=new LinearGradientBrush(viewport,ExpressiveTheme.Blend(t.Background,t.Accent,.34f),
-			ExpressiveTheme.Blend(t.Background,t.PrimaryContainer,.32f),54f);
+		var colors=lyricSky.Colors;
+		colors[0]=ExpressiveTheme.Blend(t.Background,t.Accent,.36f);
+		colors[1]=t.Background;
+		colors[2]=ExpressiveTheme.Blend(t.Background,t.Alternate,.19f);
+		using var sky=new LinearGradientBrush(viewport,colors[0],colors[2],LyricHighlight.Angle(lyricScroll.Value,reduced))
+			{InterpolationColors=lyricSky};
 		g.FillPath(sky,outline);
 		bool estimated=current>=0 && set.Lines[current].Estimated;
 		string caption=set.Source;
 		if(estimated && !reduced && Settings.LyricFlow)caption+=L.T("  ·  Rythme estimé","  ·  Estimated timing");
 		Glyph(g,"music",80,166,23,t.Alternate);
-		Text(caption,new RectangleF(103,146,540,40),17,t.Text,true);
-		Text(Time(time)+"   /   "+Time(media.Now?.Duration??0),new RectangleF(642,146,150,40),17,t.Text,true,StringAlignment.Far);
+		if(set.Source=="lrc.red")
+			Button("lyrics-red",new RectangleF(105,146,340,40),caption+" ↗",MixMic.Lyrics.OpenRed,persist:false);
+		else Text(caption,new RectangleF(103,146,540,40),17,t.Text,true);
+		Text(Time(playback)+"   /   "+Time(media.Now?.Duration??0),new RectangleF(642,146,150,40),17,t.Text,true,StringAlignment.Far);
 		const float middle=377,stride=133;
 		var clip=g.Save();
 		g.SetClip(new RectangleF(58,193,750,361),CombineMode.Intersect);
@@ -376,27 +402,34 @@ internal sealed partial class Panel
 			float focus=Clamp(1-distance);
 			focus*=focus*(3-2*focus);
 			var line=i<0?null:set.Lines[i];
+			if(i==current && rest>=0)
+			{
+				LyricHighlight.Dots(g,92,middle,12,rest,t.Alternate,reduced);
+				continue;
+			}
 			if(string.IsNullOrWhiteSpace(line?.Text))
 			{
 				if(i==current)Glyph(g,"music",92,middle,35,t.Alternate);
 				continue;
 			}
-			float visibility=Clamp((1.55f-distance)/.55f)*(d<0?.42f:.58f);
+			float visibility=Clamp((1.55f-distance)/.55f)*(d<0?.32f:.48f);
 			var context=ExpressiveTheme.Blend(t.Surface,t.Text,visibility);
 			bool timed=line.Animate(reduced);
-			Color bright=ExpressiveTheme.Blend(t.Text,t.Alternate,.36f);
-			var ink=ExpressiveTheme.Blend(context,timed && i==current?ExpressiveTheme.Blend(t.Surface,t.Text,.54f):bright,focus);
+			Color bright=ExpressiveTheme.Blend(t.Text,t.Alternate,line.SecondVoice?.8f:.14f);
+			var ink=ExpressiveTheme.Blend(context,timed && i==current?ExpressiveTheme.Blend(t.Surface,t.Text,.42f):bright,focus);
 			var row=g.Save();
-			float zoom=.74f+.26f*focus;
-			g.TranslateTransform(75,middle+d*stride);
+			float zoom=.84f+.16f*focus;
+			g.TranslateTransform(line.SecondVoice?787-664*zoom:75,middle+LyricHighlight.Offset(d,center)*stride);
 			g.ScaleTransform(zoom,zoom);
-			int size=lyricHighlight.Fit(g,line,712,130,44,22,LyricFormat,scale);
-			lyricHighlight.Draw(g,line,i==current?word:-1,phase,new RectangleF(0,-65,712,130),GetFont(size,2),
-				ink,ExpressiveTheme.Blend(ink,bright,focus),LyricFormat,scale,expressive:!reduced);
+			int width=line.SecondVoice?664:712;
+			var alignment=line.SecondVoice?LyricHighlight.ResponseFormat:LyricFormat;
+			int size=lyricHighlight.Fit(g,line,width,130,44,22,alignment,scale);
+			lyricHighlight.Draw(g,line,i==current?word:-1,phase,new RectangleF(0,-65,width,130),GetFont(size,2),
+				ink,ExpressiveTheme.Blend(ink,bright,i==current ? 1-(1-focus)*(1-focus) : focus),alignment,scale,expressive:!reduced);
 			g.Restore(row);
 		}
 		g.Restore(clip);
-		float ratio=Clamp((float)(time/Math.Max(1,media.Now?.Duration??1)));
+		float ratio=Clamp((float)(playback/Math.Max(1,media.Now?.Duration??1)));
 		MaterialPaint.Fill(g,new RectangleF(76,572,713,5),2.5f,Color.FromArgb(52,t.Text));
 		if(ratio>.008f)MaterialPaint.Fill(g,new RectangleF(76,572,713*ratio,5),2.5f,t.Alternate);
 	}

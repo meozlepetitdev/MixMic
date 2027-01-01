@@ -24,6 +24,7 @@ jobs:
           $expected = ((Get-Content -LiteralPath "$archive.sha256" -Raw) -split '\s+')[0]
           if ((Get-FileHash -LiteralPath $archive).Hash -ne $expected) { throw "Checksum mismatch" }
           .\tools\test-motion.ps1
+          .\tools\test-frame-budget.ps1
           .\tools\test-wrist-placement.ps1
           .\tools\test-wrist-view.ps1
           .\tools\test-wallpaper.ps1

@@ -18,11 +18,48 @@ internal sealed partial class WristView
     private string[] messagePages;
     private int messagePage;
     private bool masked;
+    private string outgoingBody,outgoingTitle;
+    private MotionSpring chargeWave=new(1);
+    private int voiceStep;
+    private long voiceSample;
+    // Sample the existing microphone meter only while the indicator is visible.
+    // Quiet frames remain cacheable. Reduced motion uses a binary signal.
+    private void StepVoice(long tick,bool reduced,bool visible)
+    {
+        int next=0;
+        if(visible && engine.MicFound && !engine.VoiceMuted)
+        {
+            if(tick>=voiceSample && tick-voiceSample<Stopwatch.Frequency/15)return;
+            voiceSample=tick;
+            float peak=engine.VoicePeak;
+            if(peak>(voiceStep>0?.019f:.037f))
+                next=reduced?4:1+(int)(7*Unit((float)Math.Sqrt(peak)*1.5f));
+        }
+        else voiceSample=0;
+        if(voiceStep!=next){voiceStep=next;hasImage=false;}
+    }
+
+    private void DrawVoiceDot(Graphics g,float x,float y,Color ink)
+    {
+        if(voiceStep==0)return;
+        float radius=3+voiceStep*.44f;
+        g.FillEllipse(Brushes.Black,x-radius-2,y-radius-2,2*radius+4,2*radius+4);
+        using var paint=new SolidBrush(ink);
+        g.FillEllipse(paint,x-radius,y-radius,2*radius,2*radius);
+    }
+
+    private void StartCharge(long now,bool reduced)
+    {
+        chargeWave.Snap(1);
+        if(reduced || notice?.Kind!=IslandKind.Power || notice.Glyph!="charge")return;
+        chargeWave.Snap(0);
+        chargeWave.Retarget(1,new SpringSpec(80f,1f),now+Stopwatch.Frequency/5,.002f);
+    }
     private static readonly StringFormat MessageFormat=new StringFormat(StringFormat.GenericTypographic)
         {LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.LineLimit,Trimming=StringTrimming.None};
     private bool titleWasCompact;
     private ExpressiveTheme previousTint, targetTint, paintedTint;
-    private bool IslandMoving=>islandWidth.IsActive || islandHeight.IsActive || islandText.IsActive || islandDetail.IsActive || islandSwap.IsActive || tint.IsActive || albumMorph.IsActive;
+    private bool IslandMoving=>islandWidth.IsActive || islandHeight.IsActive || islandText.IsActive || islandDetail.IsActive || islandSwap.IsActive || tint.IsActive || albumMorph.IsActive || chargeWave.IsActive;
     private static readonly RectangleF Banner=new RectangleF(10,8,396,120);
     private const float BannerRadius=58;
     private bool IslandShown=>notice!=null && screen!=Screen.Placement && !Starting && !Waking && !Folding;
@@ -74,6 +111,8 @@ internal sealed partial class WristView
     {
         notice?.DisposeAvatar();
         notice=null;
+        outgoingBody=outgoingTitle=null;
+        chargeWave.Snap(1);
         islandTitleSize=0;
         messagePages=null;messagePage=0;
         Inbox?.Dismiss();
@@ -149,6 +188,7 @@ internal sealed partial class WristView
         if(Inbox==null)return;
         if(masked!=Settings.Streamer)
         {
+            outgoingBody=outgoingTitle=null;
             masked=Settings.Streamer;messagePages=null;messagePage=0;hasImage=false;
         }
         if(!AnnounceControls && Inbox.ControlsPending)Inbox.DropControls();
@@ -173,19 +213,32 @@ internal sealed partial class WristView
             }
             if(update!=null)
             {
+                // Preserve just the visible strings of the same burst, never an old
+                // avatar, unmasked text in streamer mode or a preempted alert.
+                outgoingTitle=outgoingBody=null;
+                if(!reduced && update.CanGroup && update.Burst!=0 &&
+                   update.Burst==notice.Burst && messagePages!=null && messagePages.Length>0)
+                {
+                    outgoingBody=messagePages[messagePage];
+                    outgoingTitle=masked && notice.Social ? notice.MaskedTitle : notice.Title;
+                }
                 notice=update;
+                StartCharge(now,reduced);
                 messagePages=null;messagePage=0;islandTitleSize=0;hasImage=false;
                 if(!reduced && update.Kind!=IslandKind.Song)
                 {
                     // The silhouette and clock stay put. Only the new content
                     // settles and the counter pulses, without flashing to black.
                     islandSwap.Snap(0);
-                    islandSwap.Retarget(1,MotionTokens.WearSpatialFast,now);
+                    islandSwap.Retarget(1,MotionTokens.WearEffectsDefault,now);
                 }
             }
         }
         if(reduced)islandSwap.Snap(1);
         islandSwap.Advance(now);
+        if(!islandSwap.IsActive)outgoingTitle=outgoingBody=null;
+        if(reduced || islandWidth.Target==0)chargeWave.Snap(1);
+        chargeWave.Advance(now);
         if(reduced && IslandMoving)MorphNotice(islandWidth.Target>0,now,true);
         islandWidth.Advance(now);
         islandHeight.Advance(now);
@@ -196,6 +249,7 @@ internal sealed partial class WristView
         if(notice==null && (notice=Inbox.Take(now))!=null)
         {
             islandSwap.Snap(1);
+            StartCharge(now,reduced);
             MorphNotice(true,now,reduced);
         }
         if(notice!=null && expandAt>=0)expandAt=now+(long)(.7*Stopwatch.Frequency);
@@ -366,8 +420,23 @@ internal sealed partial class WristView
                 {
                     if(n.Glyph=="charge")
                     {
+                        float wave=Unit(chargeWave.Value);
+                        if(chargeWave.IsActive && wave>0 && wave<1)
+                        {
+                            // Two short, concentric pulses finish on the actual
+                            // battery arc. No idle animation during charging.
+                            using var ring=new Pen(accent,3);
+                            for(int i=0;i<2;i++)
+                            {
+                                float p=Unit((wave-i*.26f)/.74f);
+                                if(p<=0 || p>=1)continue;
+                                ring.Color=Color.FromArgb((int)(160*Pulse(p)*alpha),accent);
+                                float extent=r*(.48f+.72f*p);
+                                g.DrawEllipse(ring,iconX-extent,cy-extent,extent*2,extent*2);
+                            }
+                        }
                         var boltState=g.Save();
-                        g.TranslateTransform(0,r*(.42f*(1-reveal)-.17f*(float)Math.Sin(reveal*Math.PI)));
+                        g.TranslateTransform(0,r*(.42f*(1-reveal)-.17f*(float)Math.Sin(reveal*Math.PI)-.08f*Pulse(wave)));
                         using var bolt=new SolidBrush(accent);
                         g.FillPolygon(bolt,new[]{new PointF(iconX+r*.17f,cy-r*.68f),new PointF(iconX-r*.44f,cy+r*.09f),
                             new PointF(iconX-r*.04f,cy+r*.09f),new PointF(iconX-r*.17f,cy+r*.68f),
@@ -432,7 +501,7 @@ internal sealed partial class WristView
             Color Ink(Color c)=>Color.FromArgb((int)(255*alpha),c);
             Color Detail(Color c)=>Color.FromArgb((int)(255*detail),c);
             float left=compact?139:129;
-            float y=cy+14*(1-alpha)-2.5f*Pulse(alpha)+6*(1-islandSwap.Value);
+            float y=cy+14*(1-alpha)-2.5f*Pulse(alpha)+(outgoingBody==null?6*(1-islandSwap.Value):0);
             string source=n.Source??(tracker?"TRACKER":"MIXMIC");
             if(n.Mixed)source=L.T("Dernier · ","Latest · ")+source;
             if(message)
@@ -443,8 +512,8 @@ internal sealed partial class WristView
                 messagePages??=Paginate(g,body,size,width,height);
                 if(messagePages.Length>1)source=n.Source+"  ·  "+(messagePage+1)+"/"+messagePages.Length;
                 Label(g,source,16,2,Ink(accent),new RectangleF(left,y-dy-12,294-left,24),Left);
-                Label(g,title,compact?25:22,2,Ink(theme.Text),new RectangleF(left,y-(compact?36:26),width+10,30),Left);
-                Label(g,messagePages[messagePage],size,1,Detail(theme.Text),
+                MergeLabel(g,outgoingTitle,title,compact?25:22,2,Ink(theme.Text),new RectangleF(left,y-(compact?36:26),width+10,30),Left);
+                MergeLabel(g,outgoingBody,messagePages[messagePage],size,1,Detail(theme.Text),
                     new RectangleF(left+9*(1-detail),y+(compact?-3:2)+8*(1-detail),width,height),MessageFormat);
                 g.Restore(s);
                 return;
@@ -474,16 +543,35 @@ internal sealed partial class WristView
             Label(g,title,islandTitleSize,2,Ink(theme.Text),new RectangleF(left,titleY-19,textWidth,38),Left);
             float bottom=cy+dy+13*(1-detail)-2*Pulse(detail);
             if(n.Kind==IslandKind.Power)
-                Label(g,n.Battery+" %  ·  "+(n.Glyph=="charge" && n.Minutes>0 ? L.T("Pleine vers ","Full by ")+EndLabel(local,n.Minutes):n.Body),18,2,Detail(accent),new RectangleF(left,bottom-16,textWidth,32),Left);
+            {
+                string state=n.Minutes<=0?n.Body:n.Glyph=="charge" ? L.T("Pleine vers ","Full by ")+EndLabel(local,n.Minutes) :
+                    n.Glyph=="battery" ? n.Body+" · ≈ "+ClockDuration(n.Minutes):n.Body;
+                Label(g,n.Battery+" %  ·  "+state,18,2,Detail(accent),new RectangleF(left,bottom-16,textWidth,32),Left);
+            }
             else if(n.Kind==IslandKind.Battery)
             {
-                string runtime=n.Minutes>0 ? "≈ "+n.Minutes+" min"+(n.Predictive?L.T(" restantes"," left"):"") : L.T("Batterie faible","Low battery");
+                string runtime=n.Minutes>0 ? "≈ "+ClockDuration(n.Minutes)+(n.Predictive?L.T(" restantes"," left"):"") : L.T("Batterie faible","Low battery");
                 Label(g,n.Battery+" %",22,2,Detail(accent),new RectangleF(left,bottom-16,68,32),Left);
                 Label(g,"·  "+runtime,19,1,Detail(theme.Muted),new RectangleF(left+64,bottom-15,textWidth-64,30),Left);
             }
             else Label(g,n.Body,20,1,Detail(tracker?accent:theme.Muted),new RectangleF(left,bottom-16,textWidth,32),Left);
         }
         g.Restore(s);
+    }
+
+    private void MergeLabel(Graphics g,string before,string after,int size,int face,Color ink,RectangleF area,StringFormat format)
+    {
+        if(before==null || before==after){Label(g,after,size,face,ink,area,format);return;}
+        var saved=g.Save();
+        g.SetClip(area,CombineMode.Intersect);
+        float t=Smooth(Unit(islandSwap.Value));
+        float height=area.Height*.82f;
+        var previous=area;
+        previous.Offset(0,-height*t);
+        area.Offset(0,height*(1-t));
+        if(t<1)Label(g,before,size,face,Color.FromArgb((int)(ink.A*(1-t)),ink),previous,format);
+        if(t>0)Label(g,after,size,face,Color.FromArgb((int)(ink.A*t),ink),area,format);
+        g.Restore(saved);
     }
 
     private void DrawBurstCount(Graphics g,int count,float x,float y,Color accent,float alpha)

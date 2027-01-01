@@ -14,7 +14,8 @@ internal static class Settings
 	public static bool StartupAsked;
 
 	public static bool Lyrics;
-	public static volatile bool LyricFlow=true, LyricsOnline=true;
+	public static volatile bool LyricFlow, LyricsOnline=true;
+	public static volatile int LyricOffsetMs;
 
 	public static bool Updates = true;
 
@@ -268,6 +269,10 @@ internal static class Settings
 		e.Duck = B(dictionary, "duck", def: true);
 		e.VoiceMuted = B(dictionary, "mute", def: false);
 		e.Denoise = B(dictionary, "denoise", def: false);
+		e.VoiceLevel = B(dictionary,"voiceLevel",false);
+		e.VoiceClean = B(dictionary,"voiceClean",false);
+		e.RememberMics = B(dictionary,"rememberMics",false);
+		e.Profiles.Load(dictionary.TryGetValue("micProfiles",out var micProfiles)?micProfiles:null);
 		e.VoiceChange = B(dictionary, "voiceChange", false);
 		e.VoicePitch = dictionary.TryGetValue("voicePitch", out var pitchText) &&
 			int.TryParse(pitchText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pitch) &&
@@ -281,7 +286,9 @@ internal static class Settings
 		CloseToTray = B(dictionary, "closeToTray", def: true);
 		StartupAsked = B(dictionary, "startupAsked", def: false);
 		Lyrics = B(dictionary, "lyrics", def: false);
-		LyricFlow = B(dictionary, "lyricFlow", true);
+		LyricFlow = B(dictionary, "lyricFlow", false);
+		LyricOffsetMs=dictionary.TryGetValue("lyricOffsetMs",out var offsetText) &&
+			int.TryParse(offsetText,out int lyricMs) && Math.Abs((long)lyricMs)<=5000 ? lyricMs : 0;
 		LyricsOnline = B(dictionary, "lyricsOnline", true);
 		Updates = B(dictionary, "updates", def: true);
 		if (dictionary.TryGetValue("theme", out var theme) && Array.IndexOf(new string[] { "orchid", "soda", "forest", "dusk", "custom" }, theme) >= 0) Theme = theme;
@@ -394,6 +401,10 @@ internal static class Settings
 				"duck=" + (e.Duck ? 1 : 0),
 				"mute=" + (e.VoiceMuted ? 1 : 0),
 				"denoise=" + (e.Denoise ? 1 : 0),
+				"voiceLevel=" + (e.VoiceLevel ? 1 : 0),
+				"voiceClean=" + (e.VoiceClean ? 1 : 0),
+				"rememberMics=" + (e.RememberMics ? 1 : 0),
+				"micProfiles=" + e.Profiles.Save(e),
 				"voiceChange=" + (e.VoiceChange ? 1 : 0),
 				"voicePitch=" + e.VoicePitch.ToString(invariantCulture),
 				"voiceTone=" + e.VoiceTone.ToString(invariantCulture),
@@ -404,6 +415,7 @@ internal static class Settings
 				"startupAsked=" + (StartupAsked ? 1 : 0),
 				"lyrics=" + (Lyrics ? 1 : 0),
 				"lyricFlow="+(LyricFlow?1:0),
+				"lyricOffsetMs="+LyricOffsetMs,
 				"lyricsOnline="+(LyricsOnline?1:0),
 				"wrist=" + Wrist,
 				"theme=" + Theme,

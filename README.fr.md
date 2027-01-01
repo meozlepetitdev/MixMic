@@ -6,6 +6,14 @@ MixMic mélange la musique d’une application et votre voix dans le micro utili
 
 Le bureau et le panneau SteamVR partagent une interface inspirée de [Material 3 Expressive](https://m3.material.io/), avec une navigation basse, des commandes qui changent de forme et une typographie Roboto Flex. **Réglages › Apparence** permet de choisir une palette ou de réduire les animations.
 
+## Nouveautés de la 1.18
+
+- **Paroles › Sources › Synchro** règle le décalage entre −5 et +5 secondes. Une valeur positive avance le texte sur PC et sur la montre. Le fond suit les couleurs de la pochette si les couleurs dynamiques sont activées. Les indications de voix TTML distinguent le deuxième chanteur. Trois points accompagnent les pauses connues de trois secondes ou plus.
+- La recherche en ligne réutilise jusqu’à 32 documents de paroles synchronisées dans `%APPDATA%\MixMic\lyrics-cache`. Le cache ignore les fichiers de plus de sept jours et les retire à la prochaine écriture. Les imports locaux restent séparés et prioritaires.
+- **Smart Island 4.0** anime les changements de pochette et les débuts de charge. Le point micro suit le niveau sonore. L’autonomie apparaît quand suffisamment de mesures sont disponibles.
+- **Micro › Studio micro** propose le gain vocal, l’atténuation des bruits entre les phrases et les profils pour chaque entrée. Le son doit traverser MixMic pour être traité. Avec un micro Steam Link direct, choisissez un routage par VB-Cable pour utiliser ces filtres.
+- **Performances** indique les cycles de MixMic de 33 ms ou plus sur les 30 dernières secondes. Cette mesure concerne le travail de MixMic, indépendamment de la fréquence du casque.
+
 ## Cadrans et widgets
 
 La montre SteamVR est intégrée à [MixMic](https://github.com/meozlepetitdev/MixMic/releases/latest). Wrist Lab est réservé au développement local.
@@ -101,7 +109,7 @@ Touchez les quatre points à côté de la date pour ouvrir **Outils**.
 
 Dans **Paroles › Sources**, importez un fichier TTML ou LRC pour le morceau en cours. Cet import, enregistré dans `%APPDATA%\MixMic\lyrics`, reste prioritaire jusqu’à son retrait. Les mots ou syllabes se colorent selon le minutage disponible. Sans minutage, le texte fourni par LRCLIB se parcourt sur PC. Réduire les animations désactive le balayage.
 
-MixMic suit la lecture avec les commandes multimédias de Windows. Pour une piste minutée uniquement par ligne, le balayage mot par mot reste une estimation. Désactivez **Paroles › Sources › Rythme estimé** pour ne conserver que les minutages fournis. En ligne, MixMic transmet le titre, l’artiste, l’album et la durée à [LRCLIB](https://lrclib.net/docs). Le bouton **Coller un lien** lit un lien Spotify dans le presse-papiers et recherche ce morceau dans [AMLL](https://github.com/amll-dev/amll-ttml-db) sur GitHub en utilisant seulement son identifiant. Désactivez la recherche pour utiliser uniquement vos fichiers.
+MixMic suit la lecture avec les commandes multimédias de Windows. Pour une piste minutée uniquement par ligne, le balayage mot par mot reste une estimation. Désactivez **Paroles › Sources › Rythme estimé** pour ne conserver que les minutages fournis. En ligne, MixMic privilégie les minutages par mot de LRCLIB. À défaut, MixMic peut rechercher le titre et le nom de l'artiste sur [lrc.red](https://lrc.red/api) pour obtenir les paroles TTML. MixMic transmet le titre, l’artiste, l’album et la durée à [LRCLIB](https://lrclib.net/docs). Le bouton **Coller un lien** lit un lien Spotify dans le presse-papiers et recherche ce morceau dans [AMLL](https://github.com/amll-dev/amll-ttml-db) sur GitHub en utilisant seulement son identifiant. Désactivez la recherche pour utiliser uniquement vos fichiers.
 
 Dans **Mixage › Dynamique**, Smart Ducking 2.0 baisse la musique envoyée quand vous parlez. Réglez la sensibilité, l’atténuation et le temps de retour après une courte pause. Le micro Steam Link direct ne fournit que ses crêtes. Smart Gain est facultatif et ajuste la musique avant le réglage de volume, de −12 à +6 dB au maximum. Le limiteur reste actif sur le mix final.
 
